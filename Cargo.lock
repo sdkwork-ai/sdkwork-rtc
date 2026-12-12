@@ -2427,6 +2427,7 @@ dependencies = [
  "sdkwork-database-id",
  "sdkwork-iam-context-service",
  "sdkwork-iam-module-registry",
+ "sdkwork-utils-rust",
  "serde_json",
  "sha2 0.10.9",
  "sqlx",
@@ -2437,7 +2438,11 @@ dependencies = [
 name = "sdkwork-iam-context-service"
 version = "0.1.0"
 dependencies = [
+ "async-trait",
+ "chrono",
  "sdkwork-utils-rust",
+ "serde_json",
+ "thiserror",
 ]
 
 [[package]]
@@ -2469,6 +2474,9 @@ dependencies = [
  "quick-xml",
  "rand_core 0.6.4",
  "reqwest",
+ "ring",
+ "rsa",
+ "rustls",
  "sdkwork-database-config",
  "sdkwork-database-sqlx",
  "sdkwork-iam-bootstrap",
@@ -2482,9 +2490,11 @@ dependencies = [
  "sha1 0.10.6",
  "sha2 0.10.9",
  "sqlx",
+ "tokio",
  "tracing",
  "urlencoding",
  "uuid",
+ "webpki-roots 0.26.11",
 ]
 
 [[package]]
@@ -2602,6 +2612,7 @@ dependencies = [
  "axum",
  "base64 0.22.1",
  "hmac 0.12.1",
+ "sdkwork-utils-rust",
  "sdkwork-web-core",
  "sha2 0.10.9",
 ]
@@ -2704,6 +2715,7 @@ dependencies = [
  "sdkwork-web-axum",
  "sdkwork-web-contract",
  "sdkwork-web-core",
+ "sdkwork-web-store-sqlx",
  "serde",
  "serde_json",
  "sqlx",
@@ -2739,6 +2751,33 @@ dependencies = [
  "sha2 0.10.9",
  "tokio",
  "tracing",
+]
+
+[[package]]
+name = "sdkwork-web-store-sqlx"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "sdkwork-database-config",
+ "sdkwork-database-sqlx",
+ "sdkwork-web-core",
+ "sdkwork-webstore-database-host",
+ "serde",
+ "serde_json",
+ "sqlx",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
+name = "sdkwork-webstore-database-host"
+version = "0.1.0"
+dependencies = [
+ "dotenvy",
+ "sdkwork-database-config",
+ "sdkwork-database-lifecycle",
+ "sdkwork-database-spi",
+ "sdkwork-database-sqlx",
 ]
 
 [[package]]
@@ -3068,7 +3107,7 @@ dependencies = [
  "tokio-stream",
  "tracing",
  "url",
- "webpki-roots",
+ "webpki-roots 1.0.7",
 ]
 
 [[package]]
@@ -3105,6 +3144,7 @@ dependencies = [
  "sqlx-postgres",
  "sqlx-sqlite",
  "syn",
+ "thiserror",
  "tokio",
  "url",
 ]
@@ -3865,6 +3905,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b96554aa2acc8ccdb7e1c9a58a7a68dd5d13bccc69cd124cb09406db612a1c9b"
 dependencies = [
  "rustls-pki-types",
+]
+
+[[package]]
+name = "webpki-roots"
+version = "0.26.11"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "521bc38abb08001b01866da9f51eb7c5d647a19260e00054a8c7fd5f9e57f7a9"
+dependencies = [
+ "webpki-roots 1.0.7",
 ]
 
 [[package]]
