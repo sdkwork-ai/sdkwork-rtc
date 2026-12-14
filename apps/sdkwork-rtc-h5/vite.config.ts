@@ -34,6 +34,8 @@ export default defineConfig(({ mode }) => {
       react(),
     ],
     resolve: {
+      // React must resolve to one instance: a second copy makes every hook in it read a null dispatcher.
+      dedupe: ['react', 'react-dom'],
       // Prefer package.json `exports.import` → generated/server-openapi/dist/index.js.
       // Do not alias to src/index.ts: those files re-export declaration-only
       // dist/{types,api,http,auth}/index.js paths that have no runtime emit.
