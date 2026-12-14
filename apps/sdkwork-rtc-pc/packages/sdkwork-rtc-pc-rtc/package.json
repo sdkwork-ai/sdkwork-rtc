@@ -12,7 +12,6 @@
     "@sdkwork/rtc-sdk-provider-livekit": "workspace:*",
     "@sdkwork/rtc-sdk-provider-tencent": "workspace:*",
     "@sdkwork/rtc-sdk-provider-volcengine": "workspace:*",
-    "react": "catalog:",
     "@sdkwork/rtc-app-sdk": "workspace:*",
     "@sdkwork/utils": "workspace:*"
   },
@@ -23,5 +22,8 @@
       "default": "./src/index.ts"
     },
     "./src/rtc-app-styles.css": "./src/rtc-app-styles.css"
+  },
+  "peerDependencies": {
+    "react": "catalog:"
   }
 }
