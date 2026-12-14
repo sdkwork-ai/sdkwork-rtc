@@ -3,6 +3,7 @@ import { resolveBrowserDistOutDir } from '../../../sdkwork-specs/tools/browser-d
 
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { existsSync, readFileSync } from "node:fs";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig, loadEnv } from "vite";
@@ -33,6 +34,31 @@ export default defineConfig(({ mode }) => {
                 environment: resolveViteEnvironment(mode, process.env),
               }),
               react(), tailwindcss(),
+              {
+                // Dev shadow (BROWSER_RUNTIME_ENV_SPEC section 2-3): serve the
+                // per-profile browser source for public/runtime-env.json so a
+                // deploy-time document cannot poison the dev server.
+                name: 'sdkwork-rtc-pc-runtime-env-dev-shadow',
+                configureServer(server) {
+                  server.middlewares.use('/runtime-env.json', (req, res, next) => {
+                    if (req.method !== 'GET' && req.method !== 'HEAD') {
+                      next();
+                      return;
+                    }
+                    const profileId = /^(standalone|cloud)\.(development|test|staging|demo|production)$/u.test(mode)
+                      ? mode
+                      : 'standalone.production';
+                    const base = existsSync(path.resolve(import.meta.dirname, 'etc', 'browser')) ? 'etc/browser' : 'config/browser';
+                    const source = path.resolve(import.meta.dirname, base, `runtime-env.${profileId}.json`);
+                    try {
+                      res.setHeader('Content-Type', 'application/json');
+                      res.end(readFileSync(source, 'utf8'));
+                    } catch {
+                      next();
+                    }
+                  });
+                },
+              },
             ],
     resolve: {
       // React must resolve to one instance: a second copy makes every hook in it read a null dispatcher.
