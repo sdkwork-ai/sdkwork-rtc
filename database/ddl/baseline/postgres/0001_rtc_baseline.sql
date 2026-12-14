@@ -909,18 +909,40 @@ ALTER TABLE rtc_provider_application
 ALTER TABLE rtc_provider_profile
     DROP CONSTRAINT IF EXISTS uk_rtc_provider_profile_tenant_org_provider_code;
 
-ALTER TABLE rtc_provider_account
-    ADD CONSTRAINT ck_rtc_provider_account_environment CHECK (
-        environment IN ('development', 'test', 'staging', 'production', 'demo')
-    );
-ALTER TABLE rtc_provider_application
-    ADD CONSTRAINT ck_rtc_provider_application_environment CHECK (
-        environment IN ('development', 'test', 'staging', 'production', 'demo')
-    );
-ALTER TABLE rtc_provider_profile
-    ADD CONSTRAINT ck_rtc_provider_profile_environment CHECK (
-        environment IN ('development', 'test', 'staging', 'production', 'demo')
-    );
+-- The consolidated table definitions already carry these CHECKs inline;
+-- re-add idempotently for databases bootstrapped from older baselines.
+-- (The folded 0003 body originally added them unconditionally, which
+-- aborted every fresh install with "constraint already exists".)
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'ck_rtc_provider_account_environment') THEN
+        ALTER TABLE rtc_provider_account
+            ADD CONSTRAINT ck_rtc_provider_account_environment CHECK (
+                environment IN ('development', 'test', 'staging', 'production', 'demo')
+            );
+    END IF;
+END
+$$;
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'ck_rtc_provider_application_environment') THEN
+        ALTER TABLE rtc_provider_application
+            ADD CONSTRAINT ck_rtc_provider_application_environment CHECK (
+                environment IN ('development', 'test', 'staging', 'production', 'demo')
+            );
+    END IF;
+END
+$$;
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'ck_rtc_provider_profile_environment') THEN
+        ALTER TABLE rtc_provider_profile
+            ADD CONSTRAINT ck_rtc_provider_profile_environment CHECK (
+                environment IN ('development', 'test', 'staging', 'production', 'demo')
+            );
+    END IF;
+END
+$$;
 
 CREATE UNIQUE INDEX IF NOT EXISTS uk_rtc_provider_account_tenant_org_provider_code
     ON rtc_provider_account (tenant_id, organization_id, provider, code)
