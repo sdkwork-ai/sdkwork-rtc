@@ -92,18 +92,19 @@ export class ProviderProfileService {
     return items;
   }
 
+  resolveDefaultProfile(
+    profiles: readonly RtcActiveProviderProfile[],
+  ): RtcActiveProviderProfile | undefined {
+    const withAppId = profiles.filter((profile) => Boolean(profile.providerAppId?.trim()));
+    return withAppId.find((profile) => profile.isDefault) ?? withAppId[0];
+  }
+
   resolveDefaultProviderAppId(profiles: readonly RtcActiveProviderProfile[]): string | undefined {
-    const preferred =
-      profiles.find((profile) => profile.isDefault && profile.providerAppId) ??
-      profiles.find((profile) => profile.providerAppId);
-    return preferred?.providerAppId ?? undefined;
+    return this.resolveDefaultProfile(profiles)?.providerAppId ?? undefined;
   }
 
   resolveDefaultProviderKey(profiles: readonly RtcActiveProviderProfile[]): string | undefined {
-    const preferred =
-      profiles.find((profile) => profile.isDefault && profile.provider) ??
-      profiles.find((profile) => profile.provider);
-    return preferred?.provider ?? undefined;
+    return this.resolveDefaultProfile(profiles)?.provider ?? undefined;
   }
 }
 

@@ -2242,3 +2242,75 @@ select:focus-visible {
 .rtc-section-heading-actions button.admin-btn-primary:hover {
   background: var(--rtc-admin-btn-primary-hover);
 }
+
+
+/* The provider tabs only need horizontal scrolling on narrow viewports; never show a vertical track. */
+.rtc-provider-tabs {
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+
+.rtc-provider-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+/* Room table empty row uses the shared admin table-cell empty state. */
+.room-list-table td.admin-empty-state {
+  display: table-cell;
+  white-space: normal;
+}
+
+
+.provider-catalog-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.provider-catalog-header-actions button {
+  padding: 7px 14px;
+  border: 1px solid var(--rtc-admin-border-soft);
+  border-radius: 6px;
+  background: var(--rtc-admin-surface);
+  color: var(--rtc-admin-text);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.4;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.provider-catalog-header-actions button:hover {
+  background: var(--rtc-admin-row-hover);
+}
+
+.provider-catalog-header-actions button.admin-btn-primary {
+  border-color: var(--rtc-admin-btn-primary);
+  background: var(--rtc-admin-btn-primary);
+  color: #ffffff;
+}
+
+.provider-catalog-header-actions button.admin-btn-primary:hover {
+  background: var(--rtc-admin-btn-primary-hover);
+}
+
+.provider-editor-advanced {
+  margin: 12px 0 16px;
+  padding: 10px 12px;
+  border: 1px solid var(--rtc-admin-border-soft);
+  border-radius: 8px;
+  background: var(--rtc-admin-surface);
+}
+
+.provider-editor-advanced > summary {
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--rtc-admin-text-title);
+}
+
+.provider-editor-advanced[open] > summary {
+  margin-bottom: 8px;
+}

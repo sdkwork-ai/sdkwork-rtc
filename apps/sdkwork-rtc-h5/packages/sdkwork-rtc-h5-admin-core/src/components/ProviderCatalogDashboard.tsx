@@ -18,6 +18,8 @@ import type {
   ProviderPluginDescriptor,
 } from "../types/providerSchema";
 import { formatSdkWorkError } from "../sdk/index.js";
+import { schemaFieldPlaceholder, schemaRoleLabel } from "../utils/schemaI18n";
+import { RtcProviderBrandTile } from "./RtcProviderBrandTile";
 
 export interface ProviderCatalogDashboardProps {
   services: RtcAdminCenterServices;
@@ -28,6 +30,8 @@ export interface ProviderCatalogDashboardProps {
   routes: ProviderRoute[];
   loading?: boolean;
   onChanged: () => Promise<void> | void;
+  /** Opens the full guided setup flow when provided by the host. */
+  onStartWizard?: () => void;
 }
 
 interface ProviderBundle {
@@ -166,6 +170,7 @@ export function ProviderCatalogDashboard({
   routes,
   loading = false,
   onChanged,
+  onStartWizard,
 }: ProviderCatalogDashboardProps) {
   const { t } = useTranslation();
   const [editor, setEditor] = useState<EditorState | null>(null);
@@ -255,6 +260,16 @@ export function ProviderCatalogDashboard({
       const profile =
         profiles.find((candidate) => candidate.provider === schema.provider) ?? null;
       const baseRegion = profile?.region ?? defaultRegion(schema);
+      const currentDefault = profiles.find((candidate) => candidate.isDefault) ?? null;
+      const currentDefaultReady =
+        Boolean(currentDefault) &&
+        currentDefault!.id !== profile?.id &&
+        Boolean(currentDefault!.providerAppId) &&
+        !isPlaceholderApplicationId(currentDefault!.providerAppId) &&
+        secretReady[currentDefault!.provider] === true;
+      const initialIsDefault = profile
+        ? profile.isDefault || !currentDefaultReady
+        : true;
       setEditor({
         schema,
         bundle: {
@@ -270,8 +285,8 @@ export function ProviderCatalogDashboard({
         region: baseRegion,
         endpoint: profile?.endpoint ?? defaultEndpoint(schema),
         profileName: profile?.name ?? schema.displayName,
-        priority: String(profile?.priority ?? 100),
-        isDefault: profile?.isDefault ?? false,
+        priority: profile?.isDefault ? "0" : String(profile?.priority ?? 100),
+        isDefault: initialIsDefault,
         secrets: {},
         verification: null,
         loading: true,
@@ -298,7 +313,10 @@ export function ProviderCatalogDashboard({
                 ...current,
                 bundle: { ...current.bundle, account, application, credentials },
                 applicationId:
-                  current.applicationId || application?.providerApplicationId || "",
+                  current.applicationId ||
+                  (isPlaceholderApplicationId(application?.providerApplicationId)
+                    ? ""
+                    : application?.providerApplicationId ?? ""),
                 region: current.region || application?.region || defaultRegion(schema),
                 loading: false,
               }
@@ -319,7 +337,7 @@ export function ProviderCatalogDashboard({
         );
       }
     },
-    [accountByProvider, profiles, routes, services, t],
+    [accountByProvider, profiles, routes, secretReady, services, t],
   );
 
   const closeEditor = useCallback(() => setEditor(null), []);
@@ -387,9 +405,9 @@ export function ProviderCatalogDashboard({
         );
         const command = {
           credentialRole: role.role,
-          credentialKind: "secret_text",
-          credentialLabel: role.label ?? role.role,
-          credentialRef: credentialRef(role, schema.provider),
+          credentialKind: existing?.credentialKind ?? "secret_text",
+          credentialLabel: existing?.credentialLabel ?? role.label ?? role.role,
+          credentialRef: existing?.credentialRef ?? credentialRef(role, schema.provider),
           credentialSecret: secret,
           status: "active" as const,
         };
@@ -411,12 +429,21 @@ export function ProviderCatalogDashboard({
       const webhookRole = schema.credentialRoles?.find(
         (role) => role.role === "webhook_signing",
       );
+      const otherDefaultReady = profiles.some(
+        (candidate) =>
+          candidate.isDefault &&
+          candidate.id !== editor.bundle.profile?.id &&
+          Boolean(candidate.providerAppId) &&
+          !isPlaceholderApplicationId(candidate.providerAppId) &&
+          secretReady[candidate.provider] === true,
+      );
+      const finalIsDefault = editor.isDefault || !otherDefaultReady;
       const profileCommand = {
         provider: schema.provider,
         code: "default",
         name: editor.profileName.trim() || schema.displayName,
-        isDefault: editor.isDefault,
-        priority: Number.parseInt(editor.priority, 10) || 100,
+        isDefault: finalIsDefault,
+        priority: Number.parseInt(editor.priority, 10) || (finalIsDefault ? 0 : 100),
         environment: "production",
         region: editor.region || undefined,
         providerApplicationId: application.id,
@@ -431,14 +458,17 @@ export function ProviderCatalogDashboard({
         ? await services.profiles.update(editor.bundle.profile.id, profileCommand)
         : await services.profiles.create(profileCommand);
 
-      if (!editor.bundle.route) {
-        await services.routes.create({
-          providerProfileId: profile.id,
-          routeType: "region",
-          region: editor.region || undefined,
-          priority: 100,
-          status: "active",
-        });
+      const routeCommand = {
+        providerProfileId: profile.id,
+        routeType: "region" as const,
+        region: editor.region || undefined,
+        priority: finalIsDefault ? 0 : Number.parseInt(editor.priority, 10) || 100,
+        status: "active" as const,
+      };
+      if (editor.bundle.route) {
+        await services.routes.update(editor.bundle.route.id, routeCommand);
+      } else {
+        await services.routes.create(routeCommand);
       }
 
       let verification: ProviderProfileVerifyResult | null = null;
@@ -470,7 +500,16 @@ export function ProviderCatalogDashboard({
         ),
       });
     }
-  }, [editor, onChanged, services, t, updateEditor]);
+  }, [editor, onChanged, profiles, secretReady, services, t, updateEditor]);
+
+  const credentialRoles = editor?.schema.credentialRoles ?? [];
+  const primaryRole =
+    credentialRoles.find(
+      (role) => role.role === "usersig_signing" || role.role === "rtc_token_signing",
+    ) ??
+    credentialRoles[0] ??
+    null;
+  const optionalRoles = credentialRoles.filter((role) => role.role !== primaryRole?.role);
 
   const verifyProvider = useCallback(
     async (profile: ProviderProfile) => {
@@ -506,128 +545,170 @@ export function ProviderCatalogDashboard({
             )}
           </p>
         </div>
-        <button type="button" onClick={() => void onChanged()} disabled={loading}>
-          {loading
-            ? t("admin.rtc.loadingShort", "Loading...")
-            : t("admin.rtc.providerCatalog.refresh", "Refresh")}
-        </button>
+        <div className="provider-catalog-header-actions">
+          {onStartWizard && (
+            <button type="button" className="admin-btn-primary" onClick={onStartWizard}>
+              {t("admin.rtc.providers.startWizard", "Setup Wizard")}
+            </button>
+          )}
+          <button type="button" onClick={() => void onChanged()} disabled={loading}>
+            {loading
+              ? t("admin.rtc.loadingShort", "Loading...")
+              : t("admin.rtc.providerCatalog.refresh", "Refresh")}
+          </button>
+        </div>
       </header>
 
-      <div className="provider-grid">
-        {schemas.map((schema) => {
-          const profile = profileByProvider.get(schema.provider) ?? null;
-          const account = accountByProvider.get(schema.provider) ?? null;
-          const plugin = pluginByProvider.get(schema.provider);
-          const appIdConfigured =
-            Boolean(profile?.providerAppId) &&
-            !isPlaceholderApplicationId(profile?.providerAppId);
-          const secretConfigured = secretReady[schema.provider] === true;
-          const ready = Boolean(profile?.credentialRef) && appIdConfigured && secretConfigured;
-          // Planned catalog vendors have no runtime adapter yet: they are
-          // visible for landscape coverage but cannot be configured until the
-          // adapter ships (the backend rejects their configuration writes).
-          const adapterPending = schema.adapterStatus === "planned";
-          const statusLabel = adapterPending
-            ? t("admin.rtc.providerCatalog.statusPlanned", "Adapter pending")
-            : !profile
-              ? t("admin.rtc.providerCatalog.statusNotConfigured", "Not configured")
-              : !appIdConfigured
-                ? t("admin.rtc.providerCatalog.statusNeedsAppId", "Needs App ID")
-                : ready
-                  ? t("admin.rtc.providerCatalog.statusReady", "Ready")
-                  : t("admin.rtc.providerCatalog.statusNeedsSecret", "Needs secret");
-          const statusClass = adapterPending
-            ? "health-unknown"
-            : !profile
-              ? "health-unknown"
-              : ready
-                ? "health-healthy"
-                : "health-degraded";
-          return (
-            <article key={schema.provider} className={`provider-card ${statusClass}`}>
-              <div className="provider-card-header">
-                <div>
-                  <h3>{schema.displayName ?? plugin?.displayName ?? schema.provider}</h3>
-                  <code>{schema.provider}</code>
-                </div>
-                <span className={`provider-status-pill ${statusClass}`}>{statusLabel}</span>
-              </div>
-              <p className="admin-muted">{schema.description}</p>
-              <dl className="provider-card-facts">
-                <div>
-                  <dt>{t("admin.rtc.providerCatalog.account", "Account")}</dt>
-                  <dd>{account ? account.name : t("admin.rtc.providerCatalog.missing", "Missing")}</dd>
-                </div>
-                <div>
-                  <dt>{t("admin.rtc.providerCatalog.appId", "App ID")}</dt>
-                  <dd>
+      <div className="provider-catalog-list">
+        <table>
+          <thead>
+            <tr>
+              <th>{t("admin.rtc.providerCatalog.col.provider", "Provider")}</th>
+              <th>{t("admin.rtc.providerCatalog.col.status", "Status")}</th>
+              <th>{t("admin.rtc.providerCatalog.account", "Account")}</th>
+              <th>{t("admin.rtc.providerCatalog.appId", "App ID")}</th>
+              <th>{t("admin.rtc.providerCatalog.region", "Region")}</th>
+              <th>{t("admin.rtc.providerCatalog.col.default", "Default")}</th>
+              <th>{t("admin.rtc.providerCatalog.col.actions", "Actions")}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {schemas.map((schema) => {
+              const profile = profileByProvider.get(schema.provider) ?? null;
+              const account = accountByProvider.get(schema.provider) ?? null;
+              const plugin = pluginByProvider.get(schema.provider);
+              const appIdConfigured =
+                Boolean(profile?.providerAppId) &&
+                !isPlaceholderApplicationId(profile?.providerAppId);
+              const secretConfigured = secretReady[schema.provider] === true;
+              const ready = Boolean(profile?.credentialRef) && appIdConfigured && secretConfigured;
+              // Planned catalog vendors have no runtime adapter yet: they are
+              // visible for landscape coverage but cannot be configured until the
+              // adapter ships (the backend rejects their configuration writes).
+              const adapterPending = schema.adapterStatus === "planned";
+              const statusLabel = adapterPending
+                ? t("admin.rtc.providerCatalog.statusPlanned", "Adapter pending")
+                : !profile
+                  ? t("admin.rtc.providerCatalog.statusNotConfigured", "Not configured")
+                  : !appIdConfigured
+                    ? t("admin.rtc.providerCatalog.statusNeedsAppId", "Needs App ID")
+                    : ready
+                      ? t("admin.rtc.providerCatalog.statusReady", "Ready")
+                      : t("admin.rtc.providerCatalog.statusNeedsSecret", "Needs secret");
+              const statusClass = adapterPending
+                ? "health-unknown"
+                : !profile
+                  ? "health-unknown"
+                  : ready
+                    ? "health-healthy"
+                    : "health-degraded";
+              const displayName = schema.displayName ?? plugin?.displayName ?? schema.provider;
+              return (
+                <tr key={schema.provider}>
+                  <td>
+                    <div className="provider-catalog-identity">
+                      <RtcProviderBrandTile providerKind={schema.provider} />
+                      <div className="provider-catalog-identity-text">
+                        <span
+                          className="provider-catalog-name"
+                          title={schema.description ?? undefined}
+                        >
+                          {displayName}
+                        </span>
+                        <code className="provider-catalog-code">{schema.provider}</code>
+                      </div>
+                    </div>
+                  </td>
+                  <td>
+                    <span className={`provider-status-pill ${statusClass}`}>{statusLabel}</span>
+                  </td>
+                  <td>
+                    {account ? account.name : t("admin.rtc.providerCatalog.missing", "Missing")}
+                  </td>
+                  <td>
                     {appIdConfigured && profile?.providerAppId
                       ? maskApplicationId(profile.providerAppId)
                       : "—"}
-                  </dd>
-                </div>
-                <div>
-                  <dt>{t("admin.rtc.providerCatalog.region", "Region")}</dt>
-                  <dd>{profile?.region ?? defaultRegion(schema) ?? "—"}</dd>
-                </div>
-                <div>
-                  <dt>{t("admin.rtc.providerCatalog.defaultProfile", "Default")}</dt>
-                  <dd>{profile?.isDefault ? t("admin.rtc.yes", "Yes") : t("admin.rtc.no", "No")}</dd>
-                </div>
-              </dl>
-              <div className="form-actions">
-                <button
-                  type="button"
-                  onClick={() => void openEditor(schema)}
-                  disabled={adapterPending}
-                  title={
-                    adapterPending
-                      ? t(
-                          "admin.rtc.providerCatalog.plannedTitle",
-                          "No runtime adapter yet — configuration opens once the adapter ships",
-                        )
-                      : undefined
-                  }
-                >
-                  {profile
-                    ? t("admin.rtc.providerCatalog.edit", "Edit")
-                    : t("admin.rtc.providerCatalog.configure", "Configure")}
-                </button>
-                {profile && (
-                  <button
-                    type="button"
-                    onClick={() => void verifyProvider(profile)}
-                    disabled={adapterPending}
-                  >
-                    {t("admin.rtc.providerCatalog.test", "Test")}
-                  </button>
-                )}
-              </div>
-            </article>
-          );
-        })}
+                  </td>
+                  <td>{profile?.region || defaultRegion(schema) || "—"}</td>
+                  <td>{profile?.isDefault ? t("admin.rtc.yes", "Yes") : t("admin.rtc.no", "No")}</td>
+                  <td>
+                    <div className="provider-catalog-actions">
+                      <button
+                        type="button"
+                        onClick={() => void openEditor(schema)}
+                        disabled={adapterPending}
+                        title={
+                          adapterPending
+                            ? t(
+                                "admin.rtc.providerCatalog.plannedTitle",
+                                "No runtime adapter yet — configuration opens once the adapter ships",
+                              )
+                            : undefined
+                        }
+                      >
+                        {profile
+                          ? t("admin.rtc.providerCatalog.edit", "Edit")
+                          : t("admin.rtc.providerCatalog.configure", "Configure")}
+                      </button>
+                      {profile && (
+                        <button
+                          type="button"
+                          onClick={() => void verifyProvider(profile)}
+                          disabled={adapterPending}
+                        >
+                          {t("admin.rtc.providerCatalog.test", "Test")}
+                        </button>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
       </div>
 
       {editor && (
-        <div className="admin-card provider-editor" role="dialog" aria-modal="true">
-          <div className="provider-card-header">
-            <div>
-              <h2>
-                {t("admin.rtc.providerCatalog.editorTitle", "Configure {{name}}", {
-                  name: editor.schema.displayName ?? editor.schema.provider,
-                })}
-              </h2>
-              <p className="admin-muted">
-                {t(
-                  "admin.rtc.providerCatalog.editorSubtitle",
-                  "Only the App ID and provider secret are required. Account, application, profile and route are provisioned automatically.",
-                )}
-              </p>
+        <div
+          className="admin-dialog-overlay"
+          role="presentation"
+          onPointerDown={(event) => {
+            if (event.target === event.currentTarget && !editor.saving) {
+              closeEditor();
+            }
+          }}
+        >
+          <div
+            className="admin-dialog admin-dialog-wide provider-editor-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="provider-editor-title"
+          >
+            <div className="provider-card-header">
+              <div>
+                <h2 id="provider-editor-title">
+                  {t("admin.rtc.providerCatalog.editorTitle", "Configure {{name}}", {
+                    name: editor.schema.displayName ?? editor.schema.provider,
+                  })}
+                </h2>
+                <p className="admin-muted">
+                  {t(
+                    "admin.rtc.providerCatalog.editorSubtitle",
+                    "Only the App ID and provider secret are required. Account, application, profile and route are provisioned automatically.",
+                  )}
+                </p>
+              </div>
+              <button
+                type="button"
+                className="admin-dialog-close"
+                onClick={closeEditor}
+                disabled={editor.saving}
+                aria-label={t("admin.rtc.cancel", "Cancel")}
+              >
+                ×
+              </button>
             </div>
-            <button type="button" onClick={closeEditor} aria-label={t("admin.rtc.cancel", "Cancel")}>
-              ×
-            </button>
-          </div>
 
           {editor.loading && (
             <p>{t("admin.rtc.providerCatalog.loadingConfiguration", "Loading configuration...")}</p>
@@ -648,78 +729,17 @@ export function ProviderCatalogDashboard({
                 value={editor.applicationId}
                 onChange={(event) => updateEditor({ applicationId: event.target.value })}
                 placeholder={fieldDefault(editor.schema, "applicationFields", "providerApplicationId")}
+                autoFocus
               />
             </div>
-            <div className="form-field">
-              <label htmlFor="provider-region">
-                {t("admin.rtc.providerCatalog.region", "Region")}
-              </label>
-              <input
-                id="provider-region"
-                value={editor.region}
-                onChange={(event) => updateEditor({ region: event.target.value })}
-              />
-            </div>
-            <div className="form-field">
-              <label htmlFor="provider-endpoint">
-                {t("admin.rtc.providerCatalog.endpoint", "Endpoint")}
-              </label>
-              <input
-                id="provider-endpoint"
-                value={editor.endpoint}
-                onChange={(event) => updateEditor({ endpoint: event.target.value })}
-              />
-            </div>
-            <div className="form-field">
-              <label htmlFor="provider-profile-name">
-                {t("admin.rtc.providerCatalog.profileName", "Profile name")}
-              </label>
-              <input
-                id="provider-profile-name"
-                value={editor.profileName}
-                onChange={(event) => updateEditor({ profileName: event.target.value })}
-              />
-            </div>
-            <div className="form-field">
-              <label htmlFor="provider-priority">
-                {t("admin.rtc.providerCatalog.priority", "Priority")}
-              </label>
-              <input
-                id="provider-priority"
-                type="number"
-                min={0}
-                value={editor.priority}
-                onChange={(event) => updateEditor({ priority: event.target.value })}
-              />
-            </div>
-            <div className="form-field provider-default-toggle">
-              <label>
-                <input
-                  type="checkbox"
-                  checked={editor.isDefault}
-                  onChange={(event) => updateEditor({ isDefault: event.target.checked })}
-                />
-                {t("admin.rtc.providerCatalog.setDefault", "Use as default provider")}
-              </label>
-            </div>
-          </div>
-
-          <h3>{t("admin.rtc.providerCatalog.secrets", "Provider secrets")}</h3>
-          <p className="admin-muted">
-            {t(
-              "admin.rtc.providerCatalog.secretsHint",
-              "Secrets are sealed before storage and never returned. Existing secrets stay active when the field is left blank.",
-            )}
-          </p>
-          <div className="provider-editor-grid">
-            {(editor.schema.credentialRoles ?? []).map((role) => {
+            {primaryRole && (() => {
               const existing = editor.bundle.credentials.find(
-                (credential) => credential.credentialRole === role.role,
+                (credential) => credential.credentialRole === primaryRole.role,
               );
               return (
-                <div className="form-field" key={role.role}>
-                  <label htmlFor={`provider-secret-${role.role}`}>
-                    {role.label ?? role.role}
+                <div className="form-field">
+                  <label htmlFor={`provider-secret-${primaryRole.role}`}>
+                    {schemaRoleLabel(editor.schema.provider, primaryRole, t)}
                     {existing?.secretConfigured && (
                       <span className="provider-secret-configured">
                         ✓ {existing.secretMaskedLabel ?? t("admin.rtc.providerCatalog.configured", "Configured")}
@@ -727,25 +747,147 @@ export function ProviderCatalogDashboard({
                     )}
                   </label>
                   <input
-                    id={`provider-secret-${role.role}`}
+                    id={`provider-secret-${primaryRole.role}`}
                     type="password"
                     autoComplete="new-password"
-                    value={editor.secrets[role.role] ?? ""}
+                    value={editor.secrets[primaryRole.role] ?? ""}
                     onChange={(event) =>
                       updateEditor({
-                        secrets: { ...editor.secrets, [role.role]: event.target.value },
+                        secrets: { ...editor.secrets, [primaryRole.role]: event.target.value },
                       })
                     }
                     placeholder={
                       existing?.secretConfigured
                         ? t("admin.rtc.providerCatalog.keepExisting", "Leave blank to keep the existing secret")
-                        : role.fields?.[0]?.label ?? t("admin.rtc.providerCatalog.enterSecret", "Enter secret")
+                        : primaryRole.fields?.[0]
+                          ? schemaFieldPlaceholder(editor.schema.provider, primaryRole.fields[0], t)
+                          : t("admin.rtc.providerCatalog.enterSecret", "Enter secret")
                     }
                   />
                 </div>
               );
-            })}
+            })()}
           </div>
+          <p className="admin-muted">
+            {t(
+              "admin.rtc.providerCatalog.secretsHint",
+              "Secrets are sealed before storage and never returned. Existing secrets stay active when the field is left blank.",
+            )}
+          </p>
+
+          <details className="provider-editor-advanced">
+            <summary>
+              {t("admin.rtc.providerCatalog.advanced", "Advanced settings")}
+            </summary>
+            <p className="admin-muted">
+              {t(
+                "admin.rtc.providerCatalog.advancedHint",
+                "Optional: region, endpoint, profile name, priority and default provider. Defaults work for most deployments.",
+              )}
+            </p>
+            <div className="provider-editor-grid">
+              <div className="form-field">
+                <label htmlFor="provider-region">
+                  {t("admin.rtc.providerCatalog.region", "Region")}
+                </label>
+                <input
+                  id="provider-region"
+                  value={editor.region}
+                  onChange={(event) => updateEditor({ region: event.target.value })}
+                />
+              </div>
+              <div className="form-field">
+                <label htmlFor="provider-endpoint">
+                  {t("admin.rtc.providerCatalog.endpoint", "Endpoint")}
+                </label>
+                <input
+                  id="provider-endpoint"
+                  value={editor.endpoint}
+                  onChange={(event) => updateEditor({ endpoint: event.target.value })}
+                />
+              </div>
+              <div className="form-field">
+                <label htmlFor="provider-profile-name">
+                  {t("admin.rtc.providerCatalog.profileName", "Profile name")}
+                </label>
+                <input
+                  id="provider-profile-name"
+                  value={editor.profileName}
+                  onChange={(event) => updateEditor({ profileName: event.target.value })}
+                />
+              </div>
+              <div className="form-field">
+                <label htmlFor="provider-priority">
+                  {t("admin.rtc.providerCatalog.priority", "Priority")}
+                </label>
+                <input
+                  id="provider-priority"
+                  type="number"
+                  min={0}
+                  value={editor.priority}
+                  onChange={(event) => updateEditor({ priority: event.target.value })}
+                />
+              </div>
+              <div className="form-field provider-default-toggle">
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={editor.isDefault}
+                    onChange={(event) => updateEditor({ isDefault: event.target.checked })}
+                  />
+                  {t("admin.rtc.providerCatalog.setDefault", "Use as default provider")}
+                </label>
+              </div>
+            </div>
+            {optionalRoles.length > 0 && (
+              <>
+                <h3>{t("admin.rtc.providerCatalog.optionalSecrets", "Optional credentials")}</h3>
+                <p className="admin-muted">
+                  {t(
+                    "admin.rtc.providerCatalog.optionalSecretsHint",
+                    "Only needed for monitoring, recording and webhooks. Video calls work without them.",
+                  )}
+                </p>
+                <div className="provider-editor-grid">
+                  {optionalRoles.map((role) => {
+                    const existing = editor.bundle.credentials.find(
+                      (credential) => credential.credentialRole === role.role,
+                    );
+                    return (
+                      <div className="form-field" key={role.role}>
+                        <label htmlFor={`provider-secret-${role.role}`}>
+                          {schemaRoleLabel(editor.schema.provider, role, t)}
+                          {existing?.secretConfigured && (
+                            <span className="provider-secret-configured">
+                              ✓ {existing.secretMaskedLabel ?? t("admin.rtc.providerCatalog.configured", "Configured")}
+                            </span>
+                          )}
+                        </label>
+                        <input
+                          id={`provider-secret-${role.role}`}
+                          type="password"
+                          autoComplete="new-password"
+                          value={editor.secrets[role.role] ?? ""}
+                          onChange={(event) =>
+                            updateEditor({
+                              secrets: { ...editor.secrets, [role.role]: event.target.value },
+                            })
+                          }
+                          placeholder={
+                            existing?.secretConfigured
+                              ? t("admin.rtc.providerCatalog.keepExisting", "Leave blank to keep the existing secret")
+                              : role.fields?.[0]
+                                ? schemaFieldPlaceholder(editor.schema.provider, role.fields[0], t)
+                                : t("admin.rtc.providerCatalog.enterSecret", "Enter secret")
+                          }
+                        />
+                      </div>
+                    );
+                  })}
+                </div>
+              </>
+            )}
+          </details>
 
           {editor.verification && (
             <div className="provider-verification" role="status">
@@ -764,20 +906,21 @@ export function ProviderCatalogDashboard({
             </div>
           )}
 
-          <div className="form-actions">
-            <button type="button" onClick={closeEditor} disabled={editor.saving}>
-              {t("admin.rtc.cancel", "Cancel")}
-            </button>
-            <button
-              type="button"
-              className="primary"
-              onClick={() => void saveEditor()}
-              disabled={editor.saving || editor.loading}
-            >
-              {editor.saving
-                ? t("admin.rtc.providerCatalog.saving", "Saving...")
-                : t("admin.rtc.providerCatalog.save", "Save provider")}
-            </button>
+            <div className="form-actions">
+              <button type="button" onClick={closeEditor} disabled={editor.saving}>
+                {t("admin.rtc.cancel", "Cancel")}
+              </button>
+              <button
+                type="button"
+                className="primary"
+                onClick={() => void saveEditor()}
+                disabled={editor.saving || editor.loading}
+              >
+                {editor.saving
+                  ? t("admin.rtc.providerCatalog.saving", "Saving...")
+                  : t("admin.rtc.providerCatalog.save", "Save provider")}
+              </button>
+            </div>
           </div>
         </div>
       )}

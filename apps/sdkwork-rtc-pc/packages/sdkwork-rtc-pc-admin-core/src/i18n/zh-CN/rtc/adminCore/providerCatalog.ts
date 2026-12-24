@@ -45,4 +45,10 @@ export const adminRtcProviderCatalogZh = {
     "保存前请填写供应商应用 ID（App ID / SDKAppId / API Key）。",
   "admin.rtc.providerCatalog.saveFailed": "保存供应商配置失败",
   "admin.rtc.providerCatalog.verifyFailed": "供应商验证失败",
+  "admin.rtc.providerCatalog.advanced": "高级设置",
+  "admin.rtc.providerCatalog.advancedHint":
+    "可选：区域、接入点、配置名称、优先级和默认供应商；大多数情况下保持默认即可。",
+  "admin.rtc.providerCatalog.optionalSecrets": "可选凭据",
+  "admin.rtc.providerCatalog.optionalSecretsHint":
+    "仅监控、录制和 Webhook 需要；不填写也可以完成视频通话。",
 };

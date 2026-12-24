@@ -123,21 +123,22 @@ function buildRtcSessionDescriptor(options) {
   };
 }
 
-function resolveTencentRoomId(roomId) {
+function buildTencentRoomSelector(roomId) {
   const normalizedRoomId = String(roomId).trim();
   if (/^\d+$/.test(normalizedRoomId)) {
-    return Number(normalizedRoomId);
+    return { roomId: Number(normalizedRoomId) };
   }
 
-  return roomId;
+  return { strRoomId: normalizedRoomId };
 }
 
 function buildEnterRoomOptions(options, nativeConfig) {
   return {
     sdkAppId: Number(nativeConfig.sdkAppId),
-    roomId: resolveTencentRoomId(options.roomId),
+    ...buildTencentRoomSelector(options.roomId),
     userId: options.participantId,
     userSig: nativeConfig.userSig,
+    autoReceiveVideo: true,
     ...(nativeConfig.scene ? { scene: nativeConfig.scene } : {}),
     ...(nativeConfig.role ? { role: nativeConfig.role } : {}),
     ...(nativeConfig.privateMapKey ? { privateMapKey: nativeConfig.privateMapKey } : {}),

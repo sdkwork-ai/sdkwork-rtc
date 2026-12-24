@@ -46,7 +46,7 @@ function buildCopy() {
       hint: "请允许浏览器使用摄像头与麦克风权限。",
       back: "返回媒体会话",
       participantRequired: "参与者 ID 不能为空。",
-      providerUnavailable: "未找到可用的激活供应商配置，无法加入测试通话。",
+      providerUnavailable: "请先在供应商管理中填写 App ID 并保存密钥，再重试测试通话。",
       joinFailed: "加入测试通话失败。",
       controlFailed: "媒体控制操作失败。",
       deviceLabel: "PC 端点",
@@ -74,7 +74,7 @@ function buildCopy() {
     hint: "Allow camera and microphone access in the browser.",
     back: "Back to Media Sessions",
     participantRequired: "Participant ID is required.",
-    providerUnavailable: "No active provider profile with a provider app id is available.",
+    providerUnavailable: "Configure a provider App ID and secret in Provider Management, then retry the test call.",
     joinFailed: "Failed to join the test call.",
     controlFailed: "Media control operation failed.",
     deviceLabel: "PC endpoint",
@@ -90,9 +90,21 @@ function createCommandIdempotencyKey(): string {
   return `rtc-room-test-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
+/** Seeded provider rows carry placeholder App IDs until an operator configures them. */
+function isPlaceholderProviderAppId(appId: string | undefined): boolean {
+  const normalized = appId?.trim().toLowerCase() ?? "";
+  return (
+    normalized.length === 0 ||
+    normalized.startsWith("seed-") ||
+    normalized.startsWith("builtin-") ||
+    normalized.startsWith("mock-")
+  );
+}
+
 async function findActiveRoomMediaSession(
   services: RtcAppServices,
   roomId: string,
+  providerProfileId: string,
 ): Promise<RtcMediaSession | null> {
   const matches: RtcMediaSession[] = [];
   let cursor: string | undefined;
@@ -102,9 +114,13 @@ async function findActiveRoomMediaSession(
       if (session.roomId !== roomId) {
         continue;
       }
-      if (session.status === "active" || session.status === "preparing") {
-        matches.push(session);
+      if (session.status !== "active" && session.status !== "preparing") {
+        continue;
       }
+      if (session.providerProfileId !== providerProfileId) {
+        continue;
+      }
+      matches.push(session);
     }
     const nextCursor = response.nextCursor?.trim();
     if (!nextCursor) {
@@ -129,13 +145,14 @@ async function findActiveRoomMediaSession(
 async function resolveRoomMediaSession(
   services: RtcAppServices,
   roomId: string,
+  providerProfileId: string,
 ): Promise<RtcMediaSession> {
-  const existing = await findActiveRoomMediaSession(services, roomId);
+  const existing = await findActiveRoomMediaSession(services, roomId, providerProfileId);
   if (existing) {
     return existing;
   }
   return services.mediaSessions.create(
-    { roomId, mediaMode: "video" },
+    { roomId, mediaMode: "video", providerProfileId },
     { idempotencyKey: createCommandIdempotencyKey() },
   );
 }
@@ -192,15 +209,21 @@ export function RtcRoomTestCallPage({
     setRuntime(null);
     void (async () => {
       try {
-        const [profiles, roomSession] = await Promise.all([
-          services.providerProfiles.listActive(),
-          resolveRoomMediaSession(services, roomId),
-        ]);
+        const profiles = await services.providerProfiles.listActive();
+        const profile = services.providerProfiles.resolveDefaultProfile(profiles);
+        const resolvedAppId = profile?.providerAppId?.trim();
+        if (!profile || isPlaceholderProviderAppId(resolvedAppId)) {
+          if (!cancelled) {
+            setError(copy.providerUnavailable);
+          }
+          return;
+        }
+        const roomSession = await resolveRoomMediaSession(services, roomId, profile.id);
         if (cancelled) {
           return;
         }
-        setProviderAppId(services.providerProfiles.resolveDefaultProviderAppId(profiles));
-        setProviderKey(services.providerProfiles.resolveDefaultProviderKey(profiles));
+        setProviderAppId(resolvedAppId);
+        setProviderKey(profile.provider);
         setSession(roomSession);
         const mediaRuntime = await runtimeFactory();
         if (cancelled) {
@@ -222,7 +245,7 @@ export function RtcRoomTestCallPage({
     return () => {
       cancelled = true;
     };
-  }, [copy.joinFailed, reloadToken, roomId, runtimeFactory, services]);
+  }, [copy.joinFailed, copy.providerUnavailable, reloadToken, roomId, runtimeFactory, services]);
 
   useEffect(
     () => () => {
@@ -255,6 +278,10 @@ export function RtcRoomTestCallPage({
         normalizedParticipantId,
         "join",
       );
+      // Bind the preview containers before joining so provider bridges can
+      // render local/remote video as soon as the tracks are published.
+      await runtime.bindLocalVideoElement(localVideoRef.current);
+      await runtime.bindRemoteVideoElement(peerParticipantId, remoteVideoRef.current);
       const status = await runtime.join({
         appId: providerAppId,
         sessionId: session.id,

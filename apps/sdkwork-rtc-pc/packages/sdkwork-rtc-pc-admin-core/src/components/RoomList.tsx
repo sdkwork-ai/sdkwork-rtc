@@ -239,7 +239,7 @@ export function RoomList({
           <tbody>
             {rooms.length === 0 ? (
               <tr>
-                <td colSpan={6} className="empty-state">
+                <td colSpan={6} className="admin-empty-state">
                   {t("admin.rtc.rooms.empty", "No rooms found. Create your first room to get started.")}
                 </td>
               </tr>

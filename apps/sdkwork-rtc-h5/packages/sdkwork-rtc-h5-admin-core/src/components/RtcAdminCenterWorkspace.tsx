@@ -5,7 +5,7 @@ import type { RtcAdminCenterServices } from "../types/adminServices";
 import type { Room } from "../types/room";
 import type { RtcMediaSession } from "../types/mediaSession";
 import type { RtcMediaArtifact } from "../types/mediaArtifact";
-import type { ProviderConfigSchema, ProviderPluginDescriptor } from "../types/providerSchema";
+import type { ProviderConfigSchema } from "../types/providerSchema";
 import type { ProviderProfile } from "../types/providerProfile";
 import type { ProviderQueryJobCreateCommand } from "../types/providerQueryJob";
 import { formatSdkWorkError } from "../sdk/index.js";
@@ -18,11 +18,9 @@ import { DEFAULT_QUALITY_SAMPLE_FILTER, QualitySampleList, buildQualitySampleLis
 import { ProviderApplicationPage } from "./ProviderApplicationPage";
 import { ProviderCredentialPage } from "./ProviderCredentialPage";
 import { ProviderAccountList } from "./ProviderAccountList";
-import { ProviderCapabilityConfig } from "./ProviderCapabilityConfig";
 import { ProviderConfigWizard, type ProviderWizardResult } from "./ProviderConfigWizard";
 import { ProviderCatalogDashboard } from "./ProviderCatalogDashboard";
 import { ProviderHealthDashboard } from "./ProviderHealthDashboard";
-import { ProviderPluginList } from "./ProviderPluginList";
 import { ProviderProfileList } from "./ProviderProfileList";
 import { ProviderQueryJobPanel } from "./ProviderQueryJobPanel";
 import { ProviderRouteList } from "./ProviderRouteList";
@@ -34,10 +32,7 @@ import { RoomList } from "./RoomList";
 import { RtcOperationsOverview } from "./RtcOperationsOverview";
 import { RtcSectionHeading } from "./RtcSectionHeading";
 import { RtcProviderSectionTabs } from "./RtcProviderSectionTabs";
-import {
-  mapPluginCapabilitiesToBackend,
-  profileCapabilitiesToBackendKeys,
-} from "../utils/capabilityMapper";
+import { persistProviderWizard } from "../services/persistProviderWizard";
 
 /**
  * RTC Admin Center workspace.
@@ -171,10 +166,6 @@ export function RtcAdminCenterWorkspace({
   const [wizardSchema, setWizardSchema] = useState<ProviderConfigSchema | null>(null);
   const [wizardError, setWizardError] = useState<string | null>(null);
   const [wizardSaving, setWizardSaving] = useState(false);
-  const [selectedPlugin, setSelectedPlugin] = useState<ProviderPluginDescriptor | null>(null);
-  const [selectedProfile, setSelectedProfile] = useState<ProviderProfile | null>(null);
-  const [capabilityError, setCapabilityError] = useState<string | null>(null);
-  const [capabilitySaving, setCapabilitySaving] = useState(false);
 
   const [queryJobForm, setQueryJobForm] = useState<ProviderQueryJobCreateCommand>({
     provider: "",
@@ -305,21 +296,18 @@ export function RtcAdminCenterWorkspace({
     setWizardSaving(true);
     setWizardError(null);
     try {
-      // Persist the wizard result through the injected services port
-      // (account -> application -> credentials -> profile chain).
-      const account = await services.accounts.create(result.account);
-      const application = await services.applications.create(account.id, result.application);
-      const credentials = await Promise.all(
-        result.credentials.map((command) => services.credentials.create(application.id, command)),
-      );
-      const primaryCredential = credentials[0];
-      await services.profiles.create({
-        ...result.profile,
-        providerAppId: application.providerApplicationId,
-        credentialRef: primaryCredential?.credentialRef ?? result.profile.credentialRef,
-      });
+      // Upsert the complete provider bundle: existing seeded account,
+      // application, credentials, profile and route are updated in place so
+      // the configured provider is active and default for the next call.
+      await persistProviderWizard(services, result);
       setWizardSchema(null);
-      await Promise.all([accountsList.refresh(), profilesList.refresh(), refreshDashboard()]);
+      await Promise.all([
+        accountsList.refresh(),
+        profilesList.refresh(),
+        routesList.refresh(),
+        pluginsList.refresh(),
+        refreshDashboard(),
+      ]);
       navigateTo("#/admin/provider-profiles");
     } catch (error) {
       setWizardError(
@@ -329,28 +317,6 @@ export function RtcAdminCenterWorkspace({
       );
     } finally {
       setWizardSaving(false);
-    }
-  };
-
-  const handleCapabilitySave = async (enabled: string[], disabled: string[]) => {
-    if (!selectedProfile) {
-      return;
-    }
-    setCapabilitySaving(true);
-    setCapabilityError(null);
-    try {
-      await services.profiles.configureCapabilities(selectedProfile.id, enabled, disabled);
-      setSelectedPlugin(null);
-      setSelectedProfile(null);
-      await profilesList.refresh();
-    } catch (error) {
-      setCapabilityError(
-        error instanceof Error
-          ? error.message
-          : t("admin.rtc.errorFailedCapabilities", "Failed to configure capabilities"),
-      );
-    } finally {
-      setCapabilitySaving(false);
     }
   };
 
@@ -736,8 +702,7 @@ export function RtcAdminCenterWorkspace({
             />
             <ProviderProfileList
               profiles={data}
-              onSelect={(profile) => {
-                setSelectedProfile(profile);
+              onSelect={() => {
                 navigateTo("#/admin/providers");
               }}
               onActivate={async (profile) => {
@@ -790,88 +755,40 @@ export function RtcAdminCenterWorkspace({
       }
 
       case "/admin/providers": {
-        const { loading, error, data, hasMore, loadMore } = pluginsList;
-        if (loading && data.length === 0 && !selectedPlugin) return <AdminLoading />;
-        const profileForCapability =
-          selectedProfile ??
-          profilesList.data.find((profile) => profile.provider === selectedPlugin?.providerKind) ??
-          null;
-        const supportedCapabilities = selectedPlugin
-          ? mapPluginCapabilitiesToBackend([
-              ...selectedPlugin.requiredCapabilities,
-              ...selectedPlugin.optionalCapabilities,
-            ])
-          : [];
-        const requiredCapabilities = selectedPlugin
-          ? mapPluginCapabilitiesToBackend(selectedPlugin.requiredCapabilities)
-          : [];
+        const loading =
+          schemasLoading ||
+          pluginsList.loading ||
+          accountsList.loading ||
+          profilesList.loading ||
+          routesList.loading;
+        const errorMessage =
+          schemasError ||
+          pluginsList.error ||
+          accountsList.error ||
+          profilesList.error ||
+          routesList.error;
         return (
           <>
-            {error && <AdminError message={error} />}
-            {capabilityError && <AdminError message={capabilityError} />}
-            {!selectedPlugin ? (
-              <>
-                <RtcSectionHeading
-                  title={t("admin.rtc.plugins.title", "Provider Plugins")}
-                  description={t(
-                    "admin.rtc.section.pluginsDesc",
-                    "Bundled RTC provider adapters and the capabilities each one supports.",
-                  )}
-                  actions={(
-                    <button
-                      type="button"
-                      className="admin-btn-primary"
-                      onClick={() => navigateTo("#/admin/wizard")}
-                    >
-                      {t("admin.rtc.providers.startWizard", "Setup Wizard")}
-                    </button>
-                  )}
-                />
-                <ProviderPluginList
-                  plugins={data}
-                  onSelect={(plugin) => {
-                    setSelectedPlugin(plugin);
-                    setSelectedProfile(null);
-                  }}
-                />
-                {hasMore && (
-                  <button type="button" onClick={() => void loadMore()} disabled={loading}>
-                    {loading
-                      ? t("admin.rtc.loadingShort", "Loading...")
-                      : t("admin.rtc.plugins.loadMore", "Load more plugins")}
-                  </button>
-                )}
-              </>
-            ) : profileForCapability ? (
-              <>
-                <h2>{t("admin.rtc.capabilities.title", "Configure Capabilities")}</h2>
-                {capabilitySaving && (
-                  <AdminLoading label={t("admin.rtc.capabilities.saving", "Saving capabilities...")} />
-                )}
-                <ProviderCapabilityConfig
-                  providerName={selectedPlugin.displayName}
-                  currentCapabilities={profileCapabilitiesToBackendKeys(profileForCapability.capabilities)}
-                  supportedCapabilities={supportedCapabilities}
-                  requiredCapabilities={requiredCapabilities}
-                  onSave={(enabled, disabled) => void handleCapabilitySave(enabled, disabled)}
-                  onCancel={() => {
-                    setSelectedPlugin(null);
-                    setSelectedProfile(null);
-                  }}
-                />
-              </>
-            ) : (
-              <div>
-                <h2>{selectedPlugin.displayName}</h2>
-                <p>
-                  {t("admin.rtc.plugins.noProfile", "No active provider profile found for {{provider}}.", {
-                    provider: selectedPlugin.providerKind,
-                  })}
-                </p>
-                <p>{t("admin.rtc.plugins.noProfileHint", "Create one via the Setup Wizard first.")}</p>
-                <button onClick={() => setSelectedPlugin(null)}>{t("admin.rtc.back", "Back")}</button>
-              </div>
-            )}
+            {errorMessage && <AdminError message={errorMessage} />}
+            <ProviderCatalogDashboard
+              services={services}
+              schemas={schemas}
+              plugins={pluginsList.data}
+              accounts={accountsList.data}
+              profiles={profilesList.data}
+              routes={routesList.data}
+              loading={loading}
+              onStartWizard={() => navigateTo("#/admin/wizard")}
+              onChanged={async () => {
+                await Promise.all([
+                  accountsList.refresh(),
+                  profilesList.refresh(),
+                  routesList.refresh(),
+                  pluginsList.refresh(),
+                  refreshDashboard(),
+                ]);
+              }}
+            />
           </>
         );
       }

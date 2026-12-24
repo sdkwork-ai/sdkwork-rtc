@@ -94,7 +94,9 @@
     "check:release-access-token:require-anchor": "node ../sdkwork-specs/tools/check-release-access-token-env.mjs --root . --require-anchor"
   },
   "dependencies": {
-    "@sdkwork/app-topology": "workspace:*"
+    "@sdkwork/app-topology": "workspace:*",
+    "@volcengine/rtc": "^4.69.8",
+    "trtc-sdk-v5": "^5.22.0"
   },
   "devDependencies": {
     "@sdkwork/utils": "workspace:*",

@@ -16,6 +16,15 @@ interface RtcAppProps {
   route: string;
 }
 
+function buildRoomParticipantId(prefix: "pc" | "mobile", roomId: string): string {
+  let hash = 0x811c9dc5;
+  for (let index = 0; index < roomId.length; index += 1) {
+    hash ^= roomId.charCodeAt(index);
+    hash = Math.imul(hash, 0x01000193) >>> 0;
+  }
+  return `${prefix}-${hash.toString(16).padStart(8, "0")}`;
+}
+
 function parseMediaSessionRoute(route: string): string | null {
   const match = route.match(/^\/rtc\/media-sessions\/([^/]+)$/u);
   return match?.[1] ?? null;
@@ -48,16 +57,16 @@ export function RtcApp({ route }: RtcAppProps) {
   const [roomParticipantId, setRoomParticipantId] = useState(requestedRoomParticipantId);
   useEffect(() => {
     if (roomCallId) {
-      setRoomParticipantId(requestedRoomParticipantId || `pc-${roomCallId}`);
+      setRoomParticipantId(requestedRoomParticipantId || buildRoomParticipantId("pc", roomCallId));
     }
   }, [requestedRoomParticipantId, roomCallId]);
   const activePath = route.startsWith("/rtc") ? route : workspace.routePath;
 
   const renderRoute = () => {
     if (roomCallId) {
-      const participant = roomParticipantId || requestedRoomParticipantId || `pc-${roomCallId}`;
+      const participant = roomParticipantId || requestedRoomParticipantId || buildRoomParticipantId("pc", roomCallId);
       const peerParticipant =
-        searchParams.get("peerParticipantId")?.trim() || `mobile-${roomCallId}`;
+        searchParams.get("peerParticipantId")?.trim() || buildRoomParticipantId("mobile", roomCallId);
       const autoJoin = searchParams.get("autoJoin") === "1";
       return (
         <RtcRoomTestCallPage

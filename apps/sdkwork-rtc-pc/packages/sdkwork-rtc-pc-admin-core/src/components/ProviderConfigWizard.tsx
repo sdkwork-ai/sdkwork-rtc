@@ -116,8 +116,8 @@ export function ProviderConfigWizard({ schema, onComplete, onCancel }: Props) {
     code: "default",
     name: displayName,
     environment: "production",
-    isDefault: false,
-    priority: 100,
+    isDefault: true,
+    priority: 0,
     ...defaultValuesFor(schema.profileFields),
   }));
   const [selectedCredentialRoles, setSelectedCredentialRoles] = useState<string[]>([]);

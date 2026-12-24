@@ -44,4 +44,10 @@ export const adminRtcProviderCatalogEn = {
   "admin.rtc.providerCatalog.saveFailed":
     "Failed to save provider configuration",
   "admin.rtc.providerCatalog.verifyFailed": "Provider verification failed",
+  "admin.rtc.providerCatalog.advanced": "Advanced settings",
+  "admin.rtc.providerCatalog.advancedHint":
+    "Optional: region, endpoint, profile name, priority and default provider. Defaults work for most deployments.",
+  "admin.rtc.providerCatalog.optionalSecrets": "Optional credentials",
+  "admin.rtc.providerCatalog.optionalSecretsHint":
+    "Only needed for monitoring, recording and webhooks. Video calls work without them.",
 };
