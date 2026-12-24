@@ -33,6 +33,8 @@ export const adminRtcRoomsZh = {
   "admin.rtc.rooms.filter.clear": "清除筛选",
   "admin.rtc.rooms.filter.summary": "显示 {{filtered}} / {{total}} 个房间",
   "admin.rtc.rooms.filter.filtered": "已筛选",
+  "admin.rtc.rooms.create.hint":
+    "创建后打开房间详情即可获取 PC 链接和手机二维码，立即发起测试通话。",
   "admin.rtc.rooms.create.title": "创建通话房间",
   "admin.rtc.rooms.create.titleLabel": "房间标题",
   "admin.rtc.rooms.create.titlePlaceholder": "例如：产品评审会议",

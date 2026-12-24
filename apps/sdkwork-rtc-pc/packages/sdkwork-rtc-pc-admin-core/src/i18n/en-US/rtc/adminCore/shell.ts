@@ -73,7 +73,7 @@ export const adminRtcShellEn = {
   "admin.rtc.section.profilesDesc": "Active provider profiles, routing rules, health verification, and capabilities.",
   "admin.rtc.section.routesDesc": "Route RTC traffic to provider profiles by region, type, and priority.",
   "admin.rtc.section.pluginsDesc": "Bundled RTC provider adapters and the capabilities each one supports.",
-  "admin.rtc.section.wizardDesc": "Guided delivery flow from provider account and application to credentials and profile.",
+  "admin.rtc.section.wizardDesc": "Choose a provider and complete its connection setup to get ready for test calls.",
   "admin.rtc.section.webhooksDesc": "Provider webhook events received by the RTC runtime.",
   "admin.rtc.section.queryJobsDesc": "Run and inspect provider active-query jobs and result snapshots.",
 } as const;

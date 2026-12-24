@@ -73,7 +73,7 @@ export const adminRtcShellZh = {
   "admin.rtc.section.profilesDesc": "已启用供应商配置、路由策略、健康验证与能力开关。",
   "admin.rtc.section.routesDesc": "按区域、类型与优先级将 RTC 流量路由到供应商配置。",
   "admin.rtc.section.pluginsDesc": "内置 RTC 供应商适配器及其支持的能力。",
-  "admin.rtc.section.wizardDesc": "从供应商账户、应用到凭据与配置的引导式交付流程。",
+  "admin.rtc.section.wizardDesc": "选择供应商并完成接入配置，保存后即可用于测试通话。",
   "admin.rtc.section.webhooksDesc": "RTC 运行时接收的供应商 Webhook 事件。",
   "admin.rtc.section.queryJobsDesc": "创建并查看供应商主动查询任务与结果快照。",
 } as const;

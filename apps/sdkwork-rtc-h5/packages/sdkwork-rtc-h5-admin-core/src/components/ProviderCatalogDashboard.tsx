@@ -728,7 +728,12 @@ export function ProviderCatalogDashboard({
                 id="provider-app-id"
                 value={editor.applicationId}
                 onChange={(event) => updateEditor({ applicationId: event.target.value })}
-                placeholder={fieldDefault(editor.schema, "applicationFields", "providerApplicationId")}
+                placeholder={(() => {
+                  const field = editor.schema.applicationFields?.find(
+                    (candidate) => candidate.key === "providerApplicationId",
+                  );
+                  return field ? schemaFieldPlaceholder(editor.schema.provider, field, t) : undefined;
+                })()}
                 autoFocus
               />
             </div>
@@ -739,7 +744,7 @@ export function ProviderCatalogDashboard({
               return (
                 <div className="form-field">
                   <label htmlFor={`provider-secret-${primaryRole.role}`}>
-                    {schemaRoleLabel(editor.schema.provider, primaryRole, t)}
+                    {t("admin.rtc.providerCatalog.providerSecret", "Provider secret")}
                     {existing?.secretConfigured && (
                       <span className="provider-secret-configured">
                         ✓ {existing.secretMaskedLabel ?? t("admin.rtc.providerCatalog.configured", "Configured")}
@@ -759,9 +764,7 @@ export function ProviderCatalogDashboard({
                     placeholder={
                       existing?.secretConfigured
                         ? t("admin.rtc.providerCatalog.keepExisting", "Leave blank to keep the existing secret")
-                        : primaryRole.fields?.[0]
-                          ? schemaFieldPlaceholder(editor.schema.provider, primaryRole.fields[0], t)
-                          : t("admin.rtc.providerCatalog.enterSecret", "Enter secret")
+                        : t("admin.rtc.providerCatalog.enterSecret", "Enter secret")
                     }
                   />
                 </div>

@@ -34,6 +34,8 @@ export const adminRtcRoomsEn = {
   "admin.rtc.rooms.filter.clear": "Clear Filters",
   "admin.rtc.rooms.filter.summary": "Showing {{filtered}} of {{total}} rooms",
   "admin.rtc.rooms.filter.filtered": "Filtered",
+  "admin.rtc.rooms.create.hint":
+    "After creating the room, open it to get the PC link and mobile QR code for an immediate test call.",
   "admin.rtc.rooms.create.title": "Create Call Room",
   "admin.rtc.rooms.create.titleLabel": "Room Title",
   "admin.rtc.rooms.create.titlePlaceholder": "e.g. Product review meeting",

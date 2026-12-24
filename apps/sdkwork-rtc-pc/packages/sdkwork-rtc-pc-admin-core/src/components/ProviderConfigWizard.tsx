@@ -1,13 +1,16 @@
-import { useState, type FormEvent } from "react";
+import { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
+
 import type { ProviderConfigSchema, CredentialRoleSchema } from "../types/providerSchema";
 import type { ProviderAccountCommand } from "../types/providerAccount";
 import type { ProviderApplicationCommand } from "../types/providerApplication";
 import type { ProviderCredentialCommand } from "../types/providerCredential";
 import type { ProviderProfileCommand } from "../types/providerProfile";
-import { ProviderSchemaForm, validateSchemaFields } from "./ProviderSchemaForm";
+import { validateSchemaFields } from "./ProviderSchemaForm";
+import { RtcProviderBrandTile } from "./RtcProviderBrandTile";
 import {
+  schemaEnumOptionLabel,
   schemaFieldLabel,
   schemaFieldPlaceholder,
   schemaProviderDescription,
@@ -28,24 +31,34 @@ export interface ProviderWizardResult {
   profile: ProviderProfileCommand;
 }
 
-type Step = "account" | "application" | "credentials" | "profile" | "review";
+type Step = "basic" | "advanced" | "review";
 
-const STEPS: Step[] = ["account", "application", "credentials", "profile", "review"];
+const STEPS: Step[] = ["basic", "advanced", "review"];
+const ENVIRONMENTS = ["development", "test", "staging", "production", "demo"] as const;
 
 function stepLabel(step: Step, t: TFunction): string {
   switch (step) {
-    case "account":
-      return t("admin.rtc.wizard.step.account", "Account");
-    case "application":
-      return t("admin.rtc.wizard.step.application", "Application");
-    case "credentials":
-      return t("admin.rtc.wizard.step.credentials", "Credentials");
-    case "profile":
-      return t("admin.rtc.wizard.step.profile", "Profile");
+    case "basic":
+      return t("admin.rtc.wizard.step.basic", "Connection");
+    case "advanced":
+      return t("admin.rtc.wizard.step.advanced", "Advanced");
     case "review":
-      return t("admin.rtc.wizard.step.review", "Review");
+      return t("admin.rtc.wizard.step.review", "Confirm");
     default:
       return step;
+  }
+}
+
+function stepHint(step: Step, t: TFunction): string {
+  switch (step) {
+    case "basic":
+      return t("admin.rtc.wizard.step.basicHint", "App ID and secret");
+    case "advanced":
+      return t("admin.rtc.wizard.step.advancedHint", "Optional");
+    case "review":
+      return t("admin.rtc.wizard.step.reviewHint", "Save and activate");
+    default:
+      return "";
   }
 }
 
@@ -98,7 +111,18 @@ function capabilitiesFromSchema(
 export function ProviderConfigWizard({ schema, onComplete, onCancel }: Props) {
   const { t } = useTranslation();
   const displayName = schema.displayName ?? schema.provider;
-  const [currentStep, setCurrentStep] = useState<Step>("account");
+  const credentialRoles = schema.credentialRoles ?? [];
+  const primaryRole =
+    credentialRoles.find(
+      (role) => role.role === "usersig_signing" || role.role === "rtc_token_signing",
+    ) ??
+    credentialRoles[0] ??
+    null;
+  const optionalRoles = credentialRoles.filter((role) => role.role !== primaryRole?.role);
+  const appIdField = schema.applicationFields?.find((field) => field.key === "providerApplicationId");
+  const regionField = schema.profileFields?.find((field) => field.key === "region");
+  const endpointField = schema.profileFields?.find((field) => field.key === "endpoint");
+  const [currentStep, setCurrentStep] = useState<Step>("basic");
   const [accountValues, setAccountValues] = useState<Record<string, unknown>>(() => ({
     code: "default",
     name: displayName,
@@ -120,72 +144,87 @@ export function ProviderConfigWizard({ schema, onComplete, onCancel }: Props) {
     priority: 0,
     ...defaultValuesFor(schema.profileFields),
   }));
-  const [selectedCredentialRoles, setSelectedCredentialRoles] = useState<string[]>([]);
+  const [selectedCredentialRoles, setSelectedCredentialRoles] = useState<string[]>(() =>
+    primaryRole ? [primaryRole.role] : [],
+  );
   const [credentialValues, setCredentialValues] = useState<Record<string, Record<string, unknown>>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   const stepIndex = STEPS.indexOf(currentStep);
 
+  const clearError = useCallback((key: string) => {
+    setErrors((current) => {
+      if (!current[key]) return current;
+      const next = { ...current };
+      delete next[key];
+      return next;
+    });
+  }, []);
+
+  const validateSecretForRole = (
+    role: CredentialRoleSchema,
+    newErrors: Record<string, string>,
+    required: boolean,
+  ) => {
+    if (!required) return;
+    const secret = String(credentialValues[role.role]?.secret ?? "").trim();
+    if (!secret) {
+      newErrors[`credential-${role.role}`] = t(
+        "admin.rtc.wizard.credentialSecretRequired",
+        "Enter the secret for {{role}}.",
+        { role: schemaRoleLabel(schema.provider, role, t) },
+      );
+    }
+  };
+
   const validateCurrentStep = (): boolean => {
-    let newErrors: Record<string, string> = {};
-    if (currentStep === "account") {
-      if (!String(accountValues.code ?? "").trim()) {
-        newErrors.code = t("admin.rtc.form.required", "This field is required.");
+    const newErrors: Record<string, string> = {};
+    if (currentStep === "basic") {
+      const applicationErrors = validateSchemaFields(
+        schema.applicationFields ?? [],
+        applicationValues,
+        t,
+        schema,
+      );
+      for (const [key, message] of Object.entries(applicationErrors)) {
+        newErrors[`application-${key}`] = message;
       }
+      if (primaryRole) {
+        validateSecretForRole(primaryRole, newErrors, true);
+      }
+    } else if (currentStep === "advanced") {
       if (!String(accountValues.name ?? "").trim()) {
-        newErrors.name = t("admin.rtc.form.required", "This field is required.");
-      }
-      newErrors = {
-        ...newErrors,
-        ...validateSchemaFields(schema.accountFields, accountValues, t, schema),
-      };
-    } else if (currentStep === "application") {
-      if (!String(applicationValues.code ?? "").trim()) {
-        newErrors.code = t("admin.rtc.form.required", "This field is required.");
+        newErrors["account-name"] = t("admin.rtc.form.required", "This field is required.");
       }
       if (!String(applicationValues.name ?? "").trim()) {
-        newErrors.name = t("admin.rtc.form.required", "This field is required.");
-      }
-      newErrors = {
-        ...newErrors,
-        ...validateSchemaFields(schema.applicationFields, applicationValues, t, schema),
-      };
-    } else if (currentStep === "profile") {
-      if (!String(profileValues.code ?? "").trim()) {
-        newErrors.code = t("admin.rtc.form.required", "This field is required.");
+        newErrors["application-name"] = t("admin.rtc.form.required", "This field is required.");
       }
       if (!String(profileValues.name ?? "").trim()) {
-        newErrors.name = t("admin.rtc.form.required", "This field is required.");
+        newErrors["profile-name"] = t("admin.rtc.form.required", "This field is required.");
       }
       const parsedPriority = Number(profileValues.priority);
       if (!Number.isFinite(parsedPriority) || parsedPriority < 0) {
-        newErrors.priority = t("admin.rtc.schema.minValue", "{{label}} must be at least {{min}}", {
-          label: t("admin.rtc.form.priority", "Priority"),
-          min: 0,
-        });
-      }
-      newErrors = {
-        ...newErrors,
-        ...validateSchemaFields(schema.profileFields, profileValues, t, schema),
-      };
-    } else if (currentStep === "credentials") {
-      if (selectedCredentialRoles.length === 0) {
-        newErrors.credentials = t(
-          "admin.rtc.wizard.credentialsRequired",
-          "Select at least one credential role to configure.",
+        newErrors["profile-priority"] = t(
+          "admin.rtc.schema.minValue",
+          "{{label}} must be at least {{min}}",
+          {
+            label: t("admin.rtc.form.priority", "Priority"),
+            min: 0,
+          },
         );
       }
-      for (const role of schema.credentialRoles ?? []) {
+      const profileForValidation = {
+        ...profileValues,
+        providerAppId: applicationValues.providerApplicationId,
+      };
+      for (const [key, message] of Object.entries(
+        validateSchemaFields(schema.profileFields ?? [], profileForValidation, t, schema),
+      )) {
+        newErrors[`profile-${key}`] = message;
+      }
+      for (const role of optionalRoles) {
         if (!selectedCredentialRoles.includes(role.role)) continue;
-        const hasRequired = role.fields.some((field) => field.required);
-        const secret = String(credentialValues[role.role]?.secret ?? "").trim();
-        if (hasRequired && !secret) {
-          newErrors[`credential-${role.role}`] = t(
-            "admin.rtc.wizard.credentialSecretRequired",
-            "Enter the secret for {{role}}.",
-            { role: schemaRoleLabel(schema.provider, role, t) },
-          );
-        }
+        validateSecretForRole(role, newErrors, true);
       }
     }
     setErrors(newErrors);
@@ -199,30 +238,37 @@ export function ProviderConfigWizard({ schema, onComplete, onCancel }: Props) {
 
   const handleNext = () => {
     if (!validateCurrentStep()) return;
-    const nextIndex = stepIndex + 1;
-    if (nextIndex < STEPS.length) {
-      const nextStep = STEPS[nextIndex];
-      if (nextStep) moveTo(nextStep);
-    }
+    const nextStep = STEPS[stepIndex + 1];
+    if (nextStep) moveTo(nextStep);
   };
 
   const handleBack = () => {
-    const prevIndex = stepIndex - 1;
-    if (prevIndex >= 0) {
-      const previousStep = STEPS[prevIndex];
-      if (previousStep) moveTo(previousStep);
-    }
+    const previousStep = STEPS[stepIndex - 1];
+    if (previousStep) moveTo(previousStep);
   };
 
   const handleComplete = () => {
-    const applicationRegion = String(applicationValues.region ?? "").trim() || undefined;
-    const profileRegion = String(profileValues.region ?? "").trim() || applicationRegion;
     const providerApplicationId = String(applicationValues.providerApplicationId ?? "").trim();
+    const profileRegion =
+      String(profileValues.region ?? "").trim() ||
+      String(applicationValues.region ?? "").trim() ||
+      undefined;
+    const kindField = schema.applicationFields?.find(
+      (field) => field.key === "providerApplicationIdKind",
+    );
+    const providerApplicationIdKind =
+      String(applicationValues.providerApplicationIdKind ?? "").trim() ||
+      String(kindField?.default ?? kindField?.values?.[0] ?? "app_id");
+    const webhookRole = credentialRoles.find((role) => role.role === "webhook_signing");
+    const primaryCredentialRef = primaryRole ? credentialRefForRole(schema, primaryRole) : undefined;
+    const webhookSecretRef = webhookRole
+      ? credentialRefForRole(schema, webhookRole)
+      : undefined;
     const result: ProviderWizardResult = {
       account: {
         provider: schema.provider,
-        code: String(accountValues.code ?? "").trim(),
-        name: String(accountValues.name ?? "").trim(),
+        code: String(accountValues.code ?? "").trim() || "default",
+        name: String(accountValues.name ?? "").trim() || displayName,
         environment: String(accountValues.environment ?? "production"),
         externalTenantId: String(accountValues.externalTenantId ?? "").trim() || undefined,
         cloudAccountId: String(accountValues.cloudAccountId ?? "").trim() || undefined,
@@ -230,23 +276,21 @@ export function ProviderConfigWizard({ schema, onComplete, onCancel }: Props) {
         resourceGroupId: String(accountValues.resourceGroupId ?? "").trim() || undefined,
       },
       application: {
-        code: String(applicationValues.code ?? "").trim(),
-        name: String(applicationValues.name ?? "").trim(),
+        code: String(applicationValues.code ?? "").trim() || "default",
+        name: String(applicationValues.name ?? "").trim() || displayName,
         environment: String(applicationValues.environment ?? "production"),
-        region: applicationRegion,
+        region: profileRegion,
         providerApplicationId,
-        providerApplicationIdKind:
-          String(applicationValues.providerApplicationIdKind ?? "app_id") || "app_id",
+        providerApplicationIdKind,
         accessEndpoint: String(applicationValues.accessEndpoint ?? "").trim() || undefined,
         apiEndpoint: String(applicationValues.apiEndpoint ?? "").trim() || undefined,
         apiHost: String(applicationValues.apiHost ?? "").trim() || undefined,
         apiVersion: String(applicationValues.apiVersion ?? "").trim() || undefined,
-        webhookCallbackUrl:
-          String(applicationValues.webhookCallbackUrl ?? "").trim() || undefined,
+        webhookCallbackUrl: String(applicationValues.webhookCallbackUrl ?? "").trim() || undefined,
         configSnapshot: {},
       },
       credentials: selectedCredentialRoles.map((roleKey) => {
-        const role = schema.credentialRoles.find((candidate) => candidate.role === roleKey);
+        const role = credentialRoles.find((candidate) => candidate.role === roleKey);
         const secret = String(credentialValues[roleKey]?.secret ?? "").trim() || undefined;
         return {
           credentialRole: roleKey,
@@ -257,17 +301,16 @@ export function ProviderConfigWizard({ schema, onComplete, onCancel }: Props) {
       }),
       profile: {
         provider: schema.provider,
-        code: String(profileValues.code ?? "").trim(),
-        name: String(profileValues.name ?? "").trim(),
+        code: String(profileValues.code ?? "").trim() || "default",
+        name: String(profileValues.name ?? "").trim() || displayName,
         isDefault: Boolean(profileValues.isDefault),
         priority: Number(profileValues.priority) || 0,
         environment: String(profileValues.environment ?? "production"),
         region: profileRegion,
-        providerAppId:
-          String(profileValues.providerAppId ?? "").trim() || providerApplicationId || undefined,
+        providerAppId: providerApplicationId || undefined,
         endpoint: String(profileValues.endpoint ?? "").trim() || undefined,
-        credentialRef: String(profileValues.credentialRef ?? "").trim() || undefined,
-        webhookSecretRef: String(profileValues.webhookSecretRef ?? "").trim() || undefined,
+        credentialRef: primaryCredentialRef,
+        webhookSecretRef,
         capabilities: capabilitiesFromSchema(schema, profileRegion ?? ""),
         configSnapshot: {},
       },
@@ -275,451 +318,567 @@ export function ProviderConfigWizard({ schema, onComplete, onCancel }: Props) {
     onComplete(result);
   };
 
-  const renderFieldErrors = () => {
-    const fieldErrorKeys = ["code", "name", "priority", "credentials"];
-    const visible = fieldErrorKeys.filter((key) => errors[key]);
-    if (visible.length === 0) return null;
-    return (
-      <div className="admin-error" role="alert">
-        {visible.map((key) => (
-          <div key={key}>{errors[key]}</div>
-        ))}
-      </div>
-    );
-  };
+  const autoProvisionItems = [
+    {
+      key: "account",
+      title: t("admin.rtc.wizard.autoAccount", "Provider account"),
+      description: t("admin.rtc.wizard.autoAccountDesc", "Cloud account binding for this vendor"),
+    },
+    {
+      key: "application",
+      title: t("admin.rtc.wizard.autoApplication", "Application and App ID"),
+      description: t("admin.rtc.wizard.autoApplicationDesc", "RTC application record with your App ID"),
+    },
+    {
+      key: "credential",
+      title: t("admin.rtc.wizard.autoCredential", "Sealed provider credential"),
+      description: t("admin.rtc.wizard.autoCredentialDesc", "Secret is encrypted before storage"),
+    },
+    {
+      key: "profile",
+      title: t("admin.rtc.wizard.autoProfile", "Provider profile"),
+      description: t("admin.rtc.wizard.autoProfileDesc", "Default profile ready for calls"),
+    },
+    {
+      key: "route",
+      title: t("admin.rtc.wizard.autoRoute", "Region route"),
+      description: t("admin.rtc.wizard.autoRouteDesc", "Traffic routed to the configured profile"),
+    },
+  ];
+
+  const primarySecretError = primaryRole ? errors[`credential-${primaryRole.role}`] : undefined;
+  const appIdError = errors["application-providerApplicationId"];
+  const enabledOptionalCount = selectedCredentialRoles.filter((key) => key !== primaryRole?.role).length;
 
   return (
-    <div className="provider-config-wizard">
-      <div className="wizard-header">
-        <h2>
-          {t("admin.rtc.wizard.configureTitle", "Configure {{name}}", {
-            name: displayName,
-          })}
-        </h2>
-        <p>{schemaProviderDescription(schema.provider, schema.description, t)}</p>
-      </div>
+    <div className="rtc-wizard">
+      <header className="rtc-wizard-header">
+        <div className="rtc-wizard-identity">
+          <RtcProviderBrandTile providerKind={schema.provider} />
+          <div className="rtc-wizard-identity-text">
+            <span className="rtc-wizard-eyebrow">
+              {t("admin.rtc.wizard.title", "Provider Setup Wizard")}
+            </span>
+            <h2>
+              {t("admin.rtc.wizard.configureTitle", "Configure {{name}}", {
+                name: displayName,
+              })}
+            </h2>
+            <p>{schemaProviderDescription(schema.provider, schema.description, t)}</p>
+          </div>
+        </div>
+        <button type="button" className="rtc-wizard-cancel" onClick={onCancel}>
+          {t("admin.rtc.cancel", "Cancel")}
+        </button>
+      </header>
 
-      <ol className="wizard-steps" aria-label={t("admin.rtc.wizard.stepsLabel", "Setup steps")}>
-        {STEPS.map((step, index) => (
-          <li
-            key={step}
-            className={`wizard-step ${index === stepIndex ? "active" : ""} ${
-              index < stepIndex ? "completed" : ""
-            }`}
-            aria-current={index === stepIndex ? "step" : undefined}
-          >
-            <span className="step-number">{index + 1}</span>
-            <span className="step-label">{stepLabel(step, t)}</span>
-          </li>
-        ))}
+      <ol className="rtc-wizard-steps" aria-label={t("admin.rtc.wizard.stepsLabel", "Setup steps")}>
+        {STEPS.map((step, index) => {
+          const isActive = index === stepIndex;
+          const isCompleted = index < stepIndex;
+          return (
+            <li
+              key={step}
+              className={`rtc-wizard-step${isActive ? " is-active" : ""}${isCompleted ? " is-completed" : ""}`}
+              aria-current={isActive ? "step" : undefined}
+            >
+              <button
+                type="button"
+                className="rtc-wizard-step-button"
+                disabled={index > stepIndex}
+                onClick={() => {
+                  if (index < stepIndex) moveTo(step);
+                }}
+              >
+                <span className="rtc-wizard-step-number">{isCompleted ? "✓" : index + 1}</span>
+                <span className="rtc-wizard-step-copy">
+                  <strong>{stepLabel(step, t)}</strong>
+                  <small>{stepHint(step, t)}</small>
+                </span>
+              </button>
+              {index < STEPS.length - 1 && <span className="rtc-wizard-step-line" aria-hidden="true" />}
+            </li>
+          );
+        })}
       </ol>
 
-      <div className="wizard-content">
-        {renderFieldErrors()}
-        {currentStep === "account" && (
-          <div>
-            <h3>{t("admin.rtc.wizard.accountTitle", "Provider Account")}</h3>
-            <p>
-              {t("admin.rtc.wizard.accountHint", "Configure the cloud account for {{name}}", {
-                name: displayName,
-              })}
-            </p>
-            <div className="provider-form-grid">
-              <div className="form-field">
-                <label htmlFor="wizard-account-code">
-                  {t("admin.rtc.form.code", "Code")}
-                  <span className="required"> *</span>
-                </label>
-                <input
-                  id="wizard-account-code"
-                  value={String(accountValues.code ?? "")}
-                  onChange={(event) =>
-                    setAccountValues({ ...accountValues, code: event.target.value })
-                  }
-                  placeholder="default"
-                  className={errors.code ? "field-error" : ""}
-                />
-              </div>
-              <div className="form-field">
-                <label htmlFor="wizard-account-name">
-                  {t("admin.rtc.form.name", "Name")}
-                  <span className="required"> *</span>
-                </label>
-                <input
-                  id="wizard-account-name"
-                  value={String(accountValues.name ?? "")}
-                  onChange={(event) =>
-                    setAccountValues({ ...accountValues, name: event.target.value })
-                  }
-                  className={errors.name ? "field-error" : ""}
-                />
-              </div>
-              <div className="form-field">
-                <label htmlFor="wizard-account-environment">
-                  {t("admin.rtc.form.environment", "Environment")}
-                </label>
-                <select
-                  id="wizard-account-environment"
-                  value={String(accountValues.environment ?? "production")}
-                  onChange={(event) =>
-                    setAccountValues({ ...accountValues, environment: event.target.value })
-                  }
-                >
-                  <option value="development">development</option>
-                  <option value="test">test</option>
-                  <option value="staging">staging</option>
-                  <option value="production">production</option>
-                  <option value="demo">demo</option>
-                </select>
-              </div>
+      <div className="rtc-wizard-card">
+        {currentStep === "basic" && (
+          <div className="rtc-wizard-body">
+            <div className="rtc-wizard-section-head">
+              <h3>{t("admin.rtc.wizard.basicTitle", "Connection details")}</h3>
+              <p>
+                {t(
+                  "admin.rtc.wizard.basicHint",
+                  "Only the App ID and provider secret are required. Everything else is provisioned automatically.",
+                )}
+              </p>
             </div>
-            <ProviderSchemaForm
-              schema={schema}
-              values={accountValues}
-              onChange={setAccountValues}
-              section="account"
-              errors={errors}
-            />
-          </div>
-        )}
-
-        {currentStep === "application" && (
-          <div>
-            <h3>{t("admin.rtc.wizard.applicationTitle", "Provider Application")}</h3>
-            <p>
-              {t("admin.rtc.wizard.applicationHint", "Configure the RTC application for {{name}}", {
-                name: displayName,
-              })}
-            </p>
-            <div className="provider-form-grid">
-              <div className="form-field">
-                <label htmlFor="wizard-application-code">
-                  {t("admin.rtc.form.code", "Code")}
-                  <span className="required"> *</span>
+            <div className="rtc-wizard-form-grid">
+              <div className="rtc-wizard-field">
+                <label htmlFor="wizard-app-id">
+                  {appIdField ? schemaFieldLabel(schema.provider, appIdField, t) : t("admin.rtc.wizard.appId", "App ID")}
+                  <span className="admin-required"> *</span>
                 </label>
                 <input
-                  id="wizard-application-code"
-                  value={String(applicationValues.code ?? "")}
-                  onChange={(event) =>
-                    setApplicationValues({ ...applicationValues, code: event.target.value })
+                  id="wizard-app-id"
+                  type="text"
+                  value={String(applicationValues.providerApplicationId ?? "")}
+                  onChange={(event) => {
+                    setApplicationValues({
+                      ...applicationValues,
+                      providerApplicationId: event.target.value,
+                    });
+                    clearError("application-providerApplicationId");
+                  }}
+                  placeholder={
+                    appIdField ? schemaFieldPlaceholder(schema.provider, appIdField, t) : undefined
                   }
-                  placeholder="default"
-                  className={errors.code ? "field-error" : ""}
+                  className={appIdError ? "field-error" : ""}
+                  autoFocus
                 />
+                {appIdError ? (
+                  <span className="field-error-message" role="alert">
+                    {appIdError}
+                  </span>
+                ) : (
+                  <span className="rtc-wizard-help">
+                    {t("admin.rtc.wizard.appIdHelp", "Find this in the provider console under your RTC application.")}
+                  </span>
+                )}
               </div>
-              <div className="form-field">
-                <label htmlFor="wizard-application-name">
-                  {t("admin.rtc.form.name", "Name")}
-                  <span className="required"> *</span>
-                </label>
-                <input
-                  id="wizard-application-name"
-                  value={String(applicationValues.name ?? "")}
-                  onChange={(event) =>
-                    setApplicationValues({ ...applicationValues, name: event.target.value })
-                  }
-                  className={errors.name ? "field-error" : ""}
-                />
-              </div>
-              <div className="form-field">
-                <label htmlFor="wizard-application-environment">
-                  {t("admin.rtc.form.environment", "Environment")}
-                </label>
-                <select
-                  id="wizard-application-environment"
-                  value={String(applicationValues.environment ?? "production")}
-                  onChange={(event) =>
-                    setApplicationValues({ ...applicationValues, environment: event.target.value })
-                  }
-                >
-                  <option value="development">development</option>
-                  <option value="test">test</option>
-                  <option value="staging">staging</option>
-                  <option value="production">production</option>
-                  <option value="demo">demo</option>
-                </select>
-              </div>
-              <div className="form-field">
-                <label htmlFor="wizard-application-region">
-                  {t("admin.rtc.form.region", "Region")}
-                </label>
-                <input
-                  id="wizard-application-region"
-                  value={String(applicationValues.region ?? "")}
-                  onChange={(event) =>
-                    setApplicationValues({ ...applicationValues, region: event.target.value })
-                  }
-                  placeholder="cn-beijing"
-                />
-              </div>
-            </div>
-            <ProviderSchemaForm
-              schema={schema}
-              values={applicationValues}
-              onChange={setApplicationValues}
-              section="application"
-              errors={errors}
-            />
-          </div>
-        )}
-
-        {currentStep === "credentials" && (
-          <div>
-            <h3>{t("admin.rtc.wizard.credentialsTitle", "Provider Credentials")}</h3>
-            <p>
-              {t(
-                "admin.rtc.wizard.credentialsHint",
-                "Select and configure credential roles for {{name}}",
-                { name: displayName },
-              )}
-            </p>
-            {schema.credentialRoles.map((role) => {
-              const checked = selectedCredentialRoles.includes(role.role);
-              const roleError = errors[`credential-${role.role}`];
-              return (
-                <div key={role.role} className="credential-role-card">
-                  <label className="credential-role-toggle">
-                    <input
-                      type="checkbox"
-                      checked={checked}
-                      onChange={(event) => {
-                        if (event.target.checked) {
-                          setSelectedCredentialRoles([...selectedCredentialRoles, role.role]);
-                        } else {
-                          setSelectedCredentialRoles(
-                            selectedCredentialRoles.filter((candidate) => candidate !== role.role),
-                          );
-                          setErrors((current) => {
-                            const next = { ...current };
-                            delete next[`credential-${role.role}`];
-                            return next;
-                          });
-                        }
-                      }}
-                    />
-                    <strong>{schemaRoleLabel(schema.provider, role, t)}</strong>
+              {primaryRole && (
+                <div className="rtc-wizard-field">
+                  <label htmlFor="wizard-primary-secret">
+                    {t("admin.rtc.wizard.providerSecret", "Provider secret")}
+                    <span className="admin-required"> *</span>
                   </label>
-                  <p>{schemaRoleDescription(schema.provider, role, t)}</p>
-                  {checked && (
-                    <div className="credential-fields">
-                      <div className="form-field">
-                        <label htmlFor={`wizard-credential-${role.role}`}>
-                          {role.fields?.[0]
-                            ? schemaFieldLabel(schema.provider, role.fields[0], t)
-                            : t("admin.rtc.providerCatalog.enterSecret", "Enter secret")}
-                          {role.fields?.some((field) => field.required) && (
-                            <span className="required"> *</span>
-                          )}
-                        </label>
-                        <input
-                          id={`wizard-credential-${role.role}`}
-                          type="password"
-                          autoComplete="new-password"
-                          value={String(credentialValues[role.role]?.secret ?? "")}
-                          onChange={(event) => {
-                            setCredentialValues({
-                              ...credentialValues,
-                              [role.role]: { secret: event.target.value },
-                            });
-                            setErrors((current) => {
-                              if (!current[`credential-${role.role}`]) return current;
-                              const next = { ...current };
-                              delete next[`credential-${role.role}`];
-                              return next;
-                            });
-                          }}
-                          placeholder={
-                            role.fields?.[0]
-                              ? schemaFieldPlaceholder(schema.provider, role.fields[0], t)
-                              : t("admin.rtc.providerCatalog.enterSecret", "Enter secret")
-                          }
-                          className={roleError ? "field-error" : ""}
-                        />
-                        {roleError && (
-                          <span className="field-error-message" role="alert">
-                            {roleError}
-                          </span>
-                        )}
-                      </div>
-                    </div>
+                  <input
+                    id="wizard-primary-secret"
+                    type="password"
+                    autoComplete="new-password"
+                    value={String(credentialValues[primaryRole.role]?.secret ?? "")}
+                    onChange={(event) => {
+                      setCredentialValues({
+                        ...credentialValues,
+                        [primaryRole.role]: { secret: event.target.value },
+                      });
+                      clearError(`credential-${primaryRole.role}`);
+                    }}
+                    placeholder={t("admin.rtc.wizard.secretPlaceholder", "Enter provider secret")}
+                    className={primarySecretError ? "field-error" : ""}
+                  />
+                  {primarySecretError ? (
+                    <span className="field-error-message" role="alert">
+                      {primarySecretError}
+                    </span>
+                  ) : (
+                    <span className="rtc-wizard-help">
+                      {t(
+                        "admin.rtc.wizard.secretHelp",
+                        "The secret is encrypted before storage and never shown again.",
+                      )}
+                    </span>
                   )}
                 </div>
-              );
-            })}
+              )}
+            </div>
+
+            <label className="rtc-wizard-toggle">
+              <input
+                type="checkbox"
+                checked={Boolean(profileValues.isDefault)}
+                onChange={(event) =>
+                  setProfileValues({ ...profileValues, isDefault: event.target.checked })
+                }
+              />
+              <span>
+                <strong>{t("admin.rtc.providerCatalog.setDefault", "Use as default provider")}</strong>
+                <small>
+                  {t(
+                    "admin.rtc.wizard.defaultHelp",
+                    "Test calls and new sessions prefer this provider profile.",
+                  )}
+                </small>
+              </span>
+            </label>
+
+            <div className="rtc-wizard-auto">
+              <h4>{t("admin.rtc.wizard.autoTitle", "Provisioned automatically")}</h4>
+              <div className="rtc-wizard-auto-grid">
+                {autoProvisionItems.map((item) => (
+                  <div key={item.key} className="rtc-wizard-auto-item">
+                    <span className="rtc-wizard-auto-check" aria-hidden="true">
+                      ✓
+                    </span>
+                    <div>
+                      <strong>{item.title}</strong>
+                      <small>{item.description}</small>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
           </div>
         )}
 
-        {currentStep === "profile" && (
-          <div>
-            <h3>{t("admin.rtc.wizard.profileTitle", "Provider Profile")}</h3>
-            <p>
-              {t("admin.rtc.wizard.profileHint", "Configure the RTC provider profile for {{name}}", {
-                name: displayName,
-              })}
-            </p>
-            <div className="provider-form-grid">
-              <div className="form-field">
-                <label htmlFor="wizard-profile-code">
-                  {t("admin.rtc.form.code", "Code")}
-                  <span className="required"> *</span>
-                </label>
-                <input
-                  id="wizard-profile-code"
-                  value={String(profileValues.code ?? "")}
-                  onChange={(event) =>
-                    setProfileValues({ ...profileValues, code: event.target.value })
-                  }
-                  placeholder="default"
-                  className={errors.code ? "field-error" : ""}
-                />
-              </div>
-              <div className="form-field">
-                <label htmlFor="wizard-profile-name">
-                  {t("admin.rtc.form.name", "Name")}
-                  <span className="required"> *</span>
-                </label>
-                <input
-                  id="wizard-profile-name"
-                  value={String(profileValues.name ?? "")}
-                  onChange={(event) =>
-                    setProfileValues({ ...profileValues, name: event.target.value })
-                  }
-                  className={errors.name ? "field-error" : ""}
-                />
-              </div>
-              <div className="form-field">
-                <label htmlFor="wizard-profile-environment">
-                  {t("admin.rtc.form.environment", "Environment")}
-                </label>
-                <select
-                  id="wizard-profile-environment"
-                  value={String(profileValues.environment ?? "production")}
-                  onChange={(event) =>
-                    setProfileValues({ ...profileValues, environment: event.target.value })
-                  }
-                >
-                  <option value="development">development</option>
-                  <option value="test">test</option>
-                  <option value="staging">staging</option>
-                  <option value="production">production</option>
-                  <option value="demo">demo</option>
-                </select>
-              </div>
-              <div className="form-field">
-                <label htmlFor="wizard-profile-priority">
-                  {t("admin.rtc.form.priority", "Priority")}
-                </label>
-                <input
-                  id="wizard-profile-priority"
-                  type="number"
-                  min={0}
-                  value={String(profileValues.priority ?? "")}
-                  onChange={(event) =>
-                    setProfileValues({ ...profileValues, priority: event.target.value })
-                  }
-                  className={errors.priority ? "field-error" : ""}
-                />
-              </div>
-              <div className="form-field provider-default-toggle">
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={Boolean(profileValues.isDefault)}
-                    onChange={(event) =>
-                      setProfileValues({ ...profileValues, isDefault: event.target.checked })
-                    }
-                  />
-                  {t("admin.rtc.providerCatalog.setDefault", "Use as default provider")}
-                </label>
-              </div>
+        {currentStep === "advanced" && (
+          <div className="rtc-wizard-body">
+            <div className="rtc-wizard-section-head">
+              <h3>{t("admin.rtc.wizard.advancedTitle", "Advanced settings")}</h3>
+              <p>
+                {t(
+                  "admin.rtc.wizard.advancedBodyHint",
+                  "Defaults work for most deployments. Adjust naming, region, priority or optional credentials only when needed.",
+                )}
+              </p>
             </div>
-            <ProviderSchemaForm
-              schema={schema}
-              values={profileValues}
-              onChange={setProfileValues}
-              section="profile"
-              errors={errors}
-            />
+
+            <section className="rtc-wizard-section">
+              <h4>{t("admin.rtc.wizard.accountApplicationSection", "Account and application")}</h4>
+              <div className="rtc-wizard-form-grid">
+                <div className="rtc-wizard-field">
+                  <label htmlFor="wizard-account-name">
+                    {t("admin.rtc.wizard.accountName", "Account name")}
+                  </label>
+                  <input
+                    id="wizard-account-name"
+                    value={String(accountValues.name ?? "")}
+                    onChange={(event) => {
+                      setAccountValues({ ...accountValues, name: event.target.value });
+                      clearError("account-name");
+                    }}
+                    className={errors["account-name"] ? "field-error" : ""}
+                  />
+                  {errors["account-name"] && (
+                    <span className="field-error-message" role="alert">
+                      {errors["account-name"]}
+                    </span>
+                  )}
+                </div>
+                <div className="rtc-wizard-field">
+                  <label htmlFor="wizard-application-name">
+                    {t("admin.rtc.wizard.applicationName", "Application name")}
+                  </label>
+                  <input
+                    id="wizard-application-name"
+                    value={String(applicationValues.name ?? "")}
+                    onChange={(event) => {
+                      setApplicationValues({ ...applicationValues, name: event.target.value });
+                      clearError("application-name");
+                    }}
+                    className={errors["application-name"] ? "field-error" : ""}
+                  />
+                  {errors["application-name"] && (
+                    <span className="field-error-message" role="alert">
+                      {errors["application-name"]}
+                    </span>
+                  )}
+                </div>
+                <div className="rtc-wizard-field">
+                  <label htmlFor="wizard-environment">
+                    {t("admin.rtc.form.environment", "Environment")}
+                  </label>
+                  <select
+                    id="wizard-environment"
+                    value={String(accountValues.environment ?? "production")}
+                    onChange={(event) => {
+                      const environment = event.target.value;
+                      setAccountValues({ ...accountValues, environment });
+                      setApplicationValues({ ...applicationValues, environment });
+                      setProfileValues({ ...profileValues, environment });
+                    }}
+                  >
+                    {ENVIRONMENTS.map((environment) => (
+                      <option key={environment} value={environment}>
+                        {environment}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="rtc-wizard-field">
+                  <label htmlFor="wizard-region">
+                    {regionField
+                      ? schemaFieldLabel(schema.provider, regionField, t)
+                      : t("admin.rtc.form.region", "Region")}
+                  </label>
+                  {regionField?.type === "enum" && regionField.values && regionField.values.length > 0 ? (
+                    <select
+                      id="wizard-region"
+                      value={String(profileValues.region ?? regionField.default ?? "")}
+                      onChange={(event) =>
+                        setProfileValues({ ...profileValues, region: event.target.value })
+                      }
+                    >
+                      {regionField.values.map((value) => (
+                        <option key={value} value={value}>
+                          {schemaEnumOptionLabel(schema.provider, regionField, value, t)}
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <input
+                      id="wizard-region"
+                      value={String(profileValues.region ?? "")}
+                      onChange={(event) =>
+                        setProfileValues({ ...profileValues, region: event.target.value })
+                      }
+                      placeholder={regionField ? schemaFieldPlaceholder(schema.provider, regionField, t) : undefined}
+                    />
+                  )}
+                </div>
+              </div>
+            </section>
+
+            <section className="rtc-wizard-section">
+              <h4>{t("admin.rtc.wizard.profileSection", "Provider profile")}</h4>
+              <div className="rtc-wizard-form-grid">
+                <div className="rtc-wizard-field">
+                  <label htmlFor="wizard-profile-name">
+                    {t("admin.rtc.wizard.profileDisplayName", "Profile name")}
+                  </label>
+                  <input
+                    id="wizard-profile-name"
+                    value={String(profileValues.name ?? "")}
+                    onChange={(event) => {
+                      setProfileValues({ ...profileValues, name: event.target.value });
+                      clearError("profile-name");
+                    }}
+                    className={errors["profile-name"] ? "field-error" : ""}
+                  />
+                  {errors["profile-name"] && (
+                    <span className="field-error-message" role="alert">
+                      {errors["profile-name"]}
+                    </span>
+                  )}
+                </div>
+                <div className="rtc-wizard-field">
+                  <label htmlFor="wizard-priority">
+                    {t("admin.rtc.form.priority", "Priority")}
+                  </label>
+                  <input
+                    id="wizard-priority"
+                    type="number"
+                    min={0}
+                    value={String(profileValues.priority ?? "")}
+                    onChange={(event) => {
+                      setProfileValues({ ...profileValues, priority: event.target.value });
+                      clearError("profile-priority");
+                    }}
+                    className={errors["profile-priority"] ? "field-error" : ""}
+                  />
+                  {errors["profile-priority"] && (
+                    <span className="field-error-message" role="alert">
+                      {errors["profile-priority"]}
+                    </span>
+                  )}
+                </div>
+                {endpointField && (
+                  <div className="rtc-wizard-field rtc-wizard-field-wide">
+                    <label htmlFor="wizard-endpoint">
+                      {schemaFieldLabel(schema.provider, endpointField, t)}
+                    </label>
+                    <input
+                      id="wizard-endpoint"
+                      value={String(profileValues.endpoint ?? "")}
+                      onChange={(event) =>
+                        setProfileValues({ ...profileValues, endpoint: event.target.value })
+                      }
+                      placeholder={schemaFieldPlaceholder(schema.provider, endpointField, t)}
+                    />
+                  </div>
+                )}
+              </div>
+            </section>
+
+            {optionalRoles.length > 0 && (
+              <details className="rtc-wizard-optional-section">
+                <summary>
+                  <span>
+                    <strong>{t("admin.rtc.providerCatalog.optionalSecrets", "Optional credentials")}</strong>
+                    <small>
+                      {t(
+                        "admin.rtc.providerCatalog.optionalSecretsHint",
+                        "Only needed for monitoring, recording and webhooks. Video calls work without them.",
+                      )}
+                    </small>
+                  </span>
+                  <span className="rtc-wizard-optional-badge">
+                    {t("admin.rtc.wizard.optionalSelected", "{{count}} selected", {
+                      count: optionalRoles.filter((role) => selectedCredentialRoles.includes(role.role)).length,
+                    })}
+                  </span>
+                </summary>
+                <div className="rtc-wizard-optional-list">
+                  {optionalRoles.map((role) => {
+                    const checked = selectedCredentialRoles.includes(role.role);
+                    const roleError = errors[`credential-${role.role}`];
+                    return (
+                      <div key={role.role} className={`rtc-wizard-optional-card${checked ? " is-checked" : ""}`}>
+                        <label className="rtc-wizard-optional-toggle">
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={(event) => {
+                              if (event.target.checked) {
+                                setSelectedCredentialRoles([...selectedCredentialRoles, role.role]);
+                              } else {
+                                setSelectedCredentialRoles(
+                                  selectedCredentialRoles.filter((candidate) => candidate !== role.role),
+                                );
+                                clearError(`credential-${role.role}`);
+                              }
+                            }}
+                          />
+                          <span>
+                            <strong>{schemaRoleLabel(schema.provider, role, t)}</strong>
+                            <small>{schemaRoleDescription(schema.provider, role, t)}</small>
+                          </span>
+                        </label>
+                        {checked && (
+                          <div className="rtc-wizard-field">
+                            <label htmlFor={`wizard-credential-${role.role}`}>
+                              {role.fields?.[0]
+                                ? schemaFieldLabel(schema.provider, role.fields[0], t)
+                                : t("admin.rtc.providerCatalog.providerSecret", "Provider secret")}
+                            </label>
+                            <input
+                              id={`wizard-credential-${role.role}`}
+                              type="password"
+                              autoComplete="new-password"
+                              value={String(credentialValues[role.role]?.secret ?? "")}
+                              onChange={(event) => {
+                                setCredentialValues({
+                                  ...credentialValues,
+                                  [role.role]: { secret: event.target.value },
+                                });
+                                clearError(`credential-${role.role}`);
+                              }}
+                              placeholder={t("admin.rtc.wizard.secretPlaceholder", "Enter provider secret")}
+                              className={roleError ? "field-error" : ""}
+                            />
+                            {roleError && (
+                              <span className="field-error-message" role="alert">
+                                {roleError}
+                              </span>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </details>
+            )}
           </div>
         )}
 
         {currentStep === "review" && (
-          <div>
-            <h3>{t("admin.rtc.wizard.reviewTitle", "Review Configuration")}</h3>
-            <div className="review-section">
-              <h4>{t("admin.rtc.wizard.reviewAccount", "Account")}</h4>
-              <dl>
-                <dt>{t("admin.rtc.wizard.reviewProvider", "Provider")}</dt>
-                <dd>{schema.provider}</dd>
-                <dt>{t("admin.rtc.wizard.reviewCode", "Code")}</dt>
-                <dd>{String(accountValues.code ?? "")}</dd>
-                <dt>{t("admin.rtc.wizard.reviewName", "Name")}</dt>
-                <dd>{String(accountValues.name ?? "")}</dd>
-                <dt>{t("admin.rtc.wizard.reviewEnvironment", "Environment")}</dt>
-                <dd>{String(accountValues.environment ?? "")}</dd>
-              </dl>
+          <div className="rtc-wizard-body">
+            <div className="rtc-wizard-section-head">
+              <h3>{t("admin.rtc.wizard.reviewTitle", "Review configuration")}</h3>
+              <p>
+                {t(
+                  "admin.rtc.wizard.reviewHintLong",
+                  "Confirm the details below. Saving activates the provider profile and makes it ready for test calls.",
+                )}
+              </p>
             </div>
-            <div className="review-section">
-              <h4>{t("admin.rtc.wizard.reviewApplication", "Application")}</h4>
-              <dl>
-                <dt>{t("admin.rtc.wizard.reviewAppId", "App ID")}</dt>
-                <dd>{String(applicationValues.providerApplicationId ?? "")}</dd>
-                <dt>{t("admin.rtc.wizard.reviewRegion", "Region")}</dt>
-                <dd>{String(applicationValues.region ?? "") || "default"}</dd>
-              </dl>
-            </div>
-            <div className="review-section">
-              <h4>{t("admin.rtc.wizard.reviewCredentials", "Credentials")}</h4>
-              <ul>
-                {selectedCredentialRoles.map((roleKey) => {
-                  const role = schema.credentialRoles.find((candidate) => candidate.role === roleKey);
-                  return (
-                    <li key={roleKey}>
-                      {role ? schemaRoleLabel(schema.provider, role, t) : roleKey}
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-            <div className="review-section">
-              <h4>{t("admin.rtc.wizard.reviewProfile", "Profile")}</h4>
-              <dl>
-                <dt>{t("admin.rtc.wizard.reviewCode", "Code")}</dt>
-                <dd>{String(profileValues.code ?? "")}</dd>
-                <dt>{t("admin.rtc.wizard.reviewDefault", "Default")}</dt>
-                <dd>
+            <div className="rtc-wizard-review-grid">
+              <div className="rtc-wizard-review-card">
+                <span className="rtc-wizard-review-label">
+                  {t("admin.rtc.wizard.reviewProvider", "Provider")}
+                </span>
+                <div className="rtc-wizard-review-provider">
+                  <RtcProviderBrandTile providerKind={schema.provider} size="sm" />
+                  <div>
+                    <strong>{displayName}</strong>
+                    <code>{schema.provider}</code>
+                  </div>
+                </div>
+              </div>
+              <div className="rtc-wizard-review-card">
+                <span className="rtc-wizard-review-label">
+                  {appIdField ? schemaFieldLabel(schema.provider, appIdField, t) : t("admin.rtc.wizard.reviewAppId", "App ID")}
+                </span>
+                <strong className="rtc-wizard-review-mono">
+                  {String(applicationValues.providerApplicationId ?? "")}
+                </strong>
+              </div>
+              <div className="rtc-wizard-review-card">
+                <span className="rtc-wizard-review-label">
+                  {t("admin.rtc.wizard.reviewRegion", "Region")}
+                </span>
+                <strong>{String(profileValues.region ?? "") || "default"}</strong>
+              </div>
+              <div className="rtc-wizard-review-card">
+                <span className="rtc-wizard-review-label">
+                  {t("admin.rtc.form.environment", "Environment")}
+                </span>
+                <strong>{String(accountValues.environment ?? "production")}</strong>
+              </div>
+              <div className="rtc-wizard-review-card">
+                <span className="rtc-wizard-review-label">
+                  {t("admin.rtc.wizard.reviewDefault", "Default")}
+                </span>
+                <strong>
                   {profileValues.isDefault
                     ? t("admin.rtc.yes", "Yes")
                     : t("admin.rtc.no", "No")}
-                </dd>
-                <dt>{t("admin.rtc.wizard.reviewRegion", "Region")}</dt>
-                <dd>{String(profileValues.region ?? "") || "default"}</dd>
-              </dl>
+                </strong>
+              </div>
+              <div className="rtc-wizard-review-card">
+                <span className="rtc-wizard-review-label">
+                  {t("admin.rtc.wizard.reviewCredentials", "Credentials")}
+                </span>
+                <strong>
+                  {t("admin.rtc.wizard.credentialsSummary", "{{count}} configured", {
+                    count: selectedCredentialRoles.length,
+                  })}
+                  {enabledOptionalCount > 0
+                    ? ` · ${t("admin.rtc.wizard.optionalCount", "{{count}} optional", {
+                        count: enabledOptionalCount,
+                      })}`
+                    : ""}
+                </strong>
+              </div>
+            </div>
+            <div className="rtc-wizard-auto rtc-wizard-auto-compact">
+              <h4>{t("admin.rtc.wizard.reviewAutoTitle", "Ready after saving")}</h4>
+              <ul className="rtc-wizard-ready-list">
+                {autoProvisionItems.map((item) => (
+                  <li key={item.key}>
+                    <span aria-hidden="true">✓</span>
+                    {item.title}
+                  </li>
+                ))}
+              </ul>
             </div>
           </div>
         )}
       </div>
 
-      <div className="wizard-actions">
-        <button type="button" onClick={onCancel}>
+      <footer className="rtc-wizard-footer">
+        <button type="button" className="rtc-wizard-btn" onClick={onCancel}>
           {t("admin.rtc.cancel", "Cancel")}
         </button>
-        {stepIndex > 0 && (
-          <button type="button" onClick={handleBack}>
-            {t("admin.rtc.back", "Back")}
-          </button>
-        )}
-        {stepIndex < STEPS.length - 1 && (
-          <button type="button" onClick={handleNext} className="primary">
-            {t("admin.rtc.wizard.next", "Next")}
-          </button>
-        )}
-        {stepIndex === STEPS.length - 1 && (
-          <button type="button" onClick={handleComplete} className="primary">
-            {t("admin.rtc.wizard.complete", "Complete Setup")}
-          </button>
-        )}
-      </div>
+        <div className="rtc-wizard-footer-actions">
+          {stepIndex > 0 && (
+            <button type="button" className="rtc-wizard-btn" onClick={handleBack}>
+              {t("admin.rtc.back", "Back")}
+            </button>
+          )}
+          {stepIndex < STEPS.length - 1 ? (
+            <button type="button" className="rtc-wizard-btn primary" onClick={handleNext}>
+              {t("admin.rtc.wizard.next", "Next")}
+            </button>
+          ) : (
+            <button type="button" className="rtc-wizard-btn primary" onClick={handleComplete}>
+              {t("admin.rtc.wizard.finish", "Finish setup")}
+            </button>
+          )}
+        </div>
+      </footer>
     </div>
   );
 }

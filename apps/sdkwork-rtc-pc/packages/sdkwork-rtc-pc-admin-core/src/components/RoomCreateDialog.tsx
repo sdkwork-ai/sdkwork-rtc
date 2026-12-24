@@ -23,6 +23,9 @@ export function RoomCreateDialog({ open, onClose, onCreate }: RoomCreateDialogPr
 
   useEffect(() => {
     if (!open) return;
+    setTitle("");
+    setRoomId("");
+    setError(null);
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape" && !saving) {
         onClose();
@@ -69,17 +72,33 @@ export function RoomCreateDialog({ open, onClose, onCreate }: RoomCreateDialogPr
         }
       }}
     >
-      <div className="admin-dialog" role="dialog" aria-modal="true">
-        <h3>{t("admin.rtc.rooms.create.title", "Create Call Room")}</h3>
-        <div className="admin-dialog-form">
+      <div className="admin-dialog" role="dialog" aria-modal="true" aria-labelledby="room-create-title">
+        <h3 id="room-create-title">{t("admin.rtc.rooms.create.title", "Create Call Room")}</h3>
+        <p className="admin-muted">
+          {t(
+            "admin.rtc.rooms.create.hint",
+            "After creating the room, open it to get the PC link and mobile QR code for an immediate test call.",
+          )}
+        </p>
+        <form
+          className="admin-dialog-form"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void handleSubmit();
+          }}
+        >
           <label>
-            {t("admin.rtc.rooms.create.titleLabel", "Room Title")} <span className="admin-required">*</span>
+            <span>
+              {t("admin.rtc.rooms.create.titleLabel", "Room Title")}{" "}
+              <span className="admin-required">*</span>
+            </span>
             <input
               type="text"
               value={title}
               placeholder={t("admin.rtc.rooms.create.titlePlaceholder", "e.g. Product review meeting")}
               maxLength={120}
               autoFocus
+              disabled={saving}
               onChange={(event) => setTitle(event.target.value)}
             />
           </label>
@@ -89,21 +108,26 @@ export function RoomCreateDialog({ open, onClose, onCreate }: RoomCreateDialogPr
               type="text"
               value={roomId}
               placeholder={t("admin.rtc.rooms.create.roomIdPlaceholder", "room-{uuid} auto-generated")}
+              disabled={saving}
               onChange={(event) => setRoomId(event.target.value)}
             />
           </label>
-        </div>
-        {error && <div className="admin-error">{error}</div>}
-        <div className="admin-dialog-actions">
-          <button type="button" onClick={onClose} disabled={saving}>
-            {t("admin.rtc.cancel", "Cancel")}
-          </button>
-          <button type="button" className="admin-btn-primary" onClick={() => void handleSubmit()} disabled={saving}>
-            {saving
-              ? t("admin.rtc.rooms.create.creating", "Creating...")
-              : t("admin.rtc.rooms.create", "Create Room")}
-          </button>
-        </div>
+          {error && (
+            <div className="admin-error" role="alert">
+              {error}
+            </div>
+          )}
+          <div className="admin-dialog-actions">
+            <button type="button" onClick={onClose} disabled={saving}>
+              {t("admin.rtc.cancel", "Cancel")}
+            </button>
+            <button type="submit" className="admin-btn-primary" disabled={saving}>
+              {saving
+                ? t("admin.rtc.rooms.create.creating", "Creating...")
+                : t("admin.rtc.rooms.create", "Create Room")}
+            </button>
+          </div>
+        </form>
       </div>
     </div>
   );

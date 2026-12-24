@@ -54,4 +54,5 @@ export const adminRtcProviderCatalogEn = {
   "admin.rtc.providerCatalog.optionalSecrets": "Optional credentials",
   "admin.rtc.providerCatalog.optionalSecretsHint":
     "Only needed for monitoring, recording and webhooks. Video calls work without them.",
+  "admin.rtc.providerCatalog.providerSecret": "Provider secret",
 };

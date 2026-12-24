@@ -24,6 +24,7 @@ import { ProviderProfileForm } from "./ProviderProfileForm";
 import { ProviderRouteForm } from "./ProviderRouteForm";
 import { ProviderConfigWizard, type ProviderWizardResult } from "./ProviderConfigWizard";
 import { ProviderCatalogDashboard } from "./ProviderCatalogDashboard";
+import { RtcProviderBrandTile } from "./RtcProviderBrandTile";
 import { ProviderHealthDashboard } from "./ProviderHealthDashboard";
 import { ProviderProfileList } from "./ProviderProfileList";
 import { ProviderQueryJobPanel } from "./ProviderQueryJobPanel";
@@ -1052,29 +1053,49 @@ export function RtcAdminCenterWorkspace({
             {schemasError && <AdminError message={schemasError} />}
             {wizardError && <AdminError message={wizardError} />}
             {!wizardSchema ? (
-              <div className="admin-wizard-picker">
+              <div className="rtc-wizard-picker">
                 <RtcSectionHeading
                   title={t("admin.rtc.wizard.title", "Provider Setup Wizard")}
                   description={t(
                     "admin.rtc.section.wizardDesc",
-                    "Guided delivery flow from provider account and application to credentials and profile.",
+                    "Choose a provider and follow the guided setup to get ready for calls.",
                   )}
                 />
-                <p className="admin-wizard-picker-hint">
-                  {t("admin.rtc.wizard.hint", "Configure a new RTC provider step by step")}
-                </p>
-                <div className="admin-wizard-picker-cards">
-                  {schemas.map((schema) => (
-                    <button
-                      key={schema.provider}
-                      className="admin-wizard-picker-card"
-                      onClick={() => setWizardSchema(schema)}
-                    >
-                      <strong>{schema.displayName}</strong>
-                      <br />
-                      <span className="admin-wizard-picker-card-desc">{schema.description}</span>
-                    </button>
-                  ))}
+                <div className="rtc-wizard-picker-grid">
+                  {schemas.map((schema) => {
+                    const schemaName = schema.displayName ?? schema.provider;
+                    const adapterPending = schema.adapterStatus === "planned";
+                    return (
+                      <button
+                        type="button"
+                        key={schema.provider}
+                        className={`rtc-wizard-provider-card${adapterPending ? " is-disabled" : ""}`}
+                        disabled={adapterPending}
+                        onClick={() => setWizardSchema(schema)}
+                      >
+                        <div className="rtc-wizard-provider-card-top">
+                          <RtcProviderBrandTile providerKind={schema.provider} />
+                          <div className="rtc-wizard-provider-card-title">
+                            <strong>{schemaName}</strong>
+                            <code>{schema.provider}</code>
+                          </div>
+                          <span
+                            className={`provider-status-pill ${adapterPending ? "health-unknown" : "health-healthy"}`}
+                          >
+                            {adapterPending
+                              ? t("admin.rtc.providerCatalog.statusPlanned", "Adapter pending")
+                              : t("admin.rtc.wizard.providerReady", "Ready to configure")}
+                          </span>
+                        </div>
+                        <p>{schema.description}</p>
+                        <span className="rtc-wizard-provider-card-action">
+                          {adapterPending
+                            ? t("admin.rtc.wizard.providerPendingAction", "Available once the runtime adapter ships")
+                            : t("admin.rtc.wizard.start", "Start setup →")}
+                        </span>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             ) : (
@@ -1106,6 +1127,15 @@ export function RtcAdminCenterWorkspace({
               description={t(
                 "admin.rtc.section.roomsDesc",
                 "Create call rooms, open test calls, and manage the room catalog.",
+              )}
+              actions={(
+                <button
+                  type="button"
+                  className="admin-btn-primary"
+                  onClick={() => setRoomCreateOpen(true)}
+                >
+                  {t("admin.rtc.rooms.create", "Create Room")}
+                </button>
               )}
             />
             <RoomFilter
@@ -1150,11 +1180,6 @@ export function RtcAdminCenterWorkspace({
                   : t("admin.rtc.rooms.loadMore", "Load more rooms")}
               </button>
             )}
-            <div className="form-actions">
-              <button type="button" onClick={() => setRoomCreateOpen(true)}>
-                {t("admin.rtc.rooms.create", "Create Room")}
-              </button>
-            </div>
             <RoomCreateDialog
               open={roomCreateOpen}
               onClose={() => setRoomCreateOpen(false)}
