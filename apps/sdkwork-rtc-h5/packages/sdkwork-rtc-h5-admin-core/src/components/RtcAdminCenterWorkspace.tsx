@@ -33,6 +33,7 @@ import { DEFAULT_ROOM_FILTER, RoomFilter, roomDateRangeCreatedAfter } from "./Ro
 import { RoomList } from "./RoomList";
 import { RtcOperationsOverview } from "./RtcOperationsOverview";
 import { RtcSectionHeading } from "./RtcSectionHeading";
+import { RtcProviderSectionTabs } from "./RtcProviderSectionTabs";
 import {
   mapPluginCapabilitiesToBackend,
   profileCapabilitiesToBackendKeys,
@@ -656,6 +657,29 @@ export function RtcAdminCenterWorkspace({
                 "admin.rtc.section.accountsDesc",
                 "Provider cloud accounts that own applications and access credentials.",
               )}
+              actions={(
+                <>
+                  <button
+                    type="button"
+                    onClick={() => navigateTo("#/admin/provider-applications")}
+                  >
+                    {t("admin.rtc.accounts.manageApplications", "Applications")}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => navigateTo("#/admin/provider-credentials")}
+                  >
+                    {t("admin.rtc.accounts.manageCredentials", "Credentials")}
+                  </button>
+                  <button
+                    type="button"
+                    className="admin-btn-primary"
+                    onClick={() => navigateTo("#/admin/wizard")}
+                  >
+                    {t("admin.rtc.providers.startWizard", "Setup Wizard")}
+                  </button>
+                </>
+              )}
             />
             <ProviderAccountList
               accounts={data}
@@ -691,6 +715,23 @@ export function RtcAdminCenterWorkspace({
               description={t(
                 "admin.rtc.section.profilesDesc",
                 "Active provider profiles, health verification, and capability configuration.",
+              )}
+              actions={(
+                <>
+                  <button
+                    type="button"
+                    onClick={() => navigateTo("#/admin/provider-routes")}
+                  >
+                    {t("admin.rtc.profiles.manageRoutes", "Routing Rules")}
+                  </button>
+                  <button
+                    type="button"
+                    className="admin-btn-primary"
+                    onClick={() => navigateTo("#/admin/wizard")}
+                  >
+                    {t("admin.rtc.providers.startWizard", "Setup Wizard")}
+                  </button>
+                </>
               )}
             />
             <ProviderProfileList
@@ -775,6 +816,15 @@ export function RtcAdminCenterWorkspace({
                   description={t(
                     "admin.rtc.section.pluginsDesc",
                     "Bundled RTC provider adapters and the capabilities each one supports.",
+                  )}
+                  actions={(
+                    <button
+                      type="button"
+                      className="admin-btn-primary"
+                      onClick={() => navigateTo("#/admin/wizard")}
+                    >
+                      {t("admin.rtc.providers.startWizard", "Setup Wizard")}
+                    </button>
                   )}
                 />
                 <ProviderPluginList
@@ -1248,7 +1298,12 @@ export function RtcAdminCenterWorkspace({
     }
   };
 
-  return <div className="rtc-admin-page">{renderRoute()}</div>;
+  return (
+    <div className="rtc-admin-page">
+      <RtcProviderSectionTabs route={route} onNavigate={navigateTo} />
+      {renderRoute()}
+    </div>
+  );
 }
 
 /** Collects every page of a cursor-paginated list (used by CSV exports). */

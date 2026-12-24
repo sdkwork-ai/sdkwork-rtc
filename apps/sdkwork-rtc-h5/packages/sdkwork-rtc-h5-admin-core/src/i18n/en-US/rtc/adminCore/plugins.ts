@@ -6,7 +6,7 @@
  * en/zh key parity).
  */
 export const adminRtcPluginsEn = {
-  "admin.rtc.plugins.title": "Provider Plugins",
+  "admin.rtc.plugins.title": "Provider Catalog",
   "admin.rtc.plugins.loadMore": "Load more plugins",
   "admin.rtc.plugins.noProfile": "No active provider profile found for {{provider}}.",
   "admin.rtc.plugins.noProfileHint": "Create one via the Setup Wizard first.",

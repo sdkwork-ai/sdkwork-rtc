@@ -1,15 +1,19 @@
 export {
   RTC_ADMIN_NAVIGATION,
   RTC_ADMIN_DEFAULT_SEGMENT,
+  RTC_ADMIN_PROVIDER_SECTIONS,
+  RTC_ADMIN_PROVIDER_CHILD_SEGMENTS,
   buildRtcAdminNavigationPath,
   resolveRtcAdminNavigationGroup,
   resolveRtcAdminNavigationItem,
+  isRtcAdminProviderRoute,
 } from "./navigation/rtcAdminNavigation";
 export type {
   RtcAdminNavigationGroup,
   RtcAdminNavigationGroupId,
   RtcAdminNavigationIconKey,
   RtcAdminNavigationItem,
+  RtcAdminProviderSection,
 } from "./navigation/rtcAdminNavigation";
 export { ProviderSchemaService } from "./services/providerSchemaService";
 export { initRtcAdminI18n, rtcAdminMessages } from "./i18n";
@@ -65,6 +69,8 @@ export { ProviderQueryJobPanel } from "./components/ProviderQueryJobPanel";
 export { RoomList } from "./components/RoomList";
 export { RtcOperationsOverview } from "./components/RtcOperationsOverview";
 export type { RtcOperationsOverviewProps } from "./components/RtcOperationsOverview";
+export { RtcProviderSectionTabs } from "./components/RtcProviderSectionTabs";
+export type { RtcProviderSectionTabsProps } from "./components/RtcProviderSectionTabs";
 export { RtcSectionHeading } from "./components/RtcSectionHeading";
 export type { RtcSectionHeadingProps } from "./components/RtcSectionHeading";
 export { RoomFilter, DEFAULT_ROOM_FILTER, filterRooms, roomDateRangeCreatedAfter } from "./components/RoomFilter";

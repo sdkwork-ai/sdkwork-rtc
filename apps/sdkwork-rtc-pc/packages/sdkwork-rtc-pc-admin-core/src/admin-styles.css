@@ -2051,3 +2051,194 @@ select:focus-visible {
     white-space: normal;
   }
 }
+
+
+/* Consolidated provider management tabs: one sidebar entry, section tabs inside. */
+.rtc-provider-tabs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 14px;
+  padding: 4px;
+  overflow-x: auto;
+  border: 1px solid var(--rtc-admin-border-soft);
+  border-radius: 10px;
+  background: var(--rtc-admin-surface);
+  scrollbar-width: thin;
+}
+
+.rtc-provider-tab {
+  flex: 0 0 auto;
+  padding: 7px 14px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--rtc-admin-text-muted);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.4;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.rtc-provider-tab:hover {
+  color: var(--rtc-admin-text-title);
+  background: rgba(148, 163, 184, 0.12);
+}
+
+.rtc-provider-tab.is-active {
+  color: #ffffff;
+  background: var(--rtc-admin-btn-primary);
+  border-color: var(--rtc-admin-btn-primary);
+}
+
+.rtc-provider-tab:focus-visible {
+  outline: 2px solid var(--rtc-admin-btn-primary);
+  outline-offset: 2px;
+}
+
+@media (max-width: 640px) {
+  .rtc-provider-tabs {
+    margin-bottom: 10px;
+  }
+}
+
+
+/* Provider catalog table: keep identity/domain/default/action columns readable. */
+.provider-plugin-list th,
+.provider-plugin-list td:nth-child(1),
+.provider-plugin-list td:nth-child(2),
+.provider-plugin-list td:nth-child(3),
+.provider-plugin-list td:nth-child(6),
+.provider-plugin-list td:nth-child(7) {
+  white-space: nowrap;
+}
+
+.provider-plugin-list td {
+  vertical-align: middle;
+}
+
+.provider-plugin-list .default-badge {
+  display: inline-block;
+  white-space: nowrap;
+}
+
+.provider-plugin-list .admin-action-btn {
+  padding: 6px 12px;
+  border: 1px solid var(--rtc-admin-border-soft);
+  border-radius: 6px;
+  background: var(--rtc-admin-surface);
+  color: var(--rtc-admin-text);
+  font-size: 12px;
+  line-height: 1.4;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.provider-plugin-list .admin-action-btn:hover {
+  background: var(--rtc-admin-row-hover);
+}
+
+
+.admin-list-toolbar button {
+  width: auto;
+  flex: 0 0 auto;
+  padding: 7px 14px;
+  border: 1px solid var(--rtc-admin-btn-primary);
+  border-radius: 6px;
+  background: var(--rtc-admin-btn-primary);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.4;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.admin-list-toolbar button:hover {
+  background: var(--rtc-admin-btn-primary-hover);
+}
+
+.admin-list-toolbar button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+
+/* Clean underline tabs for the simplified three-section provider workspace. */
+.rtc-provider-tabs {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  margin-bottom: 16px;
+  padding: 0 4px;
+  overflow-x: auto;
+  border: 0;
+  border-bottom: 1px solid var(--rtc-admin-border-soft);
+  border-radius: 0;
+  background: transparent;
+  scrollbar-width: thin;
+}
+
+.rtc-provider-tab {
+  flex: 0 0 auto;
+  margin-bottom: -1px;
+  padding: 8px 0 10px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: var(--rtc-admin-text-muted);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.4;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.rtc-provider-tab:hover {
+  color: var(--rtc-admin-text-title);
+  background: transparent;
+}
+
+.rtc-provider-tab.is-active {
+  color: var(--rtc-admin-text-title);
+  font-weight: 600;
+  background: transparent;
+  border-color: transparent;
+  border-bottom-color: var(--rtc-admin-btn-primary);
+}
+
+.rtc-provider-tab:focus-visible {
+  outline: 2px solid var(--rtc-admin-btn-primary);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+
+.rtc-section-heading-actions button {
+  padding: 6px 12px;
+  border: 1px solid var(--rtc-admin-border-soft);
+  border-radius: 6px;
+  background: var(--rtc-admin-surface);
+  color: var(--rtc-admin-text);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.4;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.rtc-section-heading-actions button:hover {
+  background: var(--rtc-admin-row-hover);
+}
+
+.rtc-section-heading-actions button.admin-btn-primary {
+  border-color: var(--rtc-admin-btn-primary);
+  background: var(--rtc-admin-btn-primary);
+  color: #ffffff;
+}
+
+.rtc-section-heading-actions button.admin-btn-primary:hover {
+  background: var(--rtc-admin-btn-primary-hover);
+}

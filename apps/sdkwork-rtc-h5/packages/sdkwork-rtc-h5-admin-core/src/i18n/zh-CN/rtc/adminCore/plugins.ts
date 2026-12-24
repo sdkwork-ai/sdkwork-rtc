@@ -6,7 +6,7 @@
  * en/zh key parity).
  */
 export const adminRtcPluginsZh = {
-  "admin.rtc.plugins.title": "供应商插件",
+  "admin.rtc.plugins.title": "供应商目录",
   "admin.rtc.plugins.loadMore": "加载更多插件",
   "admin.rtc.plugins.noProfile": "未找到 {{provider}} 的有效供应商配置。",
   "admin.rtc.plugins.noProfileHint": "请先通过配置向导创建。",

@@ -5,6 +5,10 @@
  * contribution derive their sidebar groups, menu labels, route records and top
  * section navigation from this single structure so the information architecture
  * cannot drift between hosts.
+ *
+ * Provider setup is intentionally one sidebar entry with internal section tabs:
+ * the seven provider surfaces are steps of one delivery workflow, so splitting
+ * them into seven permanent sidebar items buried the daily operations entries.
  */
 export type RtcAdminNavigationGroupId =
   | "overview"
@@ -29,6 +33,52 @@ export type RtcAdminNavigationIconKey =
   | "webhooks"
   | "queryJobs";
 
+export interface RtcAdminProviderSection {
+  readonly segment: string;
+  readonly labelKey: string;
+  /**
+   * Additional routes grouped under this tab (advanced sub-pages opened from
+   * the tab body). They keep the tab active without adding another tab.
+   */
+  readonly relatedSegments?: readonly string[];
+}
+
+/**
+ * Ordered tabs rendered inside the consolidated provider management page.
+ * The first entry is the landing tab; the rest are child route segments of
+ * the single `providers` sidebar item.
+ */
+export const RTC_ADMIN_PROVIDER_SECTIONS: readonly RtcAdminProviderSection[] = [
+  {
+    segment: "providers",
+    labelKey: "admin.rtc.providerTabs.catalog",
+  },
+  {
+    segment: "provider-profiles",
+    labelKey: "admin.rtc.providerTabs.configuration",
+    relatedSegments: ["provider-routes"],
+  },
+  {
+    segment: "provider-accounts",
+    labelKey: "admin.rtc.providerTabs.accounts",
+    relatedSegments: ["provider-applications", "provider-credentials"],
+  },
+];
+
+/**
+ * Routes that still belong to the single provider management sidebar entry.
+ * The wizard is a focused flow launched from the page header, so it has no
+ * tab but keeps the provider entry active.
+ */
+export const RTC_ADMIN_PROVIDER_CHILD_SEGMENTS: readonly string[] = [
+  "provider-accounts",
+  "provider-applications",
+  "provider-credentials",
+  "provider-profiles",
+  "provider-routes",
+  "wizard",
+];
+
 export interface RtcAdminNavigationItem {
   /** Route segment appended to the host admin prefix (`/admin` or `/admin/rtc`). */
   readonly segment: string;
@@ -36,6 +86,11 @@ export interface RtcAdminNavigationItem {
   readonly labelKey: string;
   /** Semantic icon key mapped by each UI host. */
   readonly iconKey: RtcAdminNavigationIconKey;
+  /**
+   * Additional route segments that belong to this sidebar item even though
+   * they are rendered as internal tabs instead of separate sidebar entries.
+   */
+  readonly childSegments?: readonly string[];
 }
 
 export interface RtcAdminNavigationGroup {
@@ -48,7 +103,9 @@ export const RTC_ADMIN_DEFAULT_SEGMENT = "dashboard";
 
 /**
  * Menu planning follows the operations lifecycle of an RTC tenant:
- * overview -> live operations -> provider setup -> operations & delivery.
+ * overview -> live operations -> media & quality -> provider management ->
+ * operations & delivery. Provider setup is a single entry whose internal tabs
+ * cover catalog, account, application, credential, profile, route, and wizard.
  */
 export const RTC_ADMIN_NAVIGATION: readonly RtcAdminNavigationGroup[] = [
   {
@@ -102,36 +159,7 @@ export const RTC_ADMIN_NAVIGATION: readonly RtcAdminNavigationGroup[] = [
         segment: "providers",
         labelKey: "admin.menu.rtc.providers",
         iconKey: "providers",
-      },
-      {
-        segment: "provider-accounts",
-        labelKey: "admin.menu.rtc.providerAccounts",
-        iconKey: "accounts",
-      },
-      {
-        segment: "provider-applications",
-        labelKey: "admin.menu.rtc.providerApplications",
-        iconKey: "applications",
-      },
-      {
-        segment: "provider-credentials",
-        labelKey: "admin.menu.rtc.providerCredentials",
-        iconKey: "credentials",
-      },
-      {
-        segment: "provider-profiles",
-        labelKey: "admin.menu.rtc.providerProfiles",
-        iconKey: "profiles",
-      },
-      {
-        segment: "provider-routes",
-        labelKey: "admin.menu.rtc.providerRoutes",
-        iconKey: "routes",
-      },
-      {
-        segment: "wizard",
-        labelKey: "admin.menu.rtc.wizard",
-        iconKey: "wizard",
+        childSegments: RTC_ADMIN_PROVIDER_CHILD_SEGMENTS,
       },
     ],
   },
@@ -171,6 +199,10 @@ function isPathWithin(normalized: string, path: string): boolean {
   return normalized === path || normalized.startsWith(`${path}/`);
 }
 
+function navigationItemSegments(item: RtcAdminNavigationItem): readonly string[] {
+  return [item.segment, ...(item.childSegments ?? [])];
+}
+
 export function resolveRtcAdminNavigationGroup(
   pathname: string,
   prefix = "/admin",
@@ -179,9 +211,11 @@ export function resolveRtcAdminNavigationGroup(
   let matched: { id: RtcAdminNavigationGroupId; length: number } | null = null;
   for (const group of RTC_ADMIN_NAVIGATION) {
     for (const item of group.items) {
-      const itemPath = buildRtcAdminNavigationPath(item.segment, prefix);
-      if (isPathWithin(normalized, itemPath) && (!matched || itemPath.length > matched.length)) {
-        matched = { id: group.id, length: itemPath.length };
+      for (const segment of navigationItemSegments(item)) {
+        const itemPath = buildRtcAdminNavigationPath(segment, prefix);
+        if (isPathWithin(normalized, itemPath) && (!matched || itemPath.length > matched.length)) {
+          matched = { id: group.id, length: itemPath.length };
+        }
       }
     }
   }
@@ -197,12 +231,48 @@ export function resolveRtcAdminNavigationItem(
   let matchedLength = -1;
   for (const group of RTC_ADMIN_NAVIGATION) {
     for (const item of group.items) {
-      const itemPath = buildRtcAdminNavigationPath(item.segment, prefix);
-      if (isPathWithin(normalized, itemPath) && itemPath.length > matchedLength) {
-        matchedItem = item;
-        matchedLength = itemPath.length;
+      for (const segment of navigationItemSegments(item)) {
+        const itemPath = buildRtcAdminNavigationPath(segment, prefix);
+        if (isPathWithin(normalized, itemPath) && itemPath.length > matchedLength) {
+          matchedItem = item;
+          matchedLength = itemPath.length;
+        }
       }
     }
   }
   return matchedItem;
+}
+
+export function isRtcAdminProviderRoute(
+  pathname: string,
+  prefix = "/admin",
+): boolean {
+  const normalized = pathname.startsWith("#") ? pathname.slice(1) : pathname;
+  return RTC_ADMIN_PROVIDER_SECTIONS.some((section) => {
+    const segments = [section.segment, ...(section.relatedSegments ?? [])];
+    return segments.some((segment) =>
+      isPathWithin(normalized, buildRtcAdminNavigationPath(segment, prefix)),
+    );
+  });
+}
+
+/** Resolves which provider tab owns the current workspace route. */
+export function resolveRtcAdminProviderSection(
+  pathname: string,
+  prefix = "/admin",
+): RtcAdminProviderSection | null {
+  const normalized = pathname.startsWith("#") ? pathname.slice(1) : pathname;
+  let matched: RtcAdminProviderSection | null = null;
+  let matchedLength = -1;
+  for (const section of RTC_ADMIN_PROVIDER_SECTIONS) {
+    const segments = [section.segment, ...(section.relatedSegments ?? [])];
+    for (const segment of segments) {
+      const path = buildRtcAdminNavigationPath(segment, prefix);
+      if (isPathWithin(normalized, path) && path.length > matchedLength) {
+        matched = section;
+        matchedLength = path.length;
+      }
+    }
+  }
+  return matched;
 }

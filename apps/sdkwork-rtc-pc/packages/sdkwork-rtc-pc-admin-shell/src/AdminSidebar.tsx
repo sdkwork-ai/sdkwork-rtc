@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next";
 import {
   RTC_ADMIN_NAVIGATION,
-  buildRtcAdminNavigationPath,
+  resolveRtcAdminNavigationItem,
   type RtcAdminNavigationGroupId,
 } from "@sdkwork/rtc-pc-admin-core/navigation";
 
@@ -16,12 +16,8 @@ export function AdminSidebar({ activeSection }: { activeSection: RtcAdminNavigat
   const hash = useHashPath();
   const activePath = hash.startsWith("/admin") ? hash : "";
 
-  const isItemActive = (path: string): boolean => {
-    if (!activePath) {
-      return false;
-    }
-    return activePath === path || activePath.startsWith(`${path}/`);
-  };
+  const activeItem = activePath ? resolveRtcAdminNavigationItem(activePath) : null;
+  const isItemActive = (segment: string): boolean => activeItem?.segment === segment;
 
   return (
     <nav className="admin-sidebar" aria-label="Admin menu">
@@ -34,8 +30,8 @@ export function AdminSidebar({ activeSection }: { activeSection: RtcAdminNavigat
           <div className="admin-sidebar-group-label">{t(group.groupKey)}</div>
           <ul className="admin-sidebar-items">
             {group.items.map((item) => {
-              const path = buildRtcAdminNavigationPath(item.segment);
-              const isActive = isItemActive(path);
+              const path = `/admin/${item.segment}`;
+              const isActive = isItemActive(item.segment);
               return (
                 <li key={path}>
                   <a
