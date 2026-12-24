@@ -198,3 +198,283 @@ button {
     grid-template-columns: 1fr;
   }
 }
+
+/* Room test-call surface (PC open + mobile QR join). */
+.rtc-room-call-page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding-bottom: 24px;
+}
+
+.rtc-room-call-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.rtc-room-call-header h1 {
+  margin: 0 0 6px;
+  font-size: 22px;
+}
+
+.rtc-room-call-subtitle {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  color: #64748b;
+  font-size: 13px;
+  word-break: break-all;
+}
+
+.rtc-room-call-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.rtc-room-call-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.rtc-room-call-badge.is-idle {
+  background: #e2e8f0;
+  color: #475569;
+}
+
+.rtc-room-call-badge.is-connected {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.rtc-room-call-loading {
+  padding: 40px 20px;
+  border: 1px solid #dbe3ef;
+  border-radius: 12px;
+  background: #ffffff;
+  color: #64748b;
+  text-align: center;
+}
+
+.rtc-room-call-meta {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 16px;
+  padding: 14px 16px;
+  border: 1px solid #dbe3ef;
+  border-radius: 12px;
+  background: #ffffff;
+}
+
+.rtc-room-call-meta label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12px;
+  color: #64748b;
+}
+
+.rtc-room-call-meta input {
+  min-width: 240px;
+  padding: 8px 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  color: #0f172a;
+  font-size: 14px;
+}
+
+.rtc-room-call-meta input:disabled {
+  background: #f1f5f9;
+  color: #64748b;
+}
+
+.rtc-room-call-peer {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12px;
+  color: #64748b;
+}
+
+.rtc-room-call-peer strong {
+  color: #0f172a;
+  font-size: 14px;
+  word-break: break-all;
+}
+
+.rtc-room-call-stage {
+  position: relative;
+  overflow: hidden;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  min-height: 320px;
+  border: 1px solid #dbe3ef;
+  border-radius: 14px;
+  background: #0f172a;
+}
+
+.rtc-room-call-remote,
+.rtc-room-call-video-surface {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.rtc-room-call-video-surface {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.rtc-room-call-video-surface video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  background: #0f172a;
+}
+
+.rtc-room-call-placeholder {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 20px;
+  color: #cbd5e1;
+  text-align: center;
+  pointer-events: none;
+}
+
+.rtc-room-call-placeholder strong {
+  font-size: 16px;
+  color: #f8fafc;
+}
+
+.rtc-room-call-placeholder span {
+  font-size: 12px;
+  color: #94a3b8;
+  word-break: break-all;
+}
+
+.rtc-room-call-local {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  overflow: hidden;
+  width: 220px;
+  aspect-ratio: 4 / 3;
+  border: 2px solid rgba(255, 255, 255, 0.72);
+  border-radius: 12px;
+  background: #1e293b;
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.35);
+}
+
+.rtc-room-call-local-label {
+  position: absolute;
+  left: 8px;
+  bottom: 6px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: rgba(15, 23, 42, 0.62);
+  color: #f8fafc;
+  font-size: 11px;
+  pointer-events: none;
+}
+
+.rtc-room-call-hint {
+  margin: 0;
+  color: #64748b;
+  font-size: 13px;
+}
+
+.rtc-room-call-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.rtc-room-call-controls button {
+  min-width: 120px;
+}
+
+.rtc-danger-button {
+  border-color: #fecaca;
+  background: #fef2f2;
+  color: #b91c1c;
+}
+
+.rtc-danger-button:hover {
+  background: #fee2e2;
+}
+
+.rtc-link-button {
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: #1d4ed8;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+@media (max-width: 640px) {
+  .rtc-room-call-page {
+    gap: 12px;
+    padding-bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .rtc-room-call-header h1 {
+    font-size: 18px;
+  }
+
+  .rtc-room-call-stage {
+    aspect-ratio: 3 / 4;
+    min-height: min(62vh, 560px);
+    border-radius: 12px;
+  }
+
+  .rtc-room-call-local {
+    right: 10px;
+    bottom: 10px;
+    width: 110px;
+    border-radius: 10px;
+  }
+
+  .rtc-room-call-meta {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .rtc-room-call-meta input {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .rtc-room-call-controls {
+    position: sticky;
+    bottom: 0;
+    padding: 10px;
+    border: 1px solid #dbe3ef;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.96);
+  }
+
+  .rtc-room-call-controls button {
+    flex: 1 1 30%;
+    min-width: 0;
+    padding: 10px 8px;
+    font-size: 13px;
+  }
+}

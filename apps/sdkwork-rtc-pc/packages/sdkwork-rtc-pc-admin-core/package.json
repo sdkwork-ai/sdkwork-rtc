@@ -9,7 +9,11 @@
     "@sdkwork/utils": "workspace:*",
     "@sdkwork/rtc-backend-sdk": "workspace:*",
     "i18next": "^26.3.6",
+    "qrcode": "catalog:",
     "react-i18next": "^17.0.11"
+  },
+  "devDependencies": {
+    "@types/qrcode": "catalog:"
   },
   "exports": {
     ".": {
@@ -21,6 +25,11 @@
       "types": "./src/i18n/index.ts",
       "import": "./src/i18n/index.ts",
       "default": "./src/i18n/index.ts"
+    },
+    "./navigation": {
+      "types": "./src/navigation/rtcAdminNavigation.ts",
+      "import": "./src/navigation/rtcAdminNavigation.ts",
+      "default": "./src/navigation/rtcAdminNavigation.ts"
     },
     "./sdk": {
       "types": "./src/sdk/index.ts",

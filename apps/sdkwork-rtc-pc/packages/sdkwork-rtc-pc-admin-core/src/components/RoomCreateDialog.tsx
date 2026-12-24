@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { RoomCreateCommand } from "../types/room";
@@ -20,6 +20,17 @@ export function RoomCreateDialog({ open, onClose, onCreate }: RoomCreateDialogPr
   const [roomId, setRoomId] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !saving) {
+        onClose();
+      }
+    };
+    document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
+  }, [onClose, open, saving]);
 
   const handleSubmit = useCallback(async () => {
     const trimmedTitle = title.trim();
@@ -49,8 +60,16 @@ export function RoomCreateDialog({ open, onClose, onCreate }: RoomCreateDialogPr
   }
 
   return (
-    <div className="admin-dialog-overlay">
-      <div className="admin-dialog">
+    <div
+      className="admin-dialog-overlay"
+      role="presentation"
+      onPointerDown={(event) => {
+        if (event.target === event.currentTarget && !saving) {
+          onClose();
+        }
+      }}
+    >
+      <div className="admin-dialog" role="dialog" aria-modal="true">
         <h3>{t("admin.rtc.rooms.create.title", "Create Call Room")}</h3>
         <div className="admin-dialog-form">
           <label>

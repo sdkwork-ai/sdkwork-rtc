@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 
 import type { ProviderProfile } from "../types/providerProfile";
+import { RtcProviderBrandTile } from "./RtcProviderBrandTile";
 
 interface Props {
   profiles: ProviderProfile[];
@@ -34,39 +35,76 @@ export function ProviderProfileList({
           </tr>
         </thead>
         <tbody>
-          {profiles.map((profile) => (
-            <tr key={profile.id}>
-              <td>{profile.provider}</td>
-              <td>{profile.code}</td>
-              <td>{profile.name}</td>
-              <td>{profile.status}</td>
-              <td>{profile.healthStatus}</td>
-              <td>
-                {profile.isDefault
-                  ? t("admin.rtc.yes", "Yes")
-                  : t("admin.rtc.no", "No")}
-              </td>
-              <td>{profile.region ?? "-"}</td>
-              <td>
-                <button onClick={() => onSelect(profile)}>
-                  {t("admin.rtc.profiles.edit", "Edit")}
-                </button>
-                <button onClick={() => onVerify(profile)}>
-                  {t("admin.rtc.profiles.verify", "Verify")}
-                </button>
-                {profile.status === "active" && (
-                  <button onClick={() => onDisable(profile)}>
-                    {t("admin.rtc.profiles.disable", "Disable")}
-                  </button>
-                )}
-                {profile.status === "disabled" && (
-                  <button onClick={() => onActivate(profile)}>
-                    {t("admin.rtc.profiles.activate", "Activate")}
-                  </button>
-                )}
+          {profiles.length === 0 ? (
+            <tr>
+              <td colSpan={8} className="admin-empty-state">
+                {t("admin.rtc.empty", "No records found.")}
               </td>
             </tr>
-          ))}
+          ) : (
+            profiles.map((profile) => (
+              <tr key={profile.id}>
+                <td>
+                  <div className="provider-catalog-identity">
+                    <RtcProviderBrandTile providerKind={profile.provider} size="sm" />
+                    <span className="provider-catalog-name">{profile.provider}</span>
+                  </div>
+                </td>
+                <td className="admin-mono">{profile.code}</td>
+                <td>{profile.name}</td>
+                <td>
+                  <span className={`admin-badge admin-badge-status-${profile.status}`}>
+                    {t(`admin.rtc.status.${profile.status}`, profile.status)}
+                  </span>
+                </td>
+                <td>
+                  <span className={`admin-badge admin-badge-status-${profile.healthStatus}`}>
+                    {t(`admin.rtc.status.${profile.healthStatus}`, profile.healthStatus)}
+                  </span>
+                </td>
+                <td>
+                  {profile.isDefault
+                    ? t("admin.rtc.yes", "Yes")
+                    : t("admin.rtc.no", "No")}
+                </td>
+                <td>{profile.region ?? "-"}</td>
+                <td className="admin-cell-actions">
+                  <button
+                    type="button"
+                    className="admin-action-btn"
+                    onClick={() => onSelect(profile)}
+                  >
+                    {t("admin.rtc.profiles.edit", "Edit")}
+                  </button>
+                  <button
+                    type="button"
+                    className="admin-action-btn"
+                    onClick={() => onVerify(profile)}
+                  >
+                    {t("admin.rtc.profiles.verify", "Verify")}
+                  </button>
+                  {profile.status === "active" && (
+                    <button
+                      type="button"
+                      className="admin-action-btn"
+                      onClick={() => onDisable(profile)}
+                    >
+                      {t("admin.rtc.profiles.disable", "Disable")}
+                    </button>
+                  )}
+                  {profile.status === "disabled" && (
+                    <button
+                      type="button"
+                      className="admin-action-btn"
+                      onClick={() => onActivate(profile)}
+                    >
+                      {t("admin.rtc.profiles.activate", "Activate")}
+                    </button>
+                  )}
+                </td>
+              </tr>
+            ))
+          )}
         </tbody>
       </table>
     </div>

@@ -46,6 +46,7 @@ export const adminRtcSessionDetailEn = {
   "admin.rtc.sessionDetail.col.joined": "Joined",
   "admin.rtc.sessionDetail.audioMuted": "Muted",
   "admin.rtc.sessionDetail.audioOn": "On",
+  "admin.rtc.sessionDetail.videoOn": "On",
   "admin.rtc.sessionDetail.videoOff": "Off",
   "admin.rtc.sessionDetail.active": "Active",
   "admin.rtc.sessionDetail.completionTitle": "Call Completion Record",

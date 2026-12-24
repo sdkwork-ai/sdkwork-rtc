@@ -19,4 +19,6 @@ export const adminRtcRoutesEn = {
   "admin.rtc.routes.form.region": "Region",
   "admin.rtc.routes.form.regionPlaceholder": "cn-beijing",
   "admin.rtc.routes.form.priority": "Priority",
+  "admin.rtc.routes.create": "Add route",
+  "admin.rtc.routes.failedSave": "Failed to save route",
 } as const;

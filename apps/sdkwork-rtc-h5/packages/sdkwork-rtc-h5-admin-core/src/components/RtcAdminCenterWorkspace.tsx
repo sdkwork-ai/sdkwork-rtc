@@ -31,6 +31,8 @@ import { RoomCreateDialog } from "./RoomCreateDialog";
 import { RoomDetailPanel } from "./RoomDetailPanel";
 import { DEFAULT_ROOM_FILTER, RoomFilter, roomDateRangeCreatedAfter } from "./RoomFilter";
 import { RoomList } from "./RoomList";
+import { RtcOperationsOverview } from "./RtcOperationsOverview";
+import { RtcSectionHeading } from "./RtcSectionHeading";
 import {
   mapPluginCapabilitiesToBackend,
   profileCapabilitiesToBackendKeys,
@@ -584,9 +586,34 @@ export function RtcAdminCenterWorkspace({
     switch (route) {
       case "/admin/dashboard":
         if (dashboardLoading) return <AdminLoading />;
+        const dashboardProfiles = dashboardData.profiles;
+        const activeProfilesCount = dashboardProfiles.filter((profile) => profile.status === "active").length;
+        const healthyProfilesCount = activeProfilesCount > 0
+          ? dashboardProfiles.filter(
+              (profile) => profile.status === "active" && profile.healthStatus === "healthy",
+            ).length
+          : 0;
+        const activeSessionsCount = sessionsList.data.filter((session) => session.status === "active").length;
         return (
           <>
             {dashboardError && <AdminError message={dashboardError} />}
+            <RtcOperationsOverview
+              roomsCount={roomsList.data.length}
+              sessionsCount={sessionsList.data.length}
+              activeSessionsCount={activeSessionsCount}
+              artifactsCount={artifactsList.data.length}
+              qualitySamplesCount={qualityList.data.length}
+              activeProfilesCount={activeProfilesCount}
+              healthyProfilesCount={healthyProfilesCount}
+              totalProfilesCount={dashboardProfiles.length}
+              loading={
+                roomsList.loading
+                || sessionsList.loading
+                || artifactsList.loading
+                || qualityList.loading
+              }
+              onNavigate={navigateTo}
+            />
             <ProviderCatalogDashboard
               services={services}
               schemas={dashboardData.schemas}
@@ -623,7 +650,13 @@ export function RtcAdminCenterWorkspace({
         return (
           <>
             {error && <AdminError message={error} />}
-            <h2>{t("admin.rtc.accounts.title", "Provider Accounts")}</h2>
+            <RtcSectionHeading
+              title={t("admin.rtc.accounts.title", "Provider Accounts")}
+              description={t(
+                "admin.rtc.section.accountsDesc",
+                "Provider cloud accounts that own applications and access credentials.",
+              )}
+            />
             <ProviderAccountList
               accounts={data}
               onSelect={() => undefined}
@@ -653,7 +686,13 @@ export function RtcAdminCenterWorkspace({
         return (
           <>
             {error && <AdminError message={error} />}
-            <h2>{t("admin.rtc.profiles.title", "Provider Profiles")}</h2>
+            <RtcSectionHeading
+              title={t("admin.rtc.profiles.title", "Provider Profiles")}
+              description={t(
+                "admin.rtc.section.profilesDesc",
+                "Active provider profiles, health verification, and capability configuration.",
+              )}
+            />
             <ProviderProfileList
               profiles={data}
               onSelect={(profile) => {
@@ -690,7 +729,13 @@ export function RtcAdminCenterWorkspace({
         return (
           <>
             {error && <AdminError message={error} />}
-            <h2>{t("admin.rtc.routes.title", "Provider Routes")}</h2>
+            <RtcSectionHeading
+              title={t("admin.rtc.routes.title", "Provider Routes")}
+              description={t(
+                "admin.rtc.section.routesDesc",
+                "Route RTC traffic to provider profiles by region, type, and priority.",
+              )}
+            />
             <ProviderRouteList routes={data} />
             {hasMore && (
               <button type="button" onClick={() => void loadMore()} disabled={loading}>
@@ -725,7 +770,13 @@ export function RtcAdminCenterWorkspace({
             {capabilityError && <AdminError message={capabilityError} />}
             {!selectedPlugin ? (
               <>
-                <h2>{t("admin.rtc.plugins.title", "Provider Plugins")}</h2>
+                <RtcSectionHeading
+                  title={t("admin.rtc.plugins.title", "Provider Plugins")}
+                  description={t(
+                    "admin.rtc.section.pluginsDesc",
+                    "Bundled RTC provider adapters and the capabilities each one supports.",
+                  )}
+                />
                 <ProviderPluginList
                   plugins={data}
                   onSelect={(plugin) => {
@@ -783,7 +834,13 @@ export function RtcAdminCenterWorkspace({
             {wizardError && <AdminError message={wizardError} />}
             {!wizardSchema ? (
               <div style={{ textAlign: "center", padding: "48px" }}>
-                <h2>{t("admin.rtc.wizard.title", "Provider Setup Wizard")}</h2>
+                <RtcSectionHeading
+                  title={t("admin.rtc.wizard.title", "Provider Setup Wizard")}
+                  description={t(
+                    "admin.rtc.section.wizardDesc",
+                    "Guided delivery flow from provider account and application to credentials and profile.",
+                  )}
+                />
                 <p style={{ color: "#6c757d", marginBottom: "24px" }}>
                   {t("admin.rtc.wizard.hint", "Configure a new RTC provider step by step")}
                 </p>
@@ -832,7 +889,13 @@ export function RtcAdminCenterWorkspace({
         return (
           <>
             {error && <AdminError message={error} />}
-            <h2>{t("admin.rtc.rooms.title", "Rooms")}</h2>
+            <RtcSectionHeading
+              title={t("admin.rtc.rooms.title", "Rooms")}
+              description={t(
+                "admin.rtc.section.roomsDesc",
+                "Create call rooms, open test calls, and manage the room catalog.",
+              )}
+            />
             <RoomFilter
               filter={roomFilter}
               onChange={setRoomFilter}
@@ -1018,7 +1081,13 @@ export function RtcAdminCenterWorkspace({
         return (
           <>
             {error && <AdminError message={error} />}
-            <h2>{t("admin.rtc.webhooks.title", "Webhook Events")}</h2>
+            <RtcSectionHeading
+              title={t("admin.rtc.webhooks.title", "Webhook Events")}
+              description={t(
+                "admin.rtc.section.webhooksDesc",
+                "Provider webhook events received by the RTC runtime.",
+              )}
+            />
             <ProviderWebhookEventList events={data} />
             {hasMore && (
               <button type="button" onClick={() => void loadMore()} disabled={loading}>
@@ -1039,7 +1108,13 @@ export function RtcAdminCenterWorkspace({
         return (
           <>
             {queryJobError && <AdminError message={queryJobError} />}
-            <h2>{t("admin.rtc.queryJobs.title", "Query Jobs")}</h2>
+            <RtcSectionHeading
+              title={t("admin.rtc.queryJobs.title", "Query Jobs")}
+              description={t(
+                "admin.rtc.section.queryJobsDesc",
+                "Run and inspect provider active-query jobs and result snapshots.",
+              )}
+            />
             <div className="query-job-form">
               <div className="form-field">
                 <label htmlFor="query-job-provider">

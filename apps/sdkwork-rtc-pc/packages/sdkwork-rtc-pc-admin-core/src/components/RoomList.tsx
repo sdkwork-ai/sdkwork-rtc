@@ -1,7 +1,8 @@
-import { useState, useMemo, useCallback } from "react";
+import { useState, useMemo, useCallback, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import type { Room, RoomBatchAction } from "../types/room";
 import { buildRoomSortParam, parseRoomSortParam, type RoomSortField } from "../types/room";
+import { formatDateTime } from "../utils/format";
 import { RoomBatchActions } from "./RoomBatchActions";
 
 interface Props {
@@ -9,6 +10,7 @@ interface Props {
   onSelect: (room: Room) => void;
   onBatchAction: (action: RoomBatchAction) => void;
   onRefresh: () => void;
+  onTestCall?: (room: Room) => void;
   loading?: boolean;
   sort?: string;
   onSortChange?: (sort: string) => void;
@@ -20,6 +22,7 @@ export function RoomList({
   onSelect,
   onBatchAction,
   onRefresh,
+  onTestCall,
   loading,
   sort,
   onSortChange,
@@ -28,7 +31,16 @@ export function RoomList({
   const { t } = useTranslation();
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
   const { field: sortField, direction: sortDirection } = parseRoomSortParam(sort);
+
+  useEffect(() => {
+    setSelectedIds((current) => {
+      const visibleIds = new Set(rooms.map((room) => room.id));
+      const next = new Set([...current].filter((id) => visibleIds.has(id)));
+      return next.size === current.size ? current : next;
+    });
+  }, [rooms]);
 
   const selectedRooms = useMemo(
     () => rooms.filter((r) => selectedIds.has(r.id)),
@@ -109,13 +121,16 @@ export function RoomList({
 
   const handleExportAll = useCallback(async () => {
     setExporting(true);
+    setExportError(null);
     try {
       const roomsToExport = fetchAllRooms ? await fetchAllRooms() : rooms;
       exportToCsv(roomsToExport);
+    } catch {
+      setExportError(t("admin.rtc.exportFailed", "Export failed"));
     } finally {
       setExporting(false);
     }
-  }, [exportToCsv, fetchAllRooms, rooms]);
+  }, [exportToCsv, fetchAllRooms, rooms, t]);
 
   const handleBatchAction = useCallback(
     (action: RoomBatchAction) => {
@@ -132,12 +147,15 @@ export function RoomList({
   return (
     <div className="room-list-container">
       <div className="room-list-header">
-        <h2>{t("admin.rtc.rooms.management", "Room Management")}</h2>
         <div className="room-list-actions">
-          <button onClick={onRefresh} disabled={loading || exporting}>
+          <button type="button" onClick={onRefresh} disabled={loading || exporting}>
             {loading ? t("admin.rtc.loadingShort", "Loading...") : t("admin.rtc.refresh", "Refresh")}
           </button>
-          <button onClick={() => void handleExportAll()} disabled={exporting || loading}>
+          <button
+            type="button"
+            onClick={() => void handleExportAll()}
+            disabled={exporting || loading}
+          >
             {exporting
               ? t("admin.rtc.exporting", "Exporting...")
               : t("admin.rtc.rooms.exportAll", "Export All")}
@@ -151,6 +169,12 @@ export function RoomList({
         onClearSelection={handleClearSelection}
       />
 
+      {exportError && (
+        <div className="admin-error" role="alert">
+          {exportError}
+        </div>
+      )}
+
       <div className="room-list-table-wrapper">
         <table className="room-list-table">
           <thead>
@@ -158,20 +182,54 @@ export function RoomList({
               <th className="col-checkbox">
                 <input
                   type="checkbox"
+                  aria-label={t("admin.rtc.rooms.batch.selectAll", "Select all rooms")}
                   checked={selectedIds.size === rooms.length && rooms.length > 0}
                   onChange={handleSelectAll}
                 />
               </th>
-              <th className="col-title sortable" onClick={() => handleSort("title")}>
+              <th
+                className="col-title sortable"
+                aria-sort={sortField === "title" ? (sortDirection === "asc" ? "ascending" : "descending") : "none"}
+                tabIndex={onSortChange ? 0 : undefined}
+                onClick={() => handleSort("title")}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" || event.key === " ") {
+                    event.preventDefault();
+                    handleSort("title");
+                  }
+                }}
+              >
                 {t("admin.rtc.rooms.col.title", "Title")}{" "}
                 {sortField === "title" && (sortDirection === "asc" ? "↑" : "↓")}
               </th>
-              <th className="col-status sortable" onClick={() => handleSort("status")}>
+              <th
+                className="col-status sortable"
+                aria-sort={sortField === "status" ? (sortDirection === "asc" ? "ascending" : "descending") : "none"}
+                tabIndex={onSortChange ? 0 : undefined}
+                onClick={() => handleSort("status")}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" || event.key === " ") {
+                    event.preventDefault();
+                    handleSort("status");
+                  }
+                }}
+              >
                 {t("admin.rtc.rooms.col.status", "Status")}{" "}
                 {sortField === "status" && (sortDirection === "asc" ? "↑" : "↓")}
               </th>
               <th className="col-owner">{t("admin.rtc.rooms.col.owner", "Owner")}</th>
-              <th className="col-created sortable" onClick={() => handleSort("createdAt")}>
+              <th
+                className="col-created sortable"
+                aria-sort={sortField === "createdAt" ? (sortDirection === "asc" ? "ascending" : "descending") : "none"}
+                tabIndex={onSortChange ? 0 : undefined}
+                onClick={() => handleSort("createdAt")}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" || event.key === " ") {
+                    event.preventDefault();
+                    handleSort("createdAt");
+                  }
+                }}
+              >
                 {t("admin.rtc.rooms.col.createdAt", "Created")}{" "}
                 {sortField === "createdAt" && (sortDirection === "asc" ? "↑" : "↓")}
               </th>
@@ -194,25 +252,37 @@ export function RoomList({
                   <td className="col-checkbox">
                     <input
                       type="checkbox"
+                      aria-label={t("admin.rtc.rooms.batch.selectRoom", "Select room {{title}}", {
+                        title: room.title,
+                      })}
                       checked={selectedIds.has(room.id)}
                       onChange={() => handleToggleSelect(room.id)}
                     />
                   </td>
                   <td className="col-title">
-                    <button className="room-link" onClick={() => onSelect(room)}>
+                    <button type="button" className="room-link" onClick={() => onSelect(room)}>
                       {room.title}
                     </button>
                     <span className="room-id">{room.id}</span>
                   </td>
                   <td className="col-status">
-                    <span className={`status-badge ${room.status}`}>{room.status}</span>
+                    <span className={`status-badge ${room.status}`}>
+                      {t(`admin.rtc.status.${room.status}`, room.status)}
+                    </span>
                   </td>
                   <td className="col-owner">{room.ownerUserId}</td>
-                  <td className="col-created">
-                    {room.createdAt ? new Date(room.createdAt).toLocaleDateString() : "-"}
-                  </td>
+                  <td className="col-created">{formatDateTime(room.createdAt)}</td>
                   <td className="col-actions">
-                    <button className="action-btn" onClick={() => onSelect(room)}>
+                    {onTestCall && (
+                      <button
+                        type="button"
+                        className="action-btn"
+                        onClick={() => onTestCall(room)}
+                      >
+                        {t("admin.rtc.rooms.testCall", "测试通话")}
+                      </button>
+                    )}
+                    <button type="button" className="action-btn" onClick={() => onSelect(room)}>
                       {t("admin.rtc.view", "View")}
                     </button>
                   </td>

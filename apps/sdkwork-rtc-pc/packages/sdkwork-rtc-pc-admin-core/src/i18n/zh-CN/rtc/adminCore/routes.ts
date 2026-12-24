@@ -19,4 +19,6 @@ export const adminRtcRoutesZh = {
   "admin.rtc.routes.form.region": "区域",
   "admin.rtc.routes.form.regionPlaceholder": "cn-beijing",
   "admin.rtc.routes.form.priority": "优先级",
+  "admin.rtc.routes.create": "新增路由",
+  "admin.rtc.routes.failedSave": "保存路由失败",
 } as const;

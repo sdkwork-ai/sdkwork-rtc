@@ -48,6 +48,21 @@ export interface ProviderProfileVerifyResult {
   checks: ProviderProfileVerifyCheck[];
 }
 
+export type RtcTestRoomPlatform = "pc" | "mobile";
+
+export interface RtcTestRoomCallTarget {
+  platform: RtcTestRoomPlatform;
+  roomId: string;
+  participantId: string;
+  peerParticipantId: string;
+  autoJoin: boolean;
+}
+
+/** Optional host hooks for opening a room in the RTC PC / H5 surfaces. */
+export interface RtcTestRoomService {
+  resolveCallUrl(target: RtcTestRoomCallTarget): string;
+}
+
 export interface RtcAdminCenterServices {
   accounts: ListPort<{ cursor?: string; limit?: number }, { items: ProviderAccount[]; nextCursor?: string | null }> & {
     get(accountId: string): Promise<ProviderAccount>;
@@ -120,4 +135,6 @@ export interface RtcAdminCenterServices {
     get(id: string): Promise<RtcMediaArtifact>;
   };
   qualitySamples: ListPort<QualitySampleListParams, QualitySampleListResponse>;
+  /** Optional host test-room link resolver; defaults to same-origin RTC routes. */
+  testRooms?: RtcTestRoomService;
 }

@@ -376,7 +376,7 @@
 
 .room-list-header {
   display: flex;
-  justify-content: space-between;
+  justify-content: flex-end;
   align-items: center;
   margin-bottom: 16px;
 }
@@ -1452,3 +1452,157 @@
   cursor: pointer;
   color: var(--rtc-admin-text);
 }
+
+/* RTC admin operations overview: KPI cards and quick delivery actions. */
+.rtc-overview {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.rtc-overview-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.rtc-overview-header h2 {
+  margin: 0 0 4px;
+  font-size: 20px;
+  color: var(--rtc-admin-text-title);
+}
+
+.rtc-overview-header p {
+  margin: 0;
+  font-size: 13px;
+}
+
+.rtc-overview-quick-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.rtc-overview-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 12px;
+}
+
+.rtc-overview-metric {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+  padding: 14px 16px;
+  border: 1px solid var(--rtc-admin-border-soft);
+  border-radius: 10px;
+  background: var(--rtc-admin-surface);
+  color: var(--rtc-admin-text);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.rtc-overview-metric:hover {
+  border-color: var(--rtc-admin-btn-primary);
+  box-shadow: 0 4px 14px rgb(15 23 42 / 0.06);
+}
+
+.rtc-overview-metric-label {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--rtc-admin-text-muted);
+}
+
+.rtc-overview-metric-value {
+  font-size: 24px;
+  line-height: 1.2;
+  font-weight: 700;
+  color: var(--rtc-admin-text-title);
+}
+
+.rtc-overview-metric-hint {
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--rtc-admin-text-muted);
+}
+
+@media (max-width: 640px) {
+  .rtc-overview-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .rtc-overview-quick-actions {
+    width: 100%;
+  }
+
+  .rtc-overview-quick-actions button {
+    flex: 1 1 auto;
+  }
+}
+
+/* One-line section heading aligned with the storage center pattern. */
+.rtc-section-heading {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 0 4px;
+  margin-bottom: 12px;
+}
+
+.rtc-section-heading-main {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+}
+
+.rtc-section-heading-title {
+  flex-shrink: 0;
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--rtc-admin-text-title);
+}
+
+.rtc-section-heading-divider {
+  flex-shrink: 0;
+  width: 1px;
+  height: 14px;
+  background: var(--rtc-admin-border-soft);
+}
+
+.rtc-section-heading-description {
+  min-width: 0;
+  flex: 1;
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  color: var(--rtc-admin-text-muted);
+}
+
+.rtc-section-heading-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+@media (max-width: 640px) {
+  .rtc-section-heading-description {
+    white-space: normal;
+  }
+}
+

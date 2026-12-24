@@ -29,35 +29,8 @@ export function RoomBatchActions({ selectedRooms, onAction, onClearSelection }: 
       </div>
 
       <div className="batch-action-buttons">
-        {activeCount > 0 && (
-          <button
-            className="batch-action batch-archive"
-            onClick={() =>
-              onAction({
-                type: "archive",
-                roomIds: selectedRooms.filter((r) => r.status === "active").map((r) => r.id),
-              })
-            }
-          >
-            {t("admin.rtc.rooms.batch.archive", "Archive ({{count}})", { count: activeCount })}
-          </button>
-        )}
-
-        {activeCount > 0 && (
-          <button
-            className="batch-action batch-disable"
-            onClick={() =>
-              onAction({
-                type: "disable",
-                roomIds: selectedRooms.filter((r) => r.status === "active").map((r) => r.id),
-              })
-            }
-          >
-            {t("admin.rtc.rooms.batch.disable", "Disable ({{count}})", { count: activeCount })}
-          </button>
-        )}
-
         <button
+          type="button"
           className="batch-action batch-export"
           onClick={() =>
             onAction({

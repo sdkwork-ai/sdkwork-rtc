@@ -1,37 +1,28 @@
 import { useCallback, useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
+import {
+  RTC_ADMIN_NAVIGATION,
+  buildRtcAdminNavigationPath,
+  resolveRtcAdminNavigationGroup,
+  type RtcAdminNavigationGroupId,
+} from "@sdkwork/rtc-pc-admin-core/navigation";
 
-export type AdminSectionKey = "rtc-center" | "provider" | "system";
+export type AdminSectionKey = RtcAdminNavigationGroupId;
 
 export interface AdminSectionDefinition {
   key: AdminSectionKey;
-  label: string;
+  groupKey: string;
   routes: string[];
 }
 
-const ADMIN_SECTIONS: AdminSectionDefinition[] = [
-  {
-    key: "rtc-center",
-    label: "实时音视频中心",
-    routes: ["/admin/dashboard", "/admin/media-sessions", "/admin/rooms", "/admin/media-artifacts", "/admin/quality-samples"],
-  },
-  {
-    key: "provider",
-    label: "Provider 管理",
-    routes: ["/admin/provider-accounts", "/admin/provider-applications", "/admin/provider-credentials", "/admin/provider-profiles", "/admin/provider-routes", "/admin/providers", "/admin/wizard"],
-  },
-  {
-    key: "system",
-    label: "系统工具",
-    routes: ["/admin/webhook-events", "/admin/query-jobs"],
-  },
-];
+const ADMIN_SECTIONS: AdminSectionDefinition[] = RTC_ADMIN_NAVIGATION.map((group) => ({
+  key: group.id,
+  groupKey: group.groupKey,
+  routes: group.items.map((item) => buildRtcAdminNavigationPath(item.segment)),
+}));
 
 export function resolveAdminSection(pathname: string): AdminSectionKey {
-  const normalized = pathname.startsWith("#") ? pathname.slice(1) : pathname;
-  const match = ADMIN_SECTIONS.find((section) =>
-    section.routes.some((route) => normalized.startsWith(route)),
-  );
-  return match?.key ?? "rtc-center";
+  return resolveRtcAdminNavigationGroup(pathname);
 }
 
 export function useHashPath(): string {
@@ -53,10 +44,11 @@ interface AdminHeaderProps {
 
 /**
  * Admin header — brand "实时音视频中心" with section navigation. The header
- * is the entry point for the RTC administration surfaces (real-time sessions,
- * rooms, recording files, quality monitoring, provider and system tooling).
+ * is the entry point for the RTC administration surfaces (overview, live
+ * operations, provider setup, and operations & delivery).
  */
 export function AdminHeader({ activeSection, onSectionChange }: AdminHeaderProps) {
+  const { t } = useTranslation();
   const hash = useHashPath();
 
   const handleSectionClick = useCallback(
@@ -74,9 +66,9 @@ export function AdminHeader({ activeSection, onSectionChange }: AdminHeaderProps
     <header className="admin-header">
       <div className="admin-header-brand">
         <span className="admin-header-logo" aria-hidden="true">
-          ▶
+          RTC
         </span>
-        <strong>实时音视频中心</strong>
+        <strong>{t("admin.rtc.navigation.brand", "RTC Admin")}</strong>
       </div>
       <nav className="admin-header-nav" aria-label="Admin sections">
         {ADMIN_SECTIONS.map((section) => (
@@ -86,13 +78,13 @@ export function AdminHeader({ activeSection, onSectionChange }: AdminHeaderProps
             className={activeSection === section.key ? "active" : undefined}
             onClick={() => handleSectionClick(section.key)}
           >
-            {section.label}
+            {t(section.groupKey)}
           </button>
         ))}
       </nav>
       <div className="admin-header-actions">
         <a href="#/rtc/media-sessions" className="admin-header-app-link">
-          用户端
+          {t("admin.rtc.navigation.userApp", "User App")}
         </a>
       </div>
     </header>

@@ -24,4 +24,18 @@ export const adminRtcRoomDetailZh = {
   "admin.rtc.roomDetail.col.participants": "参与人数",
   "admin.rtc.roomDetail.col.actions": "操作",
   "admin.rtc.roomDetail.activeSessions": "该房间当前有 {{count}} 个进行中的会话。",
+  "admin.rtc.roomDetail.testCallTitle": "测试通话",
+  "admin.rtc.roomDetail.testCallDesc":
+    "在 PC 打开本房间后，用手机扫描二维码即可加入同一房间进行视频通话测试。",
+  "admin.rtc.roomDetail.pcChannel": "PC 端",
+  "admin.rtc.roomDetail.pcOpen": "在 PC 打开房间",
+  "admin.rtc.roomDetail.pcOpenHint": "在新标签页打开 RTC PC 端的房间测试通话页面，在 PC 端加入通话后即可用手机扫码加入。",
+  "admin.rtc.roomDetail.mobileChannel": "手机端",
+  "admin.rtc.roomDetail.mobileQrAlt": "手机扫码加入房间",
+  "admin.rtc.roomDetail.qrGenerating": "二维码生成中...",
+  "admin.rtc.roomDetail.qrFailed": "二维码生成失败，请复制下方的手机加入链接。",
+  "admin.rtc.roomDetail.mobileScanHint": "使用手机相机或浏览器扫码，在手机端加入并与 PC 端视频通话。",
+  "admin.rtc.roomDetail.mobileLink": "手机加入链接",
+  "admin.rtc.roomDetail.copyMobileLink": "复制链接",
+  "admin.rtc.roomDetail.copied": "已复制",
 } as const;

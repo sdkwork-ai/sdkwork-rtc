@@ -94,11 +94,15 @@ export function MediaSessionList({
 }: MediaSessionListProps) {
   const { t } = useTranslation();
   const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
 
   const filteredCount = sessions.length;
+  const filterDirty =
+    filter.search.trim() !== "" || filter.status !== "all" || filter.dateRange !== "all";
 
   const handleExportAll = useCallback(async () => {
     setExporting(true);
+    setExportError(null);
     try {
       const rows = onExportAll ? await onExportAll() : sessions;
       exportRowsToCsv(
@@ -126,6 +130,8 @@ export function MediaSessionList({
           String(session.participantCount ?? ""),
         ]),
       );
+    } catch {
+      setExportError(t("admin.rtc.exportFailed", "Export failed"));
     } finally {
       setExporting(false);
     }
@@ -150,11 +156,13 @@ export function MediaSessionList({
       <div className="admin-filter-bar">
         <input
           type="search"
+          aria-label={t("admin.rtc.sessions.filter.search", "Search by session ID or room ID...")}
           placeholder={t("admin.rtc.sessions.filter.search", "Search by session ID or room ID...")}
           value={filter.search}
           onChange={(event) => onChangeFilter({ ...filter, search: event.target.value })}
         />
         <select
+          aria-label={t("admin.rtc.sessions.filter.allStatus", "All Status")}
           value={filter.status}
           onChange={(event) =>
             onChangeFilter({
@@ -171,6 +179,7 @@ export function MediaSessionList({
           ))}
         </select>
         <select
+          aria-label={t("admin.rtc.sessions.filter.allTime", "All Time")}
           value={filter.dateRange}
           onChange={(event) =>
             onChangeFilter({
@@ -184,10 +193,15 @@ export function MediaSessionList({
           <option value="week">{t("admin.rtc.sessions.filter.week", "Last 7 Days")}</option>
           <option value="month">{t("admin.rtc.sessions.filter.month", "Last 30 Days")}</option>
         </select>
-        <button type="button" onClick={onResetFilter}>
+        <button type="button" onClick={onResetFilter} disabled={!filterDirty}>
           {t("admin.rtc.sessions.filter.clear", "Clear Filters")}
         </button>
       </div>
+      {exportError && (
+        <div className="admin-error" role="alert">
+          {exportError}
+        </div>
+      )}
 
       <div className="admin-table-wrapper">
         <table className="admin-table">
@@ -224,7 +238,7 @@ export function MediaSessionList({
                   <td>{session.roomId}</td>
                   <td>
                     <span className={`admin-badge admin-badge-mode-${session.mediaMode}`}>
-                      {session.mediaMode}
+                      {t(`admin.rtc.mode.${session.mediaMode}`, session.mediaMode)}
                     </span>
                   </td>
                   <td>

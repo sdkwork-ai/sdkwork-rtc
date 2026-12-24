@@ -6,6 +6,7 @@ import type { Room } from "../types/room";
 import type { RtcMediaSession } from "../types/mediaSession";
 import type { RtcMediaArtifact } from "../types/mediaArtifact";
 import type { ProviderConfigSchema, ProviderPluginDescriptor } from "../types/providerSchema";
+import type { ProviderAccount } from "../types/providerAccount";
 import type { ProviderProfile } from "../types/providerProfile";
 import type { ProviderQueryJobCreateCommand } from "../types/providerQueryJob";
 import { formatSdkWorkError } from "../sdk/index.js";
@@ -18,6 +19,9 @@ import { DEFAULT_QUALITY_SAMPLE_FILTER, QualitySampleList, buildQualitySampleLis
 import { ProviderApplicationPage } from "./ProviderApplicationPage";
 import { ProviderCredentialPage } from "./ProviderCredentialPage";
 import { ProviderAccountList } from "./ProviderAccountList";
+import { ProviderAccountForm } from "./ProviderAccountForm";
+import { ProviderProfileForm } from "./ProviderProfileForm";
+import { ProviderRouteForm } from "./ProviderRouteForm";
 import { ProviderCapabilityConfig } from "./ProviderCapabilityConfig";
 import { ProviderConfigWizard, type ProviderWizardResult } from "./ProviderConfigWizard";
 import { ProviderCatalogDashboard } from "./ProviderCatalogDashboard";
@@ -31,10 +35,13 @@ import { RoomCreateDialog } from "./RoomCreateDialog";
 import { RoomDetailPanel } from "./RoomDetailPanel";
 import { DEFAULT_ROOM_FILTER, RoomFilter, roomDateRangeCreatedAfter } from "./RoomFilter";
 import { RoomList } from "./RoomList";
+import { RtcOperationsOverview } from "./RtcOperationsOverview";
+import { RtcSectionHeading } from "./RtcSectionHeading";
 import {
   mapPluginCapabilitiesToBackend,
   profileCapabilitiesToBackendKeys,
 } from "../utils/capabilityMapper";
+import { buildRtcTestRoomCallTargets, resolveRtcRoomCallUrl } from "../utils/roomCallLinks";
 
 /**
  * RTC Admin Center workspace.
@@ -172,6 +179,12 @@ export function RtcAdminCenterWorkspace({
   const [selectedProfile, setSelectedProfile] = useState<ProviderProfile | null>(null);
   const [capabilityError, setCapabilityError] = useState<string | null>(null);
   const [capabilitySaving, setCapabilitySaving] = useState(false);
+  const [providerActionError, setProviderActionError] = useState<string | null>(null);
+  const [accountFormOpen, setAccountFormOpen] = useState(false);
+  const [accountFormProvider, setAccountFormProvider] = useState("");
+  const [editingAccount, setEditingAccount] = useState<ProviderAccount | null>(null);
+  const [editingProfile, setEditingProfile] = useState<ProviderProfile | null>(null);
+  const [routeFormOpen, setRouteFormOpen] = useState(false);
 
   const [queryJobForm, setQueryJobForm] = useState<ProviderQueryJobCreateCommand>({
     provider: "",
@@ -312,6 +325,7 @@ export function RtcAdminCenterWorkspace({
       const primaryCredential = credentials[0];
       await services.profiles.create({
         ...result.profile,
+        providerApplicationId: application.id,
         providerAppId: application.providerApplicationId,
         credentialRef: primaryCredential?.credentialRef ?? result.profile.credentialRef,
       });
@@ -564,11 +578,17 @@ export function RtcAdminCenterWorkspace({
         );
       }
       const roomSessions = sessionsList.data.filter((session) => session.roomId === roomId);
+      const roomTestCallTargets = buildRtcTestRoomCallTargets(room.id);
+      const roomTestCallUrls = {
+        pcUrl: resolveRtcRoomCallUrl(services, roomTestCallTargets.pc),
+        mobileUrl: resolveRtcRoomCallUrl(services, roomTestCallTargets.mobile),
+      };
       return (
         <RoomDetailPanel
           room={room}
           sessions={roomSessions}
           sessionsLoading={sessionsList.loading}
+          testCallUrls={roomTestCallUrls}
           onSelectSession={(session) => {
             setSelectedSession(session);
             navigateTo(`#/admin/media-sessions/${encodeURIComponent(session.id)}`);
@@ -584,9 +604,34 @@ export function RtcAdminCenterWorkspace({
     switch (route) {
       case "/admin/dashboard":
         if (dashboardLoading) return <AdminLoading />;
+        const dashboardProfiles = dashboardData.profiles;
+        const activeProfilesCount = dashboardProfiles.filter((profile) => profile.status === "active").length;
+        const healthyProfilesCount = activeProfilesCount > 0
+          ? dashboardProfiles.filter(
+              (profile) => profile.status === "active" && profile.healthStatus === "healthy",
+            ).length
+          : 0;
+        const activeSessionsCount = sessionsList.data.filter((session) => session.status === "active").length;
         return (
           <>
             {dashboardError && <AdminError message={dashboardError} />}
+            <RtcOperationsOverview
+              roomsCount={roomsList.data.length}
+              sessionsCount={sessionsList.data.length}
+              activeSessionsCount={activeSessionsCount}
+              artifactsCount={artifactsList.data.length}
+              qualitySamplesCount={qualityList.data.length}
+              activeProfilesCount={activeProfilesCount}
+              healthyProfilesCount={healthyProfilesCount}
+              totalProfilesCount={dashboardProfiles.length}
+              loading={
+                roomsList.loading
+                || sessionsList.loading
+                || artifactsList.loading
+                || qualityList.loading
+              }
+              onNavigate={navigateTo}
+            />
             <ProviderCatalogDashboard
               services={services}
               schemas={dashboardData.schemas}
@@ -620,20 +665,68 @@ export function RtcAdminCenterWorkspace({
       case "/admin/provider-accounts": {
         const { loading, error, data, refresh, hasMore, loadMore } = accountsList;
         if (loading && data.length === 0) return <AdminLoading />;
+        const accountSchema =
+          schemas.find((schema) => schema.provider === (editingAccount?.provider ?? accountFormProvider)) ??
+          schemas[0] ??
+          null;
         return (
           <>
             {error && <AdminError message={error} />}
-            <h2>{t("admin.rtc.accounts.title", "Provider Accounts")}</h2>
+            {providerActionError && <AdminError message={providerActionError} />}
+            <RtcSectionHeading
+              title={t("admin.rtc.accounts.title", "Provider Accounts")}
+              description={t(
+                "admin.rtc.section.accountsDesc",
+                "Provider cloud accounts that own applications and access credentials.",
+              )}
+            />
+            <div className="admin-list-toolbar">
+              <button
+                type="button"
+                onClick={() => {
+                  setProviderActionError(null);
+                  setEditingAccount(null);
+                  setAccountFormProvider(schemas[0]?.provider ?? "");
+                  setAccountFormOpen(true);
+                }}
+                disabled={schemas.length === 0}
+              >
+                {t("admin.rtc.accounts.create", "Add account")}
+              </button>
+            </div>
             <ProviderAccountList
               accounts={data}
-              onSelect={() => navigateTo("#/admin/dashboard")}
+              onSelect={(account) => {
+                setProviderActionError(null);
+                setEditingAccount(account);
+                setAccountFormProvider(account.provider);
+                setAccountFormOpen(true);
+              }}
               onActivate={async (account) => {
-                await services.accounts.activate(account.id);
-                await refresh();
+                try {
+                  setProviderActionError(null);
+                  await services.accounts.activate(account.id);
+                  await Promise.all([refresh(), refreshDashboard()]);
+                } catch (caught) {
+                  setProviderActionError(
+                    caught instanceof Error
+                      ? caught.message
+                      : t("admin.rtc.accounts.failedAction", "Failed to update account status"),
+                  );
+                }
               }}
               onDisable={async (account) => {
-                await services.accounts.disable(account.id, "Disabled from the RTC admin console");
-                await refresh();
+                try {
+                  setProviderActionError(null);
+                  await services.accounts.disable(account.id, "Disabled from the RTC admin console");
+                  await Promise.all([refresh(), refreshDashboard()]);
+                } catch (caught) {
+                  setProviderActionError(
+                    caught instanceof Error
+                      ? caught.message
+                      : t("admin.rtc.accounts.failedAction", "Failed to update account status"),
+                  );
+                }
               }}
             />
             {hasMore && (
@@ -643,6 +736,72 @@ export function RtcAdminCenterWorkspace({
                   : t("admin.rtc.accounts.loadMore", "Load more accounts")}
               </button>
             )}
+            {accountFormOpen && accountSchema && (
+              <div className="admin-dialog-overlay" role="presentation">
+                <div className="admin-dialog admin-dialog-wide" role="dialog" aria-modal="true">
+                  {!editingAccount && (
+                    <div className="form-field">
+                      <label htmlFor="account-form-provider">
+                        {t("admin.rtc.accounts.col.provider", "Provider")}
+                      </label>
+                      <select
+                        id="account-form-provider"
+                        value={accountSchema.provider}
+                        onChange={(event) => setAccountFormProvider(event.target.value)}
+                      >
+                        {schemas.map((schema) => (
+                          <option key={schema.provider} value={schema.provider}>
+                            {schema.displayName ?? schema.provider}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
+                  <ProviderAccountForm
+                    schema={accountSchema}
+                    initial={
+                      editingAccount
+                        ? {
+                            provider: editingAccount.provider,
+                            code: editingAccount.code,
+                            name: editingAccount.name,
+                            environment: editingAccount.environment,
+                            externalTenantId: editingAccount.externalTenantId ?? undefined,
+                            cloudAccountId: editingAccount.cloudAccountId ?? undefined,
+                            projectId: editingAccount.projectId ?? undefined,
+                            resourceGroupId: editingAccount.resourceGroupId ?? undefined,
+                          }
+                        : undefined
+                    }
+                    onSubmit={(command) => {
+                      void (async () => {
+                        try {
+                          setProviderActionError(null);
+                          if (editingAccount) {
+                            await services.accounts.update(editingAccount.id, command);
+                          } else {
+                            await services.accounts.create(command);
+                          }
+                          setAccountFormOpen(false);
+                          setEditingAccount(null);
+                          await Promise.all([refresh(), refreshDashboard()]);
+                        } catch (caught) {
+                          setProviderActionError(
+                            caught instanceof Error
+                              ? caught.message
+                              : t("admin.rtc.accounts.failedSave", "Failed to save account"),
+                          );
+                        }
+                      })();
+                    }}
+                    onCancel={() => {
+                      setAccountFormOpen(false);
+                      setEditingAccount(null);
+                    }}
+                  />
+                </div>
+              </div>
+            )}
           </>
         );
       }
@@ -650,27 +809,64 @@ export function RtcAdminCenterWorkspace({
       case "/admin/provider-profiles": {
         const { loading, error, data, refresh, hasMore, loadMore } = profilesList;
         if (loading && data.length === 0) return <AdminLoading />;
+        const profileSchema = editingProfile
+          ? schemas.find((schema) => schema.provider === editingProfile.provider) ?? null
+          : null;
         return (
           <>
             {error && <AdminError message={error} />}
-            <h2>{t("admin.rtc.profiles.title", "Provider Profiles")}</h2>
+            {providerActionError && <AdminError message={providerActionError} />}
+            <RtcSectionHeading
+              title={t("admin.rtc.profiles.title", "Provider Profiles")}
+              description={t(
+                "admin.rtc.section.profilesDesc",
+                "Active provider profiles, health verification, and capability configuration.",
+              )}
+            />
             <ProviderProfileList
               profiles={data}
               onSelect={(profile) => {
-                setSelectedProfile(profile);
-                navigateTo("#/admin/dashboard");
+                setProviderActionError(null);
+                setEditingProfile(profile);
               }}
               onActivate={async (profile) => {
-                await services.profiles.activate(profile.id);
-                await refresh();
+                try {
+                  setProviderActionError(null);
+                  await services.profiles.activate(profile.id);
+                  await Promise.all([refresh(), refreshDashboard()]);
+                } catch (caught) {
+                  setProviderActionError(
+                    caught instanceof Error
+                      ? caught.message
+                      : t("admin.rtc.profiles.failedAction", "Failed to update profile status"),
+                  );
+                }
               }}
               onDisable={async (profile) => {
-                await services.profiles.disable(profile.id);
-                await refresh();
+                try {
+                  setProviderActionError(null);
+                  await services.profiles.disable(profile.id);
+                  await Promise.all([refresh(), refreshDashboard()]);
+                } catch (caught) {
+                  setProviderActionError(
+                    caught instanceof Error
+                      ? caught.message
+                      : t("admin.rtc.profiles.failedAction", "Failed to update profile status"),
+                  );
+                }
               }}
               onVerify={async (profile) => {
-                await services.profiles.verify(profile.id, "full");
-                await refresh();
+                try {
+                  setProviderActionError(null);
+                  await services.profiles.verify(profile.id, "full");
+                  await Promise.all([refresh(), refreshDashboard()]);
+                } catch (caught) {
+                  setProviderActionError(
+                    caught instanceof Error
+                      ? caught.message
+                      : t("admin.rtc.profiles.verify", "Verify"),
+                  );
+                }
               }}
             />
             {hasMore && (
@@ -680,17 +876,92 @@ export function RtcAdminCenterWorkspace({
                   : t("admin.rtc.profiles.loadMore", "Load more profiles")}
               </button>
             )}
+            {editingProfile && profileSchema && (
+              <div className="admin-dialog-overlay" role="presentation">
+                <div className="admin-dialog admin-dialog-wide" role="dialog" aria-modal="true">
+                  <ProviderProfileForm
+                    schema={profileSchema}
+                    initial={{
+                      provider: editingProfile.provider,
+                      code: editingProfile.code,
+                      name: editingProfile.name,
+                      isDefault: editingProfile.isDefault,
+                      priority: editingProfile.priority,
+                      environment: editingProfile.environment,
+                      region: editingProfile.region ?? undefined,
+                      providerApplicationId: editingProfile.providerApplicationId ?? undefined,
+                      providerAppId: editingProfile.providerAppId ?? undefined,
+                      endpoint: editingProfile.endpoint ?? undefined,
+                      credentialRef: editingProfile.credentialRef ?? undefined,
+                      webhookSecretRef: editingProfile.webhookSecretRef ?? undefined,
+                      capabilities: {
+                        audio: editingProfile.capabilities.audio,
+                        video: editingProfile.capabilities.video,
+                        live: editingProfile.capabilities.live,
+                        liveBroadcast: editingProfile.capabilities.liveBroadcast,
+                        liveAudience: editingProfile.capabilities.liveAudience,
+                        cdnRelay: editingProfile.capabilities.cdnRelay,
+                        screenShare: editingProfile.capabilities.screenShare,
+                        recording: editingProfile.capabilities.recording,
+                        webhook: editingProfile.capabilities.webhook,
+                        activeQuery: editingProfile.capabilities.activeQuery,
+                        maxParticipants: editingProfile.capabilities.maxParticipants,
+                        supportedRegions: editingProfile.capabilities.supportedRegions ?? [],
+                        providerFeatures: editingProfile.capabilities.providerFeatures ?? {},
+                      },
+                      configSnapshot: editingProfile.configSnapshot ?? undefined,
+                    }}
+                    onSubmit={(command) => {
+                      void (async () => {
+                        try {
+                          setProviderActionError(null);
+                          await services.profiles.update(editingProfile.id, command);
+                          setEditingProfile(null);
+                          await Promise.all([refresh(), refreshDashboard()]);
+                        } catch (caught) {
+                          setProviderActionError(
+                            caught instanceof Error
+                              ? caught.message
+                              : t("admin.rtc.profiles.failedSave", "Failed to save profile"),
+                          );
+                        }
+                      })();
+                    }}
+                    onCancel={() => setEditingProfile(null)}
+                  />
+                </div>
+              </div>
+            )}
           </>
         );
       }
 
       case "/admin/provider-routes": {
-        const { loading, error, data, hasMore, loadMore } = routesList;
+        const { loading, error, data, refresh, hasMore, loadMore } = routesList;
         if (loading && data.length === 0) return <AdminLoading />;
         return (
           <>
             {error && <AdminError message={error} />}
-            <h2>{t("admin.rtc.routes.title", "Provider Routes")}</h2>
+            {providerActionError && <AdminError message={providerActionError} />}
+            <RtcSectionHeading
+              title={t("admin.rtc.routes.title", "Provider Routes")}
+              description={t(
+                "admin.rtc.section.routesDesc",
+                "Route RTC traffic to provider profiles by region, type, and priority.",
+              )}
+            />
+            <div className="admin-list-toolbar">
+              <button
+                type="button"
+                onClick={() => {
+                  setProviderActionError(null);
+                  setRouteFormOpen(true);
+                }}
+                disabled={profilesList.data.length === 0}
+              >
+                {t("admin.rtc.routes.create", "Add route")}
+              </button>
+            </div>
             <ProviderRouteList routes={data} />
             {hasMore && (
               <button type="button" onClick={() => void loadMore()} disabled={loading}>
@@ -698,6 +969,32 @@ export function RtcAdminCenterWorkspace({
                   ? t("admin.rtc.loadingShort", "Loading...")
                   : t("admin.rtc.routes.loadMore", "Load more routes")}
               </button>
+            )}
+            {routeFormOpen && (
+              <div className="admin-dialog-overlay" role="presentation">
+                <div className="admin-dialog admin-dialog-wide" role="dialog" aria-modal="true">
+                  <ProviderRouteForm
+                    profileIds={profilesList.data.map((profile) => profile.id)}
+                    onSubmit={(command) => {
+                      void (async () => {
+                        try {
+                          setProviderActionError(null);
+                          await services.routes.create(command);
+                          setRouteFormOpen(false);
+                          await refresh();
+                        } catch (caught) {
+                          setProviderActionError(
+                            caught instanceof Error
+                              ? caught.message
+                              : t("admin.rtc.routes.failedSave", "Failed to save route"),
+                          );
+                        }
+                      })();
+                    }}
+                    onCancel={() => setRouteFormOpen(false)}
+                  />
+                </div>
+              </div>
             )}
           </>
         );
@@ -725,7 +1022,13 @@ export function RtcAdminCenterWorkspace({
             {capabilityError && <AdminError message={capabilityError} />}
             {!selectedPlugin ? (
               <>
-                <h2>{t("admin.rtc.plugins.title", "Provider Plugins")}</h2>
+                <RtcSectionHeading
+                  title={t("admin.rtc.plugins.title", "Provider Plugins")}
+                  description={t(
+                    "admin.rtc.section.pluginsDesc",
+                    "Bundled RTC provider adapters and the capabilities each one supports.",
+                  )}
+                />
                 <ProviderPluginList
                   plugins={data}
                   onSelect={(plugin) => {
@@ -783,7 +1086,13 @@ export function RtcAdminCenterWorkspace({
             {wizardError && <AdminError message={wizardError} />}
             {!wizardSchema ? (
               <div className="admin-wizard-picker">
-                <h2>{t("admin.rtc.wizard.title", "Provider Setup Wizard")}</h2>
+                <RtcSectionHeading
+                  title={t("admin.rtc.wizard.title", "Provider Setup Wizard")}
+                  description={t(
+                    "admin.rtc.section.wizardDesc",
+                    "Guided delivery flow from provider account and application to credentials and profile.",
+                  )}
+                />
                 <p className="admin-wizard-picker-hint">
                   {t("admin.rtc.wizard.hint", "Configure a new RTC provider step by step")}
                 </p>
@@ -825,7 +1134,13 @@ export function RtcAdminCenterWorkspace({
         return (
           <>
             {error && <AdminError message={error} />}
-            <h2>{t("admin.rtc.rooms.title", "Rooms")}</h2>
+            <RtcSectionHeading
+              title={t("admin.rtc.rooms.title", "Rooms")}
+              description={t(
+                "admin.rtc.section.roomsDesc",
+                "Create call rooms, open test calls, and manage the room catalog.",
+              )}
+            />
             <RoomFilter
               filter={roomFilter}
               onChange={setRoomFilter}
@@ -844,6 +1159,10 @@ export function RtcAdminCenterWorkspace({
               onBatchAction={() => undefined}
               onRefresh={() => void refresh()}
               loading={loading}
+              onTestCall={(room) => {
+                setSelectedRoom(room);
+                navigateTo(`#/admin/rooms/${encodeURIComponent(room.id)}`);
+              }}
               fetchAllRooms={() =>
                 collectAllPages((cursor) =>
                   services.rooms.list({
@@ -873,8 +1192,10 @@ export function RtcAdminCenterWorkspace({
               open={roomCreateOpen}
               onClose={() => setRoomCreateOpen(false)}
               onCreate={async (command) => {
-                await services.rooms.create(command);
+                const created = await services.rooms.create(command);
                 await refresh();
+                setSelectedRoom(created);
+                navigateTo(`#/admin/rooms/${encodeURIComponent(created.id)}`);
               }}
             />
           </>
@@ -985,7 +1306,7 @@ export function RtcAdminCenterWorkspace({
         return (
           <>
             {error && <AdminError message={error} />}
-            <ProviderApplicationPage accounts={data} services={services.applications} />
+            <ProviderApplicationPage accounts={data} schemas={schemas} services={services.applications} />
           </>
         );
       }
@@ -998,6 +1319,7 @@ export function RtcAdminCenterWorkspace({
             {accountsError && <AdminError message={accountsError} />}
             <ProviderCredentialPage
               accounts={accounts}
+              schemas={schemas}
               applicationService={services.applications}
               services={services.credentials}
             />
@@ -1011,7 +1333,13 @@ export function RtcAdminCenterWorkspace({
         return (
           <>
             {error && <AdminError message={error} />}
-            <h2>{t("admin.rtc.webhooks.title", "Webhook Events")}</h2>
+            <RtcSectionHeading
+              title={t("admin.rtc.webhooks.title", "Webhook Events")}
+              description={t(
+                "admin.rtc.section.webhooksDesc",
+                "Provider webhook events received by the RTC runtime.",
+              )}
+            />
             <ProviderWebhookEventList events={data} />
             {hasMore && (
               <button type="button" onClick={() => void loadMore()} disabled={loading}>
@@ -1032,7 +1360,13 @@ export function RtcAdminCenterWorkspace({
         return (
           <>
             {queryJobError && <AdminError message={queryJobError} />}
-            <h2>{t("admin.rtc.queryJobs.title", "Query Jobs")}</h2>
+            <RtcSectionHeading
+              title={t("admin.rtc.queryJobs.title", "Query Jobs")}
+              description={t(
+                "admin.rtc.section.queryJobsDesc",
+                "Run and inspect provider active-query jobs and result snapshots.",
+              )}
+            />
             <div className="query-job-form">
               <div className="form-field">
                 <label htmlFor="query-job-provider">
@@ -1077,36 +1411,43 @@ export function RtcAdminCenterWorkspace({
                   ))}
                 </select>
               </div>
-              <div className="form-field">
-                <label htmlFor="query-job-room-id">
-                  {t("admin.rtc.queryJobs.roomId", "Room ID")}
-                </label>
-                <input
-                  id="query-job-room-id"
-                  value={queryJobForm.roomId ?? ""}
-                  placeholder={t(
-                    "admin.rtc.queryJobs.roomIdPlaceholder",
-                    "Required for room-targeted queries",
-                  )}
-                  onChange={(event) => setQueryJobForm({ ...queryJobForm, roomId: event.target.value })}
-                />
-              </div>
-              <div className="form-field">
-                <label htmlFor="query-job-session-id">
-                  {t("admin.rtc.queryJobs.mediaSessionId", "Media Session ID")}
-                </label>
-                <input
-                  id="query-job-session-id"
-                  value={queryJobForm.mediaSessionId ?? ""}
-                  placeholder={t(
-                    "admin.rtc.queryJobs.sessionIdPlaceholder",
-                    "Required for session/quality/recording queries",
-                  )}
-                  onChange={(event) =>
-                    setQueryJobForm({ ...queryJobForm, mediaSessionId: event.target.value })
-                  }
-                />
-              </div>
+              {target === "session" ? (
+                <div className="form-field">
+                  <label htmlFor="query-job-session-id">
+                    {t("admin.rtc.queryJobs.mediaSessionId", "Media Session ID")}
+                    <span className="required"> *</span>
+                  </label>
+                  <input
+                    id="query-job-session-id"
+                    value={queryJobForm.mediaSessionId ?? ""}
+                    placeholder={t(
+                      "admin.rtc.queryJobs.sessionIdPlaceholder",
+                      "Required for session/quality/recording queries",
+                    )}
+                    onChange={(event) =>
+                      setQueryJobForm({ ...queryJobForm, mediaSessionId: event.target.value })
+                    }
+                  />
+                </div>
+              ) : (
+                <div className="form-field">
+                  <label htmlFor="query-job-room-id">
+                    {t("admin.rtc.queryJobs.roomId", "Room ID")}
+                    <span className="required"> *</span>
+                  </label>
+                  <input
+                    id="query-job-room-id"
+                    value={queryJobForm.roomId ?? ""}
+                    placeholder={t(
+                      "admin.rtc.queryJobs.roomIdPlaceholder",
+                      "Required for room-targeted queries",
+                    )}
+                    onChange={(event) =>
+                      setQueryJobForm({ ...queryJobForm, roomId: event.target.value })
+                    }
+                  />
+                </div>
+              )}
               <p className="query-job-hint">
                 {target === "session"
                   ? t(

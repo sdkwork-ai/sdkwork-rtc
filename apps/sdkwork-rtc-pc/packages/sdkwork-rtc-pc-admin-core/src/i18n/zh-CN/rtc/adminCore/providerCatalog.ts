@@ -3,6 +3,10 @@ export const adminRtcProviderCatalogZh = {
   "admin.rtc.providerCatalog.subtitle":
     "供应商目录对齐行业主流 RTC 厂商：已接入的供应商只需填写 App ID 和密钥即可使用；标记为“适配器待接入”的厂商会在适配器落地后开放配置。",
   "admin.rtc.providerCatalog.refresh": "刷新",
+  "admin.rtc.providerCatalog.col.provider": "供应商",
+  "admin.rtc.providerCatalog.col.status": "状态",
+  "admin.rtc.providerCatalog.col.default": "默认",
+  "admin.rtc.providerCatalog.col.actions": "操作",
   "admin.rtc.providerCatalog.statusNotConfigured": "未配置",
   "admin.rtc.providerCatalog.statusNeedsAppId": "待填写 App ID",
   "admin.rtc.providerCatalog.statusNeedsSecret": "待填写密钥",

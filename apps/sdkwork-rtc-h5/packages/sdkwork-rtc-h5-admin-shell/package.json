@@ -10,5 +10,10 @@
       "import": "./src/index.ts",
       "default": "./src/index.ts"
     }
+  },
+  "dependencies": {
+    "@sdkwork/rtc-h5-admin-core": "workspace:*",
+    "i18next": "26.3.6",
+    "react-i18next": "17.0.11"
   }
 }

@@ -21,15 +21,27 @@ export function ProviderRouteList({ routes }: Props) {
           </tr>
         </thead>
         <tbody>
-          {routes.map((route) => (
-            <tr key={route.id}>
-              <td>{route.providerProfileId}</td>
-              <td>{route.routeType}</td>
-              <td>{route.region ?? "-"}</td>
-              <td>{route.priority}</td>
-              <td>{route.status}</td>
+          {routes.length === 0 ? (
+            <tr>
+              <td colSpan={5} className="admin-empty-state">
+                {t("admin.rtc.empty", "No records found.")}
+              </td>
             </tr>
-          ))}
+          ) : (
+            routes.map((route) => (
+              <tr key={route.id}>
+                <td className="admin-mono">{route.providerProfileId}</td>
+                <td>{route.routeType}</td>
+                <td>{route.region ?? "-"}</td>
+                <td>{route.priority}</td>
+                <td>
+                  <span className={`admin-badge admin-badge-status-${route.status}`}>
+                    {t(`admin.rtc.status.${route.status}`, route.status)}
+                  </span>
+                </td>
+              </tr>
+            ))
+          )}
         </tbody>
       </table>
     </div>

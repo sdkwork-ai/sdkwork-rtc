@@ -16,6 +16,11 @@ export const adminRtcAccountsEn = {
   "admin.rtc.accounts.col.actions": "Actions",
   "admin.rtc.accounts.edit": "Edit",
   "admin.rtc.accounts.disable": "Disable",
-  "admin.rtc.accounts.activate": "Disable",
+  "admin.rtc.accounts.activate": "Activate",
+  "admin.rtc.accounts.create": "Add account",
   "admin.rtc.accounts.form.title": "{{name}} Account",
+  "admin.rtc.accounts.loading": "Loading accounts...",
+  "admin.rtc.accounts.empty": "No provider accounts found.",
+  "admin.rtc.accounts.failedSave": "Failed to save account",
+  "admin.rtc.accounts.failedAction": "Failed to update account status",
 } as const;

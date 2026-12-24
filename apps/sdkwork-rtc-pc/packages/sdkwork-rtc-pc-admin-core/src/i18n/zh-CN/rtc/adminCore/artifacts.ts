@@ -7,7 +7,7 @@
  */
 export const adminRtcArtifactsZh = {
   "admin.rtc.artifacts.loadMore": "加载更多记录文件",
-  "admin.rtc.artifacts.title": "通话记录文件",
+  "admin.rtc.artifacts.title": "录制文件",
   "admin.rtc.artifacts.exportAll": "导出全部",
   "admin.rtc.artifacts.status.pending": "待处理",
   "admin.rtc.artifacts.status.processing": "处理中",

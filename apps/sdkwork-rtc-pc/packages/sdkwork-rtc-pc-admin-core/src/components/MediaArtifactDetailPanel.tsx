@@ -71,7 +71,7 @@ export function MediaArtifactDetailPanel({ artifact, onBack }: MediaArtifactDeta
           <span className="admin-detail-label">{t("admin.rtc.artifactDetail.col.status", "Status")}</span>
           <span className="admin-detail-value">
             <span className={`admin-badge admin-badge-status-${artifact.artifactStatus}`}>
-              {artifact.artifactStatus}
+              {t(`admin.rtc.artifacts.status.${artifact.artifactStatus}`, artifact.artifactStatus)}
             </span>
           </span>
         </div>
@@ -183,7 +183,7 @@ export function MediaArtifactDetailPanel({ artifact, onBack }: MediaArtifactDeta
                   {t("admin.rtc.artifactDetail.col.size", "Size")}
                 </span>
                 <span className="admin-detail-value">
-                  {formatBytes(resource.sizeBytes != null ? Number(resource.sizeBytes) : undefined)}
+                  {formatBytes(resource.sizeBytes)}
                 </span>
               </div>
               <div className="admin-detail-item">

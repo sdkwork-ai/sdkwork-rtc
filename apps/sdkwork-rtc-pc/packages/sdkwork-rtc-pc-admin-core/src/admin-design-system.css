@@ -632,10 +632,31 @@
 
 .admin-badge-status-active,
 .admin-badge-status-ready,
+.admin-badge-status-healthy,
 .admin-badge-status-joined,
 .admin-badge-status-completed {
   background: var(--rtc-admin-success-bg);
   color: var(--rtc-admin-success-fg);
+}
+
+.admin-badge-neutral,
+.admin-badge-status-unknown,
+.admin-badge-status-archived {
+  background: var(--rtc-admin-neutral-bg);
+  color: var(--rtc-admin-neutral-fg);
+}
+
+.admin-badge-status-degraded,
+.admin-badge-status-pending {
+  background: var(--rtc-admin-warning-bg);
+  color: var(--rtc-admin-warning-fg);
+}
+
+.admin-badge-status-unhealthy,
+.admin-badge-status-revoked,
+.admin-badge-status-expired {
+  background: var(--rtc-admin-danger-bg);
+  color: var(--rtc-admin-danger-fg);
 }
 
 .admin-badge-status-ended,

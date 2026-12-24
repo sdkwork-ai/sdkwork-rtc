@@ -19,6 +19,11 @@ export const adminRtcProfilesEn = {
   "admin.rtc.profiles.edit": "Edit",
   "admin.rtc.profiles.verify": "Verify",
   "admin.rtc.profiles.disable": "Disable",
-  "admin.rtc.profiles.activate": "Disable",
+  "admin.rtc.profiles.activate": "Activate",
+  "admin.rtc.profiles.create": "Add profile",
+  "admin.rtc.profiles.loading": "Loading profiles...",
+  "admin.rtc.profiles.empty": "No provider profiles found.",
+  "admin.rtc.profiles.failedSave": "Failed to save profile",
+  "admin.rtc.profiles.failedAction": "Failed to update profile status",
   "admin.rtc.profiles.form.title": "{{name}} Profile",
 } as const;

@@ -94,6 +94,12 @@ export function ProviderCapabilityConfig({
     ...currentCapabilities,
   });
 
+  const supported = AVAILABLE_CAPABILITIES.filter((cap) =>
+    supportedCapabilities.includes(cap.key),
+  );
+  const isCapabilityEnabled = (key: string) =>
+    requiredCapabilities.includes(key) || capabilities[key] === true;
+
   const handleToggle = (key: string) => {
     if (requiredCapabilities.includes(key)) return; // Can't disable required capabilities
     setCapabilities((prev) => ({ ...prev, [key]: !prev[key] }));
@@ -102,9 +108,8 @@ export function ProviderCapabilityConfig({
   const handleSave = () => {
     const enabled: string[] = [];
     const disabled: string[] = [];
-    for (const cap of AVAILABLE_CAPABILITIES) {
-      if (!supportedCapabilities.includes(cap.key)) continue;
-      if (capabilities[cap.key]) {
+    for (const cap of supported) {
+      if (isCapabilityEnabled(cap.key)) {
         enabled.push(cap.key);
       } else {
         disabled.push(cap.key);
@@ -113,17 +118,17 @@ export function ProviderCapabilityConfig({
     onSave(enabled, disabled);
   };
 
-  const grouped = AVAILABLE_CAPABILITIES.filter((cap) =>
-    supportedCapabilities.includes(cap.key)
-  ).reduce(
+  const grouped = supported.reduce(
     (acc, cap) => {
       const bucket = acc[cap.category] ?? [];
       bucket.push(cap);
       acc[cap.category] = bucket;
       return acc;
     },
-    {} as Record<string, ProviderCapability[]>
+    {} as Record<string, ProviderCapability[]>,
   );
+  const enabledCount = supported.filter((cap) => isCapabilityEnabled(cap.key)).length;
+  const disabledCount = supported.length - enabledCount;
 
   return (
     <div className="provider-capability-config">
@@ -143,7 +148,7 @@ export function ProviderCapabilityConfig({
             <div className="capability-list">
               {caps.map((cap) => {
                 const isRequired = requiredCapabilities.includes(cap.key);
-                const isEnabled = capabilities[cap.key] ?? false;
+                const isEnabled = isCapabilityEnabled(cap.key);
                 return (
                   <div
                     key={cap.key}
@@ -183,16 +188,12 @@ export function ProviderCapabilityConfig({
         <div className="summary-stats">
           <span className="stat enabled">
             {t("admin.rtc.capabilities.enabledCount", "{{count}} Enabled", {
-              count: Object.entries(capabilities)
-                .filter(([key, val]) => val && supportedCapabilities.includes(key))
-                .length,
+              count: enabledCount,
             })}
           </span>
           <span className="stat disabled">
             {t("admin.rtc.capabilities.disabledCount", "{{count}} Disabled", {
-              count: Object.entries(capabilities)
-                .filter(([key, val]) => !val && supportedCapabilities.includes(key))
-                .length,
+              count: disabledCount,
             })}
           </span>
           <span className="stat required">
@@ -204,8 +205,10 @@ export function ProviderCapabilityConfig({
       </div>
 
       <div className="form-actions">
-        <button onClick={onCancel}>{t("admin.rtc.cancel", "Cancel")}</button>
-        <button onClick={handleSave} className="primary">
+        <button type="button" onClick={onCancel}>
+          {t("admin.rtc.cancel", "Cancel")}
+        </button>
+        <button type="button" onClick={handleSave} className="primary">
           {t("admin.rtc.capabilities.save", "Save Capabilities")}
         </button>
       </div>

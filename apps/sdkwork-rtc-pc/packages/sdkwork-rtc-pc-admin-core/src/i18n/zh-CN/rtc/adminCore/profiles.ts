@@ -19,6 +19,11 @@ export const adminRtcProfilesZh = {
   "admin.rtc.profiles.edit": "编辑",
   "admin.rtc.profiles.verify": "验证",
   "admin.rtc.profiles.disable": "停用",
-  "admin.rtc.profiles.activate": "停用",
+  "admin.rtc.profiles.activate": "启用",
+  "admin.rtc.profiles.create": "新增配置",
+  "admin.rtc.profiles.loading": "正在加载配置...",
+  "admin.rtc.profiles.empty": "暂无供应商配置。",
+  "admin.rtc.profiles.failedSave": "保存配置失败",
+  "admin.rtc.profiles.failedAction": "更新配置状态失败",
   "admin.rtc.profiles.form.title": "{{name}} 配置",
 } as const;

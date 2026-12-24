@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 
 import type { ProviderPluginDescriptor } from "../types/providerSchema";
+import { RtcProviderBrandTile } from "./RtcProviderBrandTile";
 
 interface Props {
   plugins: ProviderPluginDescriptor[];
@@ -24,43 +25,60 @@ export function ProviderPluginList({ plugins, onSelect }: Props) {
           </tr>
         </thead>
         <tbody>
-          {plugins.map((plugin) => (
-            <tr key={plugin.pluginId}>
-              <td>
-                <code>{plugin.providerKind}</code>
-              </td>
-              <td>{plugin.displayName}</td>
-              <td>{plugin.domain}</td>
-              <td>
-                <div className="capability-tags">
-                  {plugin.requiredCapabilities.map((cap) => (
-                    <span key={cap} className="capability-tag required">
-                      {cap}
-                    </span>
-                  ))}
-                </div>
-              </td>
-              <td>
-                <div className="capability-tags">
-                  {plugin.optionalCapabilities.map((cap) => (
-                    <span key={cap} className="capability-tag optional">
-                      {cap}
-                    </span>
-                  ))}
-                </div>
-              </td>
-              <td>
-                {plugin.defaultSelected && (
-                  <span className="default-badge">{t("admin.rtc.plugins.default", "Default")}</span>
-                )}
-              </td>
-              <td>
-                <button onClick={() => onSelect(plugin)}>
-                  {t("admin.rtc.plugins.configure", "Configure")}
-                </button>
+          {plugins.length === 0 ? (
+            <tr>
+              <td colSpan={7} className="admin-empty-state">
+                {t("admin.rtc.empty", "No records found.")}
               </td>
             </tr>
-          ))}
+          ) : (
+            plugins.map((plugin) => (
+              <tr key={plugin.pluginId}>
+                <td>
+                  <div className="provider-catalog-identity">
+                    <RtcProviderBrandTile providerKind={plugin.providerKind} size="sm" />
+                    <code className="admin-mono">{plugin.providerKind}</code>
+                  </div>
+                </td>
+                <td>{plugin.displayName}</td>
+                <td>{plugin.domain}</td>
+                <td>
+                  <div className="capability-tags">
+                    {plugin.requiredCapabilities.map((cap) => (
+                      <span key={cap} className="capability-tag required">
+                        {cap}
+                      </span>
+                    ))}
+                  </div>
+                </td>
+                <td>
+                  <div className="capability-tags">
+                    {plugin.optionalCapabilities.map((cap) => (
+                      <span key={cap} className="capability-tag optional">
+                        {cap}
+                      </span>
+                    ))}
+                  </div>
+                </td>
+                <td>
+                  {plugin.defaultSelected && (
+                    <span className="default-badge">
+                      {t("admin.rtc.plugins.default", "Default")}
+                    </span>
+                  )}
+                </td>
+                <td className="admin-cell-actions">
+                  <button
+                    type="button"
+                    className="admin-action-btn"
+                    onClick={() => onSelect(plugin)}
+                  >
+                    {t("admin.rtc.plugins.configure", "Configure")}
+                  </button>
+                </td>
+              </tr>
+            ))
+          )}
         </tbody>
       </table>
     </div>

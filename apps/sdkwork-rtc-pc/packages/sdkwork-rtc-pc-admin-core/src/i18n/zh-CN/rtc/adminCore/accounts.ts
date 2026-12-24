@@ -16,6 +16,11 @@ export const adminRtcAccountsZh = {
   "admin.rtc.accounts.col.actions": "操作",
   "admin.rtc.accounts.edit": "编辑",
   "admin.rtc.accounts.disable": "停用",
-  "admin.rtc.accounts.activate": "停用",
+  "admin.rtc.accounts.activate": "启用",
+  "admin.rtc.accounts.create": "新增账户",
   "admin.rtc.accounts.form.title": "{{name}} 账户",
+  "admin.rtc.accounts.loading": "正在加载账户...",
+  "admin.rtc.accounts.empty": "暂无供应商账户。",
+  "admin.rtc.accounts.failedSave": "保存账户失败",
+  "admin.rtc.accounts.failedAction": "更新账户状态失败",
 } as const;

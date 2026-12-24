@@ -27,6 +27,7 @@ export function RoomFilter({ filter, onChange, onReset, totalCount, filteredCoun
         <div className="filter-field search-field">
           <input
             type="text"
+            aria-label={t("admin.rtc.rooms.filter.search", "Search rooms by title, ID, or owner...")}
             placeholder={t("admin.rtc.rooms.filter.search", "Search rooms by title, ID, or owner...")}
             value={filter.search}
             onChange={(e) => updateFilter({ search: e.target.value })}
@@ -35,6 +36,7 @@ export function RoomFilter({ filter, onChange, onReset, totalCount, filteredCoun
 
         <div className="filter-field">
           <select
+            aria-label={t("admin.rtc.rooms.col.status", "Status")}
             value={filter.status}
             onChange={(e) =>
               updateFilter({ status: e.target.value as RoomFilterState["status"] })
@@ -49,6 +51,7 @@ export function RoomFilter({ filter, onChange, onReset, totalCount, filteredCoun
 
         <div className="filter-field">
           <select
+            aria-label={t("admin.rtc.rooms.filter.allTime", "All Time")}
             value={filter.dateRange}
             onChange={(e) =>
               updateFilter({ dateRange: e.target.value as RoomFilterState["dateRange"] })
@@ -64,6 +67,7 @@ export function RoomFilter({ filter, onChange, onReset, totalCount, filteredCoun
         <div className="filter-field">
           <input
             type="text"
+            aria-label={t("admin.rtc.rooms.filter.owner", "Owner User ID")}
             placeholder={t("admin.rtc.rooms.filter.owner", "Owner User ID")}
             value={filter.ownerUserId}
             onChange={(e) => updateFilter({ ownerUserId: e.target.value })}
@@ -71,7 +75,7 @@ export function RoomFilter({ filter, onChange, onReset, totalCount, filteredCoun
         </div>
 
         {hasActiveFilters && (
-          <button className="filter-reset" onClick={onReset}>
+          <button type="button" className="filter-reset" onClick={onReset}>
             {t("admin.rtc.rooms.filter.clear", "Clear Filters")}
           </button>
         )}
@@ -115,7 +119,7 @@ export function roomDateRangeCreatedAfter(
       cutoff = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
       break;
     case "month":
-      cutoff = new Date(now.getFullYear(), now.getMonth() - 1, now.getDate());
+      cutoff = new Date(now.getFullYear(), now.getMonth(), 1);
       break;
     default:
       return undefined;
@@ -158,7 +162,7 @@ export function filterRooms(
         cutoff = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
         break;
       case "month":
-        cutoff = new Date(now.getFullYear(), now.getMonth() - 1, now.getDate());
+        cutoff = new Date(now.getFullYear(), now.getMonth(), 1);
         break;
       default:
         cutoff = new Date(0);

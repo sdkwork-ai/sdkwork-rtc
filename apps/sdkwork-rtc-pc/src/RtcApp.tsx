@@ -1,8 +1,10 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useLocation } from "react-router-dom";
 import { AppLayout } from "@sdkwork/rtc-pc-shell";
 import {
   MediaSessionRoomPage,
   MediaSessionsPage,
+  RtcRoomTestCallPage,
   createRtcMediaWorkspaceManifest,
 } from "@sdkwork/rtc-pc-rtc";
 import { readRtcIamSessionTokens, toRtcAppSession } from "@sdkwork/rtc-pc-core";
@@ -19,7 +21,20 @@ function parseMediaSessionRoute(route: string): string | null {
   return match?.[1] ?? null;
 }
 
+function parseRoomCallRoute(route: string): string | null {
+  const match = route.match(/^\/rtc\/rooms\/([^/]+)$/u);
+  if (!match?.[1]) {
+    return null;
+  }
+  try {
+    return decodeURIComponent(match[1]);
+  } catch {
+    return match[1];
+  }
+}
+
 export function RtcApp({ route }: RtcAppProps) {
+  const location = useLocation();
   const services = useMemo(() => createAppServices(), []);
   const environment = useMemo(() => resolveEnvironment(), []);
   const workspace = useMemo(() => createRtcMediaWorkspaceManifest(), []);
@@ -27,9 +42,40 @@ export function RtcApp({ route }: RtcAppProps) {
   const [participantId, setParticipantId] = useState(session?.userId ?? "user");
 
   const sessionId = parseMediaSessionRoute(route);
+  const roomCallId = parseRoomCallRoute(route);
+  const searchParams = useMemo(() => new URLSearchParams(location.search), [location.search]);
+  const requestedRoomParticipantId = searchParams.get("participantId")?.trim() ?? "";
+  const [roomParticipantId, setRoomParticipantId] = useState(requestedRoomParticipantId);
+  useEffect(() => {
+    if (roomCallId) {
+      setRoomParticipantId(requestedRoomParticipantId || `pc-${roomCallId}`);
+    }
+  }, [requestedRoomParticipantId, roomCallId]);
   const activePath = route.startsWith("/rtc") ? route : workspace.routePath;
 
   const renderRoute = () => {
+    if (roomCallId) {
+      const participant = roomParticipantId || requestedRoomParticipantId || `pc-${roomCallId}`;
+      const peerParticipant =
+        searchParams.get("peerParticipantId")?.trim() || `mobile-${roomCallId}`;
+      const autoJoin = searchParams.get("autoJoin") === "1";
+      return (
+        <RtcRoomTestCallPage
+          services={services}
+          roomId={roomCallId}
+          participantId={participant}
+          peerParticipantId={peerParticipant}
+          displayName={session?.userId ?? participant}
+          autoJoin={autoJoin}
+          surface="pc"
+          onParticipantIdChange={setRoomParticipantId}
+          onBack={() => {
+            window.location.hash = "#/rtc/media-sessions";
+          }}
+        />
+      );
+    }
+
     if (sessionId) {
       return (
         <MediaSessionRoomPage

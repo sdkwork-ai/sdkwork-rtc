@@ -58,9 +58,12 @@ export function QualitySampleList({
 }: QualitySampleListProps) {
   const { t } = useTranslation();
   const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
+  const filterDirty = filter.search.trim() !== "" || filter.dateRange !== "all";
 
   const handleExportAll = useCallback(async () => {
     setExporting(true);
+    setExportError(null);
     try {
       const rows = onExportAll ? await onExportAll() : samples;
       exportRowsToCsv(
@@ -86,6 +89,8 @@ export function QualitySampleList({
           sample.sampledAt ?? "",
         ]),
       );
+    } catch {
+      setExportError(t("admin.rtc.exportFailed", "Export failed"));
     } finally {
       setExporting(false);
     }
@@ -110,6 +115,10 @@ export function QualitySampleList({
       <div className="admin-filter-bar">
         <input
           type="search"
+          aria-label={t(
+            "admin.rtc.quality.filter.search",
+            "Search by sample ID or session ID...",
+          )}
           placeholder={t(
             "admin.rtc.quality.filter.search",
             "Search by sample ID or session ID...",
@@ -118,6 +127,7 @@ export function QualitySampleList({
           onChange={(event) => onChangeFilter({ ...filter, search: event.target.value })}
         />
         <select
+          aria-label={t("admin.rtc.quality.filter.allTime", "All Time")}
           value={filter.dateRange}
           onChange={(event) =>
             onChangeFilter({
@@ -131,10 +141,15 @@ export function QualitySampleList({
           <option value="week">{t("admin.rtc.quality.filter.week", "Last 7 Days")}</option>
           <option value="month">{t("admin.rtc.quality.filter.month", "Last 30 Days")}</option>
         </select>
-        <button type="button" onClick={onResetFilter}>
+        <button type="button" onClick={onResetFilter} disabled={!filterDirty}>
           {t("admin.rtc.quality.filter.clear", "Clear Filters")}
         </button>
       </div>
+      {exportError && (
+        <div className="admin-error" role="alert">
+          {exportError}
+        </div>
+      )}
 
       <div className="admin-table-wrapper">
         <table className="admin-table">

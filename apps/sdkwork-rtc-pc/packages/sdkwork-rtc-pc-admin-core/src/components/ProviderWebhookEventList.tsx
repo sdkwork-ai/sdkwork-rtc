@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 
 import type { ProviderWebhookEvent } from "../types/providerWebhookEvent";
+import { formatDateTime } from "../utils/format";
 
 interface Props {
   events: ProviderWebhookEvent[];
@@ -22,16 +23,30 @@ export function ProviderWebhookEventList({ events }: Props) {
           </tr>
         </thead>
         <tbody>
-          {events.map((event) => (
-            <tr key={event.id}>
-              <td>{event.provider}</td>
-              <td>{event.eventType}</td>
-              <td>{event.eventKind}</td>
-              <td>{event.status}</td>
-              <td>{event.roomId ?? "-"}</td>
-              <td>{event.receivedAt}</td>
+          {events.length === 0 ? (
+            <tr>
+              <td colSpan={6} className="admin-empty-state">
+                {t("admin.rtc.empty", "No records found.")}
+              </td>
             </tr>
-          ))}
+          ) : (
+            events.map((event) => (
+              <tr key={event.id}>
+                <td>{event.provider}</td>
+                <td>{event.eventType}</td>
+                <td>
+                  <span className="admin-badge admin-badge-neutral">{event.eventKind}</span>
+                </td>
+                <td>
+                  <span className="admin-badge admin-badge-status-processing">
+                    {event.status}
+                  </span>
+                </td>
+                <td>{event.roomId ?? "-"}</td>
+                <td>{formatDateTime(event.receivedAt)}</td>
+              </tr>
+            ))
+          )}
         </tbody>
       </table>
     </div>

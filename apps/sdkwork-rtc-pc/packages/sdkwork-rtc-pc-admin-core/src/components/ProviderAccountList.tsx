@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 
 import type { ProviderAccount } from "../types/providerAccount";
+import { RtcProviderBrandTile } from "./RtcProviderBrandTile";
 
 interface Props {
   accounts: ProviderAccount[];
@@ -25,30 +26,61 @@ export function ProviderAccountList({ accounts, onSelect, onActivate, onDisable 
           </tr>
         </thead>
         <tbody>
-          {accounts.map((account) => (
-            <tr key={account.id}>
-              <td>{account.provider}</td>
-              <td>{account.code}</td>
-              <td>{account.name}</td>
-              <td>{account.status}</td>
-              <td>{account.environment}</td>
-              <td>
-                <button onClick={() => onSelect(account)}>
-                  {t("admin.rtc.accounts.edit", "Edit")}
-                </button>
-                {account.status === "active" && (
-                  <button onClick={() => onDisable(account)}>
-                    {t("admin.rtc.accounts.disable", "Disable")}
-                  </button>
-                )}
-                {account.status === "disabled" && (
-                  <button onClick={() => onActivate(account)}>
-                    {t("admin.rtc.accounts.activate", "Activate")}
-                  </button>
-                )}
+          {accounts.length === 0 ? (
+            <tr>
+              <td colSpan={6} className="admin-empty-state">
+                {t("admin.rtc.empty", "No records found.")}
               </td>
             </tr>
-          ))}
+          ) : (
+            accounts.map((account) => (
+              <tr key={account.id}>
+                <td>
+                  <div className="provider-catalog-identity">
+                    <RtcProviderBrandTile providerKind={account.provider} size="sm" />
+                    <span className="provider-catalog-name">{account.provider}</span>
+                  </div>
+                </td>
+                <td className="admin-mono">{account.code}</td>
+                <td>{account.name}</td>
+                <td>
+                  <span className={`admin-badge admin-badge-status-${account.status}`}>
+                    {t(`admin.rtc.status.${account.status}`, account.status)}
+                  </span>
+                </td>
+                <td>
+                  <span className="admin-badge admin-badge-neutral">{account.environment}</span>
+                </td>
+                <td className="admin-cell-actions">
+                  <button
+                    type="button"
+                    className="admin-action-btn"
+                    onClick={() => onSelect(account)}
+                  >
+                    {t("admin.rtc.accounts.edit", "Edit")}
+                  </button>
+                  {account.status === "active" && (
+                    <button
+                      type="button"
+                      className="admin-action-btn"
+                      onClick={() => onDisable(account)}
+                    >
+                      {t("admin.rtc.accounts.disable", "Disable")}
+                    </button>
+                  )}
+                  {account.status === "disabled" && (
+                    <button
+                      type="button"
+                      className="admin-action-btn"
+                      onClick={() => onActivate(account)}
+                    >
+                      {t("admin.rtc.accounts.activate", "Activate")}
+                    </button>
+                  )}
+                </td>
+              </tr>
+            ))
+          )}
         </tbody>
       </table>
     </div>

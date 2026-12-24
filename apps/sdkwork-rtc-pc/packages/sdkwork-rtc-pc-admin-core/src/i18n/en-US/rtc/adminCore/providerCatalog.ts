@@ -3,6 +3,10 @@ export const adminRtcProviderCatalogEn = {
   "admin.rtc.providerCatalog.subtitle":
     "The provider catalog covers the industry's mainstream RTC vendors: implemented vendors only need the provider App ID and secret once; vendors marked “adapter pending” open up when their adapter ships.",
   "admin.rtc.providerCatalog.refresh": "Refresh",
+  "admin.rtc.providerCatalog.col.provider": "Provider",
+  "admin.rtc.providerCatalog.col.status": "Status",
+  "admin.rtc.providerCatalog.col.default": "Default",
+  "admin.rtc.providerCatalog.col.actions": "Actions",
   "admin.rtc.providerCatalog.statusNotConfigured": "Not configured",
   "admin.rtc.providerCatalog.statusNeedsAppId": "Needs App ID",
   "admin.rtc.providerCatalog.statusNeedsSecret": "Needs secret",

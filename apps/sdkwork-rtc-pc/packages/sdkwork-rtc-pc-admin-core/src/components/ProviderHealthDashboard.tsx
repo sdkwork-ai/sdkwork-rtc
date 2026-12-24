@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next";
 
 import type { ProviderProfile } from "../types/providerProfile";
 import type { ProviderConfigSchema } from "../types/providerSchema";
+import { RtcProviderBrandTile } from "./RtcProviderBrandTile";
 
 interface Props {
   profiles: ProviderProfile[];
@@ -29,71 +30,111 @@ export function ProviderHealthDashboard({ profiles, schemas, onVerify, onRefresh
     <div className="provider-health-dashboard">
       <div className="dashboard-header">
         <h2>{t("admin.rtc.dashboard.title", "Provider Health Dashboard")}</h2>
-        <button onClick={onRefresh}>{t("admin.rtc.refresh", "Refresh")}</button>
+        <button
+          type="button"
+          className="admin-action-btn"
+          onClick={onRefresh}
+        >
+          {t("admin.rtc.refresh", "Refresh")}
+        </button>
       </div>
 
-      <div className="provider-grid">
-        {providerStatuses.map((status) => (
-          <div key={status.provider} className={`provider-card health-${getOverallHealth(status)}`}>
-            <div className="provider-card-header">
-              <h3>{status.displayName}</h3>
-              <span className={`health-badge ${getOverallHealth(status)}`}>
-                {getOverallHealth(status)}
-              </span>
-            </div>
-
-            <div className="provider-stats">
-              <div className="stat">
-                <span className="stat-value">{status.totalProfiles}</span>
-                <span className="stat-label">{t("admin.rtc.dashboard.statProfiles", "Profiles")}</span>
-              </div>
-              <div className="stat">
-                <span className="stat-value">{status.activeProfiles}</span>
-                <span className="stat-label">{t("admin.rtc.dashboard.statActive", "Active")}</span>
-              </div>
-              <div className="stat">
-                <span className="stat-value">{status.healthyProfiles}</span>
-                <span className="stat-label">{t("admin.rtc.dashboard.statHealthy", "Healthy")}</span>
-              </div>
-            </div>
-
-            {status.defaultProfile && (
-              <div className="default-profile">
-                <h4>{t("admin.rtc.dashboard.defaultProfile", "Default Profile")}</h4>
-                <p>{status.defaultProfile.name}</p>
-                <span className={`health-status ${status.defaultProfile.healthStatus}`}>
-                  {status.defaultProfile.healthStatus}
-                </span>
-                {status.defaultProfile.lastVerifiedAt && (
-                  <p className="last-verified">
-                    {t("admin.rtc.dashboard.lastVerified", "Last verified: {{date}}", {
-                      date: new Date(status.defaultProfile.lastVerifiedAt).toLocaleString(),
-                    })}
-                  </p>
-                )}
-                <button onClick={() => onVerify(status.defaultProfile!)}>
-                  {t("admin.rtc.dashboard.verifyNow", "Verify Now")}
-                </button>
-              </div>
+      <div className="provider-health-list">
+        <table>
+          <thead>
+            <tr>
+              <th>{t("admin.rtc.dashboard.col.provider", "Provider")}</th>
+              <th>{t("admin.rtc.dashboard.col.status", "Status")}</th>
+              <th>{t("admin.rtc.dashboard.statProfiles", "Profiles")}</th>
+              <th>{t("admin.rtc.dashboard.statActive", "Active")}</th>
+              <th>{t("admin.rtc.dashboard.statHealthy", "Healthy")}</th>
+              <th>{t("admin.rtc.dashboard.defaultProfile", "Default Profile")}</th>
+              <th>{t("admin.rtc.dashboard.col.actions", "Actions")}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {providerStatuses.length === 0 && (
+              <tr>
+                <td colSpan={7} className="admin-empty-state">
+                  {t("admin.rtc.empty", "No records found.")}
+                </td>
+              </tr>
             )}
-
-            {status.degradedProfiles > 0 && (
-              <div className="warning">
-                {t("admin.rtc.dashboard.degradedCount", "{{count}} degraded profile(s)", {
-                  count: status.degradedProfiles,
-                })}
-              </div>
-            )}
-
-            {status.unhealthyProfiles > 0 && (
-              <div className="error">
-                {t("admin.rtc.dashboard.unhealthyCount", "{{count}} unhealthy profile(s)", {
-                  count: status.unhealthyProfiles,
-                })}
-              </div>
-            )}
-          </div>
-        ))}
+            {providerStatuses.map((status) => {
+              const overallHealth = getOverallHealth(status);
+              return (
+                <tr key={status.provider}>
+                  <td>
+                    <div className="provider-catalog-identity">
+                      <RtcProviderBrandTile providerKind={status.provider} />
+                      <div className="provider-catalog-identity-text">
+                        <span className="provider-catalog-name">{status.displayName}</span>
+                        <code className="provider-catalog-code">{status.provider}</code>
+                      </div>
+                    </div>
+                  </td>
+                  <td>
+                    <span className={`health-badge ${overallHealth}`}>
+                      {t(`admin.rtc.status.${overallHealth}`, overallHealth)}
+                    </span>
+                    {status.degradedProfiles > 0 && (
+                      <div className="warning">
+                        {t("admin.rtc.dashboard.degradedCount", "{{count}} degraded profile(s)", {
+                          count: status.degradedProfiles,
+                        })}
+                      </div>
+                    )}
+                    {status.unhealthyProfiles > 0 && (
+                      <div className="error">
+                        {t("admin.rtc.dashboard.unhealthyCount", "{{count}} unhealthy profile(s)", {
+                          count: status.unhealthyProfiles,
+                        })}
+                      </div>
+                    )}
+                  </td>
+                  <td>{status.totalProfiles}</td>
+                  <td>{status.activeProfiles}</td>
+                  <td>{status.healthyProfiles}</td>
+                  <td>
+                    {status.defaultProfile ? (
+                      <div className="provider-health-default">
+                        <span className="provider-catalog-name">{status.defaultProfile.name}</span>
+                        <span className={`health-status ${status.defaultProfile.healthStatus}`}>
+                          {t(
+                            `admin.rtc.status.${status.defaultProfile.healthStatus}`,
+                            status.defaultProfile.healthStatus,
+                          )}
+                        </span>
+                        {status.defaultProfile.lastVerifiedAt && (
+                          <span className="last-verified">
+                            {t("admin.rtc.dashboard.lastVerified", "Last verified: {{date}}", {
+                              date: new Date(status.defaultProfile.lastVerifiedAt).toLocaleString(),
+                            })}
+                          </span>
+                        )}
+                      </div>
+                    ) : (
+                      "—"
+                    )}
+                  </td>
+                  <td>
+                    {status.defaultProfile ? (
+                      <button
+                        type="button"
+                        className="admin-action-btn"
+                        onClick={() => onVerify(status.defaultProfile!)}
+                      >
+                        {t("admin.rtc.dashboard.verifyNow", "Verify Now")}
+                      </button>
+                    ) : (
+                      "—"
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
       </div>
 
       <div className="capabilities-matrix">

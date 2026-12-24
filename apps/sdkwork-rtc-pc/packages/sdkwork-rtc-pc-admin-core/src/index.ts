@@ -1,3 +1,16 @@
+export {
+  RTC_ADMIN_NAVIGATION,
+  RTC_ADMIN_DEFAULT_SEGMENT,
+  buildRtcAdminNavigationPath,
+  resolveRtcAdminNavigationGroup,
+  resolveRtcAdminNavigationItem,
+} from "./navigation/rtcAdminNavigation";
+export type {
+  RtcAdminNavigationGroup,
+  RtcAdminNavigationGroupId,
+  RtcAdminNavigationIconKey,
+  RtcAdminNavigationItem,
+} from "./navigation/rtcAdminNavigation";
 export { ProviderSchemaService } from "./services/providerSchemaService";
 export { initRtcAdminI18n, rtcAdminMessages } from "./i18n";
 export { ProviderAccountService } from "./services/providerAccountService";
@@ -44,6 +57,10 @@ export { ProviderCapabilityConfig } from "./components/ProviderCapabilityConfig"
 export { ProviderWebhookEventList } from "./components/ProviderWebhookEventList";
 export { ProviderQueryJobPanel } from "./components/ProviderQueryJobPanel";
 export { RoomList } from "./components/RoomList";
+export { RtcOperationsOverview } from "./components/RtcOperationsOverview";
+export type { RtcOperationsOverviewProps } from "./components/RtcOperationsOverview";
+export { RtcSectionHeading } from "./components/RtcSectionHeading";
+export type { RtcSectionHeadingProps } from "./components/RtcSectionHeading";
 export { RoomFilter, DEFAULT_ROOM_FILTER, filterRooms, roomDateRangeCreatedAfter } from "./components/RoomFilter";
 export { RoomBatchActions } from "./components/RoomBatchActions";
 
@@ -158,6 +175,12 @@ export type {
   ProviderCredentialApplicationPort,
 } from "./components/ProviderCredentialPage";
 export { formatDateTime, formatDurationMs, formatBytes, formatPercentRate, exportRowsToCsv } from "./utils/format";
+export {
+  buildRtcRoomCallUrl,
+  buildRtcTestRoomCallTargets,
+  resolveRtcRoomCallUrl,
+} from "./utils/roomCallLinks";
+export type { RtcTestRoomCallTarget, RtcTestRoomPlatform, RtcTestRoomService } from "./types/adminServices";
 
 export type {
   RtcMediaSession,

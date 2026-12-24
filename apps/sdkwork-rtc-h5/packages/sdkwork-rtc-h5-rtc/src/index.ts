@@ -4,6 +4,8 @@ export { MediaSessionJoinPanel } from "./components/MediaSessionJoinPanel";
 export { MediaSessionList } from "./components/MediaSessionList";
 export { MediaSessionRoomPage } from "./pages/MediaSessionRoomPage";
 export { MediaSessionsPage } from "./pages/MediaSessionsPage";
+export { RtcRoomTestCallPage } from "./pages/RtcRoomTestCallPage";
+export type { RtcRoomTestCallPageProps } from "./pages/RtcRoomTestCallPage";
 export {
   formatMediaSessionStatus,
   mapMediaSessionToDigest,

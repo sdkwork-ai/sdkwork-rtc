@@ -110,9 +110,13 @@ export function MediaArtifactList({
 }: MediaArtifactListProps) {
   const { t } = useTranslation();
   const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
+  const filterDirty =
+    filter.search.trim() !== "" || filter.status !== "all" || filter.dateRange !== "all";
 
   const handleExportAll = useCallback(async () => {
     setExporting(true);
+    setExportError(null);
     try {
       const rows = onExportAll ? await onExportAll() : artifacts;
       exportRowsToCsv(
@@ -138,6 +142,8 @@ export function MediaArtifactList({
           artifact.durationMs ?? "",
         ]),
       );
+    } catch {
+      setExportError(t("admin.rtc.exportFailed", "Export failed"));
     } finally {
       setExporting(false);
     }
@@ -162,6 +168,10 @@ export function MediaArtifactList({
       <div className="admin-filter-bar">
         <input
           type="search"
+          aria-label={t(
+            "admin.rtc.artifacts.filter.search",
+            "Search by artifact ID or session ID...",
+          )}
           placeholder={t(
             "admin.rtc.artifacts.filter.search",
             "Search by artifact ID or session ID...",
@@ -170,6 +180,7 @@ export function MediaArtifactList({
           onChange={(event) => onChangeFilter({ ...filter, search: event.target.value })}
         />
         <select
+          aria-label={t("admin.rtc.artifacts.filter.allStatus", "All Status")}
           value={filter.status}
           onChange={(event) =>
             onChangeFilter({
@@ -186,6 +197,7 @@ export function MediaArtifactList({
           ))}
         </select>
         <select
+          aria-label={t("admin.rtc.artifacts.filter.allTime", "All Time")}
           value={filter.dateRange}
           onChange={(event) =>
             onChangeFilter({
@@ -199,10 +211,15 @@ export function MediaArtifactList({
           <option value="week">{t("admin.rtc.artifacts.filter.week", "Last 7 Days")}</option>
           <option value="month">{t("admin.rtc.artifacts.filter.month", "Last 30 Days")}</option>
         </select>
-        <button type="button" onClick={onResetFilter}>
+        <button type="button" onClick={onResetFilter} disabled={!filterDirty}>
           {t("admin.rtc.artifacts.filter.clear", "Clear Filters")}
         </button>
       </div>
+      {exportError && (
+        <div className="admin-error" role="alert">
+          {exportError}
+        </div>
+      )}
 
       <div className="admin-table-wrapper">
         <table className="admin-table">
@@ -253,7 +270,7 @@ export function MediaArtifactList({
                         ? t("admin.rtc.artifacts.node", "node {{id}}…", {
                             id: drive.nodeId?.slice(0, 12),
                           })
-                        : "-"}
+                        : artifact.drive?.driveUri ?? "-"}
                     </td>
                     <td>{formatDateTime(artifact.startedAt)}</td>
                     <td>{formatDurationMs(artifact.durationMs)}</td>

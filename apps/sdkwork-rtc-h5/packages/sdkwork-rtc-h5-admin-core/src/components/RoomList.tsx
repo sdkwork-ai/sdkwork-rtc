@@ -132,7 +132,6 @@ export function RoomList({
   return (
     <div className="room-list-container">
       <div className="room-list-header">
-        <h2>{t("admin.rtc.rooms.management", "Room Management")}</h2>
         <div className="room-list-actions">
           <button onClick={onRefresh} disabled={loading || exporting}>
             {loading ? t("admin.rtc.loadingShort", "Loading...") : t("admin.rtc.refresh", "Refresh")}

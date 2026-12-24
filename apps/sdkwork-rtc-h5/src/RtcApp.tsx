@@ -1,8 +1,10 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useLocation } from "react-router-dom";
 import { AppLayout } from "@sdkwork/rtc-h5-shell";
 import {
   MediaSessionRoomPage,
   MediaSessionsPage,
+  RtcRoomTestCallPage,
   createRtcMediaWorkspaceManifest,
 } from "@sdkwork/rtc-h5-rtc";
 import { RtcCallPage } from "@sdkwork/rtc-h5-call";
@@ -20,12 +22,25 @@ function parseMediaSessionRoute(route: string): string | null {
   return match?.[1] ?? null;
 }
 
+function parseRoomCallRoute(route: string): string | null {
+  const match = route.match(/^\/rtc\/rooms\/([^/]+)$/u);
+  if (!match?.[1]) {
+    return null;
+  }
+  try {
+    return decodeURIComponent(match[1]);
+  } catch {
+    return match[1];
+  }
+}
+
 function parseCallRoute(route: string): "video" | "voice" | null {
   const match = route.match(/^\/rtc\/calls\/(video|voice)$/u);
   return (match?.[1] as "video" | "voice" | undefined) ?? null;
 }
 
 export function RtcApp({ route }: RtcAppProps) {
+  const location = useLocation();
   const services = useMemo(() => createAppServices(), []);
   const environment = useMemo(() => resolveEnvironment(), []);
   const workspace = useMemo(() => createRtcMediaWorkspaceManifest(), []);
@@ -33,6 +48,15 @@ export function RtcApp({ route }: RtcAppProps) {
   const [participantId, setParticipantId] = useState(session?.userId ?? "user");
 
   const sessionId = parseMediaSessionRoute(route);
+  const roomCallId = parseRoomCallRoute(route);
+  const searchParams = useMemo(() => new URLSearchParams(location.search), [location.search]);
+  const requestedRoomParticipantId = searchParams.get("participantId")?.trim() ?? "";
+  const [roomParticipantId, setRoomParticipantId] = useState(requestedRoomParticipantId);
+  useEffect(() => {
+    if (roomCallId) {
+      setRoomParticipantId(requestedRoomParticipantId || `mobile-${roomCallId}`);
+    }
+  }, [requestedRoomParticipantId, roomCallId]);
   const callType = parseCallRoute(route);
   const activePath = route.startsWith("/rtc") ? route : workspace.routePath;
 
@@ -46,6 +70,28 @@ export function RtcApp({ route }: RtcAppProps) {
           type={callType}
           targetName={session?.userId ?? "Demo User"}
           onExit={() => {
+            window.location.hash = "#/rtc/media-sessions";
+          }}
+        />
+      );
+    }
+
+    if (roomCallId) {
+      const participant = roomParticipantId || requestedRoomParticipantId || `mobile-${roomCallId}`;
+      const peerParticipant =
+        searchParams.get("peerParticipantId")?.trim() || `pc-${roomCallId}`;
+      const autoJoin = searchParams.get("autoJoin") === "1";
+      return (
+        <RtcRoomTestCallPage
+          services={services}
+          roomId={roomCallId}
+          participantId={participant}
+          peerParticipantId={peerParticipant}
+          displayName={session?.userId ?? participant}
+          autoJoin={autoJoin}
+          surface="mobile"
+          onParticipantIdChange={setRoomParticipantId}
+          onBack={() => {
             window.location.hash = "#/rtc/media-sessions";
           }}
         />

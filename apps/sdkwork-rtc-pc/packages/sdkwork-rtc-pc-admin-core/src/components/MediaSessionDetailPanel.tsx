@@ -137,7 +137,7 @@ export function MediaSessionDetailPanel({
           </span>
           <span className="admin-detail-value">
             <span className={`admin-badge admin-badge-mode-${session.mediaMode}`}>
-              {session.mediaMode}
+              {t(`admin.rtc.mode.${session.mediaMode}`, session.mediaMode)}
             </span>
           </span>
         </div>
@@ -145,7 +145,7 @@ export function MediaSessionDetailPanel({
           <span className="admin-detail-label">{t("admin.rtc.status", "Status")}</span>
           <span className="admin-detail-value">
             <span className={`admin-badge admin-badge-status-${session.status}`}>
-              {session.status}
+              {t(`admin.rtc.sessions.status.${session.status}`, session.status)}
             </span>
           </span>
         </div>
@@ -299,10 +299,12 @@ export function MediaSessionDetailPanel({
                       {participant.displayName || participant.userId}
                       <span className="admin-sub-id">{participant.id}</span>
                     </td>
-                    <td>{participant.role}</td>
+                    <td>
+                      {t(`admin.rtc.participantRole.${participant.role}`, participant.role)}
+                    </td>
                     <td>
                       <span className={`admin-badge admin-badge-state-${participant.state}`}>
-                        {participant.state}
+                        {t(`admin.rtc.participantState.${participant.state}`, participant.state)}
                       </span>
                     </td>
                     <td>
@@ -313,7 +315,7 @@ export function MediaSessionDetailPanel({
                     <td>
                       {participant.videoMuted
                         ? t("admin.rtc.sessionDetail.videoOff", "Off")
-                        : t("admin.rtc.sessionDetail.audioOn", "On")}
+                        : t("admin.rtc.sessionDetail.videoOn", "On")}
                     </td>
                     <td>
                       {participant.screenShareActive
@@ -338,11 +340,18 @@ export function MediaSessionDetailPanel({
             {t("admin.rtc.sessionDetail.loadingCompletion", "Loading completion record...")}
           </p>
         ) : completionError ? (
-          <p className="admin-muted">
-            {t("admin.rtc.sessionDetail.notAvailable", "Not available: {{message}}", {
-              message: completionError,
-            })}
-          </p>
+          <div className="admin-muted">
+            <p>
+              {t("admin.rtc.sessionDetail.notAvailable", "Not available: {{message}}", {
+                message: completionError,
+              })}
+            </p>
+            {onLoadCompletion && (
+              <button type="button" className="admin-action-btn" onClick={onLoadCompletion}>
+                {t("admin.rtc.refresh", "Refresh")}
+              </button>
+            )}
+          </div>
         ) : completionRecord ? (
           <>
             <div className="admin-detail-grid admin-detail-grid-compact">
@@ -477,12 +486,19 @@ export function MediaSessionDetailPanel({
             )}
           </>
         ) : (
-          <p className="admin-muted">
-            {t(
-              "admin.rtc.sessionDetail.completionAvailableAfter",
-              "Completion record is available after the session ends.",
+          <div className="admin-muted">
+            <p>
+              {t(
+                "admin.rtc.sessionDetail.completionAvailableAfter",
+                "Completion record is available after the session ends.",
+              )}
+            </p>
+            {onLoadCompletion && (
+              <button type="button" className="admin-action-btn" onClick={onLoadCompletion}>
+                {t("admin.rtc.refresh", "Refresh")}
+              </button>
             )}
-          </p>
+          </div>
         )}
       </div>
     </div>

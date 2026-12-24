@@ -24,4 +24,20 @@ export const adminRtcRoomDetailEn = {
   "admin.rtc.roomDetail.col.participants": "Participants",
   "admin.rtc.roomDetail.col.actions": "Actions",
   "admin.rtc.roomDetail.activeSessions": "{{count}} session(s) currently active in this room.",
+  "admin.rtc.roomDetail.testCallTitle": "Test Call",
+  "admin.rtc.roomDetail.testCallDesc":
+    "Open this room on PC, then scan the QR code with a phone to join the same room for a video call test.",
+  "admin.rtc.roomDetail.pcChannel": "PC",
+  "admin.rtc.roomDetail.pcOpen": "Open room on PC",
+  "admin.rtc.roomDetail.pcOpenHint":
+    "Opens the RTC PC test call page for this room. Join the call there, then scan the QR code with a phone.",
+  "admin.rtc.roomDetail.mobileChannel": "Mobile",
+  "admin.rtc.roomDetail.mobileQrAlt": "Scan to join the room from mobile",
+  "admin.rtc.roomDetail.qrGenerating": "Generating QR code...",
+  "admin.rtc.roomDetail.qrFailed": "Failed to generate QR code. Please copy the mobile link below.",
+  "admin.rtc.roomDetail.mobileScanHint":
+    "Scan with a phone camera or browser to join the room and start a video call with PC.",
+  "admin.rtc.roomDetail.mobileLink": "Mobile join link",
+  "admin.rtc.roomDetail.copyMobileLink": "Copy link",
+  "admin.rtc.roomDetail.copied": "Copied",
 } as const;

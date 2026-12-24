@@ -46,6 +46,7 @@ export const adminRtcSessionDetailZh = {
   "admin.rtc.sessionDetail.col.joined": "加入时间",
   "admin.rtc.sessionDetail.audioMuted": "已静音",
   "admin.rtc.sessionDetail.audioOn": "开启",
+  "admin.rtc.sessionDetail.videoOn": "开启",
   "admin.rtc.sessionDetail.videoOff": "关闭",
   "admin.rtc.sessionDetail.active": "进行中",
   "admin.rtc.sessionDetail.completionTitle": "通话完成记录",

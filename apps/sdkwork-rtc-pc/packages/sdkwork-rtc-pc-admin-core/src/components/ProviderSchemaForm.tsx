@@ -57,7 +57,9 @@ export function ProviderSchemaForm({ schema, values, onChange, section, errors =
               id={`field-${field.key}`}
               type="number"
               value={(values[field.key] as number) ?? (field.default as number) ?? ""}
-              onChange={(e) => handleChange(field.key, Number(e.target.value))}
+              onChange={(e) =>
+                handleChange(field.key, e.target.value === "" ? undefined : Number(e.target.value))
+              }
               min={field.min ?? undefined}
               max={field.max ?? undefined}
               placeholder={schemaFieldPlaceholder(schema.provider, field, t)}
@@ -84,7 +86,9 @@ export function ProviderSchemaForm({ schema, values, onChange, section, errors =
             />
           )}
           {errors[field.key] && (
-            <span className="field-error-message">{errors[field.key]}</span>
+            <span className="field-error-message" role="alert">
+              {errors[field.key]}
+            </span>
           )}
         </div>
       ))}

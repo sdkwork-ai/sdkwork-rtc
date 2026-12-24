@@ -37,4 +37,7 @@ export const adminRtcWizardZh = {
   "admin.rtc.wizard.reviewDefault": "默认",
   "admin.rtc.wizard.next": "下一步",
   "admin.rtc.wizard.complete": "完成设置",
+  "admin.rtc.wizard.stepsLabel": "配置步骤",
+  "admin.rtc.wizard.credentialsRequired": "请至少选择一个需要配置的凭据角色。",
+  "admin.rtc.wizard.credentialSecretRequired": "请填写 {{role}} 的密钥。",
 } as const;

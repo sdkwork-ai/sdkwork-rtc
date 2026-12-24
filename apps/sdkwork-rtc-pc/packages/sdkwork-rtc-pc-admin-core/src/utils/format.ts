@@ -34,18 +34,34 @@ export function formatDurationMs(value: string | number | undefined | null): str
   return `${seconds}s`;
 }
 
-export function formatBytes(value: number | undefined | null): string {
-  if (value === undefined || value === null || !Number.isFinite(value)) {
+export function formatBytes(value: string | number | undefined | null): string {
+  if (value === undefined || value === null || value === "") {
+    return "-";
+  }
+  const raw = typeof value === "string" ? value.trim() : String(value);
+  if (!/^\d+$/u.test(raw)) {
     return "-";
   }
   const units = ["B", "KB", "MB", "GB", "TB"];
-  let size = value;
   let unit = 0;
-  while (size >= 1024 && unit < units.length - 1) {
-    size /= 1024;
+  let threshold = 1024n;
+  const bytes = BigInt(raw);
+  while (bytes >= threshold && unit < units.length - 1) {
     unit += 1;
+    threshold *= 1024n;
   }
-  return `${size.toFixed(unit === 0 ? 0 : 1)} ${units[unit]}`;
+  if (unit === 0) {
+    return `${bytes.toString()} ${units[0]}`;
+  }
+  const denominator = 1024n ** BigInt(unit);
+  let whole = bytes / denominator;
+  const remainder = bytes % denominator;
+  let tenth = (remainder * 10n + denominator / 2n) / denominator;
+  if (tenth === 10n) {
+    whole += 1n;
+    tenth = 0n;
+  }
+  return `${whole.toString()}.${tenth.toString()} ${units[unit]}`;
 }
 
 export function formatPercentRate(value: string | number | undefined | null): string {

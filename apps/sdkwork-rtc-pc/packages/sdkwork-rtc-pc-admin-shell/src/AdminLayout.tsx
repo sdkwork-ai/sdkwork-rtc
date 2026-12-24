@@ -1,4 +1,4 @@
-import { useCallback, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { AdminHeader, resolveAdminSection, useHashPath, type AdminSectionKey } from "./AdminHeader";
 import { AdminSidebar } from "./AdminSidebar";
 
@@ -14,6 +14,10 @@ interface Props {
 export function AdminLayout({ children }: Props) {
   const hash = useHashPath();
   const [section, setSection] = useState<AdminSectionKey>(() => resolveAdminSection(hash));
+
+  useEffect(() => {
+    setSection(resolveAdminSection(hash));
+  }, [hash]);
 
   const handleSectionChange = useCallback((next: AdminSectionKey) => {
     setSection(next);

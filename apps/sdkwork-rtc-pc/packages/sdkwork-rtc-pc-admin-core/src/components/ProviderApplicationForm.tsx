@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import type { ProviderApplicationCommand } from "../types/providerApplication";
 import type { ProviderConfigSchema } from "../types/providerSchema";
@@ -14,8 +14,8 @@ interface Props {
 export function ProviderApplicationForm({ schema, initial, onSubmit, onCancel }: Props) {
   const { t } = useTranslation();
   const [values, setValues] = useState<Record<string, unknown>>(() => ({
-    code: initial?.code ?? "",
-    name: initial?.name ?? "",
+    code: initial?.code ?? "default",
+    name: initial?.name ?? `${schema.displayName ?? schema.provider} App`,
     environment: initial?.environment ?? "production",
     region: initial?.region ?? "",
     providerApplicationId: initial?.providerApplicationId ?? "",
@@ -28,33 +28,112 @@ export function ProviderApplicationForm({ schema, initial, onSubmit, onCancel }:
   }));
   const [errors, setErrors] = useState<Record<string, string>>({});
 
-  const handleSubmit = () => {
-    const newErrors = validateSchemaFields(schema.applicationFields, values, t, schema);
-    setErrors(newErrors);
-    if (Object.keys(newErrors).length > 0) return;
+  const updateValue = (key: string, value: unknown) => {
+    setValues((current) => ({ ...current, [key]: value }));
+    setErrors((current) => {
+      if (!current[key]) return current;
+      const next = { ...current };
+      delete next[key];
+      return next;
+    });
+  };
+
+  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const nextErrors: Record<string, string> = {};
+    if (!String(values.code ?? "").trim()) {
+      nextErrors.code = t("admin.rtc.form.required", "This field is required.");
+    }
+    if (!String(values.name ?? "").trim()) {
+      nextErrors.name = t("admin.rtc.form.required", "This field is required.");
+    }
+    const schemaErrors = validateSchemaFields(schema.applicationFields, values, t, schema);
+    const mergedErrors = { ...nextErrors, ...schemaErrors };
+    setErrors(mergedErrors);
+    if (Object.keys(mergedErrors).length > 0) return;
     onSubmit({
-      code: values.code as string,
-      name: values.name as string,
-      environment: (values.environment as string) ?? "production",
-      region: (values.region as string) || undefined,
-      providerApplicationId: values.providerApplicationId as string,
-      providerApplicationIdKind: (values.providerApplicationIdKind as string) ?? "app_id",
-      accessEndpoint: (values.accessEndpoint as string) || undefined,
-      apiEndpoint: (values.apiEndpoint as string) || undefined,
-      apiHost: (values.apiHost as string) || undefined,
-      apiVersion: (values.apiVersion as string) || undefined,
-      webhookCallbackUrl: (values.webhookCallbackUrl as string) || undefined,
+      code: String(values.code ?? "").trim(),
+      name: String(values.name ?? "").trim(),
+      environment: (values.environment as string) || "production",
+      region: String(values.region ?? "").trim() || undefined,
+      providerApplicationId: String(values.providerApplicationId ?? "").trim(),
+      providerApplicationIdKind:
+        (values.providerApplicationIdKind as string) || "app_id",
+      accessEndpoint: String(values.accessEndpoint ?? "").trim() || undefined,
+      apiEndpoint: String(values.apiEndpoint ?? "").trim() || undefined,
+      apiHost: String(values.apiHost ?? "").trim() || undefined,
+      apiVersion: String(values.apiVersion ?? "").trim() || undefined,
+      webhookCallbackUrl: String(values.webhookCallbackUrl ?? "").trim() || undefined,
       configSnapshot: {},
     });
   };
 
   return (
-    <div className="provider-application-form">
+    <form className="provider-application-form" onSubmit={handleSubmit} noValidate>
       <h3>
         {t("admin.rtc.applications.form.title", "{{name}} Application", {
-          name: schema.displayName,
+          name: schema.displayName ?? schema.provider,
         })}
       </h3>
+      <div className="provider-form-grid">
+        <div className="form-field">
+          <label htmlFor="provider-application-code">
+            {t("admin.rtc.form.code", "Code")}
+            <span className="required"> *</span>
+          </label>
+          <input
+            id="provider-application-code"
+            value={String(values.code ?? "")}
+            onChange={(event) => updateValue("code", event.target.value)}
+            placeholder="default"
+            className={errors.code ? "field-error" : ""}
+            aria-invalid={Boolean(errors.code)}
+          />
+          {errors.code && <span className="field-error-message">{errors.code}</span>}
+        </div>
+        <div className="form-field">
+          <label htmlFor="provider-application-name">
+            {t("admin.rtc.form.name", "Name")}
+            <span className="required"> *</span>
+          </label>
+          <input
+            id="provider-application-name"
+            value={String(values.name ?? "")}
+            onChange={(event) => updateValue("name", event.target.value)}
+            placeholder={`${schema.displayName ?? schema.provider} App`}
+            className={errors.name ? "field-error" : ""}
+            aria-invalid={Boolean(errors.name)}
+          />
+          {errors.name && <span className="field-error-message">{errors.name}</span>}
+        </div>
+        <div className="form-field">
+          <label htmlFor="provider-application-environment">
+            {t("admin.rtc.form.environment", "Environment")}
+          </label>
+          <select
+            id="provider-application-environment"
+            value={String(values.environment ?? "production")}
+            onChange={(event) => updateValue("environment", event.target.value)}
+          >
+            <option value="development">development</option>
+            <option value="test">test</option>
+            <option value="staging">staging</option>
+            <option value="production">production</option>
+            <option value="demo">demo</option>
+          </select>
+        </div>
+        <div className="form-field">
+          <label htmlFor="provider-application-region">
+            {t("admin.rtc.form.region", "Region")}
+          </label>
+          <input
+            id="provider-application-region"
+            value={String(values.region ?? "")}
+            onChange={(event) => updateValue("region", event.target.value)}
+            placeholder="cn-beijing"
+          />
+        </div>
+      </div>
       <ProviderSchemaForm
         schema={schema}
         values={values}
@@ -63,9 +142,13 @@ export function ProviderApplicationForm({ schema, initial, onSubmit, onCancel }:
         errors={errors}
       />
       <div className="form-actions">
-        <button onClick={onCancel}>{t("admin.rtc.cancel", "Cancel")}</button>
-        <button onClick={handleSubmit} className="primary">{t("admin.rtc.save", "Save")}</button>
+        <button type="button" onClick={onCancel}>
+          {t("admin.rtc.cancel", "Cancel")}
+        </button>
+        <button type="submit" className="primary">
+          {t("admin.rtc.save", "Save")}
+        </button>
       </div>
-    </div>
+    </form>
   );
 }

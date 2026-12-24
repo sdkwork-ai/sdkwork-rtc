@@ -3,11 +3,14 @@ import { useTranslation } from "react-i18next";
 
 import type { ProviderAccount } from "../types/providerAccount";
 import type { ProviderApplication } from "../types/providerApplication";
-import type { ProviderCredential } from "../types/providerCredential";
+import type { ProviderCredential, ProviderCredentialCommand } from "../types/providerCredential";
+import type { ProviderConfigSchema } from "../types/providerSchema";
+import { formatDateTime } from "../utils/format";
+import { ProviderCredentialForm } from "./ProviderCredentialForm";
 
 /**
  * Provider credential management page — pick an account, then an
- * application, then list and revoke its credentials (nested backend
+ * application, then list, create and revoke its credentials (nested backend
  * resource: account → application → credentials).
  */
 
@@ -23,12 +26,17 @@ export interface ProviderCredentialServicePort {
     providerApplicationId: string,
     params?: { page?: number; limit?: number; cursor?: string; search?: string; sort?: string },
   ): Promise<{ items: ProviderCredential[]; nextCursor?: string | null }>;
+  create(
+    providerApplicationId: string,
+    command: ProviderCredentialCommand,
+  ): Promise<ProviderCredential>;
   revoke(credentialId: string, reason?: string): Promise<ProviderCredential>;
 }
 
 export interface ProviderCredentialPageProps {
   accounts: ProviderAccount[];
   accountsLoading?: boolean;
+  schemas: ProviderConfigSchema[];
   applicationService: ProviderCredentialApplicationPort;
   services: ProviderCredentialServicePort;
 }
@@ -36,6 +44,7 @@ export interface ProviderCredentialPageProps {
 export function ProviderCredentialPage({
   accounts,
   accountsLoading,
+  schemas,
   applicationService,
   services,
 }: ProviderCredentialPageProps) {
@@ -44,10 +53,16 @@ export function ProviderCredentialPage({
   const [selectedApplicationId, setSelectedApplicationId] = useState<string>("");
   const [applications, setApplications] = useState<ProviderApplication[]>([]);
   const [credentials, setCredentials] = useState<ProviderCredential[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [loadingApplications, setLoadingApplications] = useState(false);
+  const [loadingCredentials, setLoadingCredentials] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [formOpen, setFormOpen] = useState(false);
 
   const effectiveAccountId = selectedAccountId || accounts[0]?.id || "";
+  const selectedAccount = accounts.find((account) => account.id === effectiveAccountId) ?? null;
+  const schema =
+    schemas.find((candidate) => candidate.provider === selectedAccount?.provider) ?? null;
+  const effectiveApplicationId = selectedApplicationId || applications[0]?.id || "";
 
   const loadApplications = useCallback(
     async (accountId: string) => {
@@ -56,7 +71,7 @@ export function ProviderCredentialPage({
         setCredentials([]);
         return;
       }
-      setLoading(true);
+      setLoadingApplications(true);
       setError(null);
       try {
         const page = await applicationService.list(accountId, { limit: 200 });
@@ -69,7 +84,7 @@ export function ProviderCredentialPage({
         );
         setApplications([]);
       } finally {
-        setLoading(false);
+        setLoadingApplications(false);
       }
     },
     [applicationService, t],
@@ -81,7 +96,7 @@ export function ProviderCredentialPage({
         setCredentials([]);
         return;
       }
-      setLoading(true);
+      setLoadingCredentials(true);
       setError(null);
       try {
         const page = await services.list(applicationId, { limit: 200 });
@@ -94,7 +109,7 @@ export function ProviderCredentialPage({
         );
         setCredentials([]);
       } finally {
-        setLoading(false);
+        setLoadingCredentials(false);
       }
     },
     [services, t],
@@ -107,19 +122,17 @@ export function ProviderCredentialPage({
   }, [effectiveAccountId, loadApplications]);
 
   useEffect(() => {
-    const effectiveApplicationId =
-      selectedApplicationId || applications[0]?.id || "";
     if (effectiveApplicationId) {
       void loadCredentials(effectiveApplicationId);
     }
-  }, [applications, loadCredentials, selectedApplicationId]);
+  }, [effectiveApplicationId, loadCredentials]);
 
   const handleRevoke = useCallback(
     async (credential: ProviderCredential) => {
       setError(null);
       try {
         await services.revoke(credential.id);
-        await loadCredentials(selectedApplicationId || applications[0]?.id || "");
+        await loadCredentials(effectiveApplicationId);
       } catch (caught) {
         setError(
           caught instanceof Error
@@ -128,13 +141,43 @@ export function ProviderCredentialPage({
         );
       }
     },
-    [applications, loadCredentials, selectedApplicationId, services, t],
+    [effectiveApplicationId, loadCredentials, services, t],
   );
+
+  const handleCreate = useCallback(
+    async (command: ProviderCredentialCommand) => {
+      if (!effectiveApplicationId) return;
+      setError(null);
+      try {
+        await services.create(effectiveApplicationId, command);
+        setFormOpen(false);
+        await loadCredentials(effectiveApplicationId);
+      } catch (caught) {
+        setError(
+          caught instanceof Error
+            ? caught.message
+            : t("admin.rtc.credentials.failedSave", "Failed to save credential"),
+        );
+      }
+    },
+    [effectiveApplicationId, loadCredentials, services, t],
+  );
+
+  const loading = loadingApplications || loadingCredentials;
 
   return (
     <div className="admin-card admin-card-fill">
       <div className="admin-card-header">
         <h2>{t("admin.rtc.credentials.title", "Provider Credentials")}</h2>
+        <div className="admin-card-actions">
+          <button
+            type="button"
+            onClick={() => setFormOpen(true)}
+            disabled={!effectiveApplicationId || !schema?.credentialRoles?.length}
+          >
+            {t("admin.rtc.credentials.create", "Add credential")}
+          </button>
+        </div>
       </div>
       <div className="admin-filter-bar">
         <select
@@ -142,8 +185,12 @@ export function ProviderCredentialPage({
           onChange={(event) => {
             setSelectedAccountId(event.target.value);
             setSelectedApplicationId("");
+            setApplications([]);
+            setCredentials([]);
+            setFormOpen(false);
           }}
           disabled={accountsLoading || accounts.length === 0}
+          aria-label={t("admin.rtc.accounts.title", "Provider Accounts")}
         >
           {accounts.length === 0 && (
             <option value="">{t("admin.rtc.applications.noAccounts", "No accounts available")}</option>
@@ -155,9 +202,13 @@ export function ProviderCredentialPage({
           ))}
         </select>
         <select
-          value={selectedApplicationId || applications[0]?.id || ""}
-          onChange={(event) => setSelectedApplicationId(event.target.value)}
-          disabled={loading || applications.length === 0}
+          value={effectiveApplicationId}
+          onChange={(event) => {
+            setSelectedApplicationId(event.target.value);
+            setCredentials([]);
+          }}
+          disabled={loadingApplications || applications.length === 0}
+          aria-label={t("admin.rtc.applications.title", "Provider Applications")}
         >
           {applications.length === 0 && (
             <option value="">{t("admin.rtc.credentials.noApplications", "No applications")}</option>
@@ -169,29 +220,33 @@ export function ProviderCredentialPage({
           ))}
         </select>
       </div>
-      {error && <div className="admin-error">{error}</div>}
-      {loading ? (
-        <p className="admin-muted">
-          {t("admin.rtc.credentials.loading", "Loading credentials...")}
-        </p>
-      ) : credentials.length === 0 ? (
-        <p className="admin-muted">
-          {t("admin.rtc.credentials.empty", "No credentials for this application.")}
-        </p>
-      ) : (
-        <div className="admin-table-wrapper">
-          <table className="admin-table">
-            <thead>
+      {error && (
+        <div className="admin-error" role="alert">
+          {error}
+        </div>
+      )}
+      <div className="admin-table-wrapper">
+        <table className="admin-table">
+          <thead>
+            <tr>
+              <th>{t("admin.rtc.credentials.col.role", "Role")}</th>
+              <th>{t("admin.rtc.credentials.col.label", "Label")}</th>
+              <th>{t("admin.rtc.credentials.col.status", "Status")}</th>
+              <th>{t("admin.rtc.credentials.col.expires", "Expires")}</th>
+              <th>{t("admin.rtc.credentials.col.actions", "Actions")}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {credentials.length === 0 ? (
               <tr>
-                <th>{t("admin.rtc.credentials.col.role", "Role")}</th>
-                <th>{t("admin.rtc.credentials.col.label", "Label")}</th>
-                <th>{t("admin.rtc.credentials.col.status", "Status")}</th>
-                <th>{t("admin.rtc.credentials.col.expires", "Expires")}</th>
-                <th>{t("admin.rtc.credentials.col.actions", "Actions")}</th>
+                <td colSpan={5} className="admin-empty-state">
+                  {loading
+                    ? t("admin.rtc.credentials.loading", "Loading credentials...")
+                    : t("admin.rtc.credentials.empty", "No credentials for this application.")}
+                </td>
               </tr>
-            </thead>
-            <tbody>
-              {credentials.map((credential) => (
+            ) : (
+              credentials.map((credential) => (
                 <tr key={credential.id}>
                   <td className="admin-cell-primary">
                     {t(
@@ -202,12 +257,13 @@ export function ProviderCredentialPage({
                   <td>{credential.credentialLabel ?? "-"}</td>
                   <td>
                     <span className={`admin-badge admin-badge-status-${credential.status}`}>
-                      {credential.status}
+                      {t(`admin.rtc.status.${credential.status}`, credential.status)}
                     </span>
                   </td>
-                  <td>{credential.expiresAt ? new Date(credential.expiresAt).toLocaleDateString() : "-"}</td>
-                  <td>
+                  <td>{formatDateTime(credential.expiresAt)}</td>
+                  <td className="admin-cell-actions">
                     <button
+                      type="button"
                       className="admin-action-btn"
                       onClick={() => void handleRevoke(credential)}
                       disabled={credential.status !== "active"}
@@ -216,9 +272,22 @@ export function ProviderCredentialPage({
                     </button>
                   </td>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      {formOpen && schema && (
+        <div className="admin-dialog-overlay" role="presentation">
+          <div className="admin-dialog admin-dialog-wide" role="dialog" aria-modal="true">
+            <ProviderCredentialForm
+              provider={schema.provider}
+              roles={schema.credentialRoles ?? []}
+              onSubmit={(command) => void handleCreate(command)}
+              onCancel={() => setFormOpen(false)}
+            />
+          </div>
         </div>
       )}
     </div>

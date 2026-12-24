@@ -22,6 +22,11 @@
       "import": "./src/i18n/index.ts",
       "default": "./src/i18n/index.ts"
     },
+    "./navigation": {
+      "types": "./src/navigation/rtcAdminNavigation.ts",
+      "import": "./src/navigation/rtcAdminNavigation.ts",
+      "default": "./src/navigation/rtcAdminNavigation.ts"
+    },
     "./sdk": {
       "types": "./src/sdk/index.ts",
       "import": "./src/sdk/index.ts",
