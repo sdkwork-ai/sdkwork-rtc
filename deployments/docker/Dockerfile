@@ -24,9 +24,12 @@ RUN mkdir -p /opt/sdkwork/rtc/bin /etc/sdkwork/rtc
 
 COPY --from=builder /src/sdkwork-rtc/target/release/sdkwork-rtc-standalone-gateway /opt/sdkwork/rtc/bin/sdkwork-rtc-standalone-gateway
 COPY --from=builder /src/sdkwork-rtc/target/release/sdkwork-rtc-reconcile /opt/sdkwork/rtc/bin/sdkwork-rtc-reconcile
+COPY --from=builder /src/sdkwork-rtc/database /opt/sdkwork/rtc/database
+COPY --from=builder /src/sdkwork-rtc/etc/oem /opt/sdkwork/rtc/etc/oem
 COPY sdkwork-rtc/deployments/templates/server.env.example /etc/sdkwork/rtc/server.env.example
 
-ENV SDKWORK_RTC_ENVIRONMENT=production \
+ENV SDKWORK_RTC_APP_ROOT=/opt/sdkwork/rtc \
+    SDKWORK_RTC_ENVIRONMENT=production \
     SDKWORK_RTC_DEPLOYMENT_PROFILE=cloud \
     SDKWORK_RTC_APPLICATION_PUBLIC_INGRESS_BIND=0.0.0.0:18088
 

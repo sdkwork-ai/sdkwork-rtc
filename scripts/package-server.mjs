@@ -2,7 +2,7 @@
 
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
-import { copyFile, mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { cp, copyFile, mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
@@ -268,6 +268,13 @@ async function packageServer(context) {
   }
 
   await copyPackageAssets(context.stageRoot);
+  for (const relativeDir of ['database', path.join('etc', 'oem')]) {
+    const source = path.join(appRoot, relativeDir);
+    if (!existsSync(source)) {
+      throw new Error(`Missing package asset directory: ${relativeDir}`);
+    }
+    await cp(source, path.join(context.stageRoot, relativeDir), { recursive: true });
+  }
   await copyIfExists('README.md', path.join(context.stageRoot, 'README.md'));
   await writeFile(path.join(context.stageRoot, 'INSTALL.md'), renderInstallGuide(context), 'utf8');
   await writeFile(
@@ -344,7 +351,10 @@ Target: ${context.platform}/${context.architecture}
 
 ## Start API server
 
+The package ships \`database/\` and \`etc/oem/\`; point \`SDKWORK_RTC_APP_ROOT\` at the extracted package root.
+
 \`\`\`sh
+export SDKWORK_RTC_APP_ROOT="$(pwd)"
 export $(grep -v '^#' config/server.env.example | xargs)
 ${apiBinary}
 \`\`\`
@@ -390,6 +400,8 @@ function createInstallManifest(context) {
     healthPath: '/healthz',
     readinessPath: '/readyz',
     reconcileBinary: 'bin/sdkwork-rtc-reconcile',
+    databaseRoot: 'database',
+    oemCatalogRoot: 'etc/oem',
   };
 }
 
@@ -441,6 +453,8 @@ async function validateArchive(context) {
   `${context.stageName}/bin/sdkwork-api-rtc-standalone-gateway`,
   `${context.stageName}/bin/sdkwork-rtc-reconcile`,
   `${context.stageName}/config/server.env.example`,
+  `${context.stageName}/database/database.manifest.json`,
+  `${context.stageName}/etc/oem/oem.catalog.json`,
   `${context.stageName}/install-manifest.json`,
   `${context.stageName}/checksums.sha256`,
   `${context.stageName}/INSTALL.md`,
