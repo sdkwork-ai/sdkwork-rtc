@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { RtcAdminCenterServices } from "../types/adminServices";
@@ -149,12 +149,17 @@ function parseParamRoute(route: string, prefix: string): string | null {
 }
 
 export function RtcAdminCenterWorkspace({
-  services,
+  services: servicesProp,
   route,
   navigateTo = (path) => {
     window.location.hash = path;
   },
 }: RtcAdminCenterWorkspaceProps) {
+  // Every list/dashboard effect keys off the injected service object. A host
+  // that passes an inline service literal on each render would otherwise make
+  // all effects re-run on every render and hammer every admin endpoint in an
+  // infinite request loop. Pin the first service instance for this mount.
+  const services = useRef(servicesProp).current;
   const { t } = useTranslation();
   const [roomFilter, setRoomFilter] = useState(DEFAULT_ROOM_FILTER);
   const [roomSort, setRoomSort] = useState("-createdAt");

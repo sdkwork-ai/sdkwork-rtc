@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { RtcAdminCenterServices } from "../types/adminServices";
@@ -144,12 +144,16 @@ function parseParamRoute(route: string, prefix: string): string | null {
 }
 
 export function RtcAdminCenterWorkspace({
-  services,
+  services: servicesProp,
   route,
   navigateTo = (path) => {
     window.location.hash = path;
   },
 }: RtcAdminCenterWorkspaceProps) {
+  // Pin the injected service instance for this mount: every list/dashboard
+  // effect keys off `services`, so an inline service object from a host would
+  // otherwise re-run every effect on every render and loop all list requests.
+  const services = useRef(servicesProp).current;
   const { t } = useTranslation();
   const [roomFilter, setRoomFilter] = useState(DEFAULT_ROOM_FILTER);
   const [roomSort, setRoomSort] = useState("-createdAt");
