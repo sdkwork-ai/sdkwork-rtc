@@ -1,0 +1,148 @@
+{
+  "schemaVersion": 1,
+  "kind": "sdkwork.sdk.capabilities",
+  "templateVersion": "1",
+  "sourceFingerprint": "sha256:08069878432242b8fba1583ba154e5b7db9da7925a56167bd7abe5413175835d",
+  "generatedBy": "sdkwork-specs/tools/sync-sdk-docs.mjs",
+  "sdkFamily": "sdkwork-rtc-sdk",
+  "sdkName": "sdkwork-rtc-sdk",
+  "title": "RTC Provider Standard SDK",
+  "sdkOwner": "sdkwork-rtc",
+  "apiAuthority": "sdkwork-rtc-api",
+  "apiPrefix": null,
+  "surface": "open-api",
+  "protocol": "http-openapi",
+  "authModes": [],
+  "primaryClient": null,
+  "packageName": "@sdkwork/rtc-sdk",
+  "languages": [
+    {
+      "language": "typescript",
+      "packageName": "@sdkwork/rtc-sdk",
+      "transportPackageName": "sdkwork-rtc-sdk-generated-typescript",
+      "workspace": "sdkwork-rtc-sdk-typescript",
+      "generatedOutput": "sdkwork-rtc-sdk-typescript/generated/server-openapi",
+      "generatedReadme": null,
+      "install": "npm install @sdkwork/rtc-sdk",
+      "status": "materialized",
+      "version": null
+    },
+    {
+      "language": "python",
+      "packageName": "sdkwork-rtc-sdk",
+      "transportPackageName": "sdkwork-rtc-sdk-generated-typescript",
+      "workspace": "sdkwork-rtc-sdk-python",
+      "generatedOutput": "sdkwork-rtc-sdk-python/generated/server-openapi",
+      "generatedReadme": null,
+      "install": "pip install sdkwork-rtc-sdk",
+      "status": "materialized",
+      "version": null
+    },
+    {
+      "language": "go",
+      "packageName": "github.com/sdkwork/rtc-sdk",
+      "transportPackageName": "sdkwork-rtc-sdk-generated-typescript",
+      "workspace": "sdkwork-rtc-sdk-go",
+      "generatedOutput": "sdkwork-rtc-sdk-go/generated/server-openapi",
+      "generatedReadme": null,
+      "install": "go get github.com/sdkwork/rtc-sdk",
+      "status": "materialized",
+      "version": null
+    },
+    {
+      "language": "java",
+      "packageName": "com.sdkwork:rtc-sdk",
+      "transportPackageName": "sdkwork-rtc-sdk-generated-typescript",
+      "workspace": "sdkwork-rtc-sdk-java",
+      "generatedOutput": "sdkwork-rtc-sdk-java/generated/server-openapi",
+      "generatedReadme": null,
+      "install": "mvn dependency:get -Dartifact=com.sdkwork:rtc-sdk:LATEST",
+      "status": "materialized",
+      "version": null
+    },
+    {
+      "language": "kotlin",
+      "packageName": "com.sdkwork:rtc-sdk",
+      "transportPackageName": "sdkwork-rtc-sdk-generated-typescript",
+      "workspace": "sdkwork-rtc-sdk-kotlin",
+      "generatedOutput": "sdkwork-rtc-sdk-kotlin/generated/server-openapi",
+      "generatedReadme": null,
+      "install": "implementation(\"com.sdkwork:rtc-sdk:LATEST\")",
+      "status": "materialized",
+      "version": null
+    },
+    {
+      "language": "rust",
+      "packageName": "rtc_sdk",
+      "transportPackageName": "sdkwork-rtc-sdk-generated-typescript",
+      "workspace": "sdkwork-rtc-sdk-rust",
+      "generatedOutput": "sdkwork-rtc-sdk-rust/generated/server-openapi",
+      "generatedReadme": null,
+      "install": "cargo add rtc_sdk",
+      "status": "materialized",
+      "version": null
+    },
+    {
+      "language": "csharp",
+      "packageName": "Sdkwork.Rtc.Sdk",
+      "transportPackageName": "sdkwork-rtc-sdk-generated-typescript",
+      "workspace": "sdkwork-rtc-sdk-csharp",
+      "generatedOutput": "sdkwork-rtc-sdk-csharp/generated/server-openapi",
+      "generatedReadme": null,
+      "install": "dotnet add package Sdkwork.Rtc.Sdk",
+      "status": "materialized",
+      "version": null
+    },
+    {
+      "language": "swift",
+      "packageName": "RtcSdk",
+      "transportPackageName": "sdkwork-rtc-sdk-generated-typescript",
+      "workspace": "sdkwork-rtc-sdk-swift",
+      "generatedOutput": "sdkwork-rtc-sdk-swift/generated/server-openapi",
+      "generatedReadme": null,
+      "install": "# Add package dependency: RtcSdk",
+      "status": "materialized",
+      "version": null
+    },
+    {
+      "language": "flutter",
+      "packageName": "rtc_sdk",
+      "transportPackageName": "sdkwork-rtc-sdk-generated-typescript",
+      "workspace": "sdkwork-rtc-sdk-flutter",
+      "generatedOutput": "sdkwork-rtc-sdk-flutter/generated/server-openapi",
+      "generatedReadme": null,
+      "install": "flutter pub add rtc_sdk",
+      "status": "materialized",
+      "version": null
+    }
+  ],
+  "resources": [],
+  "dependencies": [],
+  "docs": {
+    "readme": "README.md",
+    "agents": "AGENTS.md",
+    "capabilities": "sdk-capabilities.json",
+    "skill": "skills/rtc-sdk-integration/SKILL.md",
+    "repoIndex": "sdks/README.md",
+    "generatedReadmes": []
+  },
+  "regenerate": {
+    "generate": null,
+    "syncDocs": "node ../sdkwork-specs/tools/sync-sdk-docs.mjs --repo .",
+    "checkDocs": "node ../sdkwork-specs/tools/check-sdk-docs-standard.mjs --repo .",
+    "verify": [
+      "pnpm run test:contract:migration"
+    ]
+  },
+  "constraints": [
+    "no-raw-http-for-missing-methods",
+    "no-generated-output-edits",
+    "no-local-dto-forks",
+    "no-manual-auth-headers",
+    "no-tenant-selector-parameters",
+    "no-client-generated-trace-id",
+    "no-dependency-api-regeneration",
+    "no-backend-sdk-outside-backend-admin",
+    "no-hardcoded-credentials"
+  ]
+}

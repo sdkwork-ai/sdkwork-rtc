@@ -98,3 +98,66 @@ Optional runtime smoke steps:
 
 RTC SDK package exports must stay media-runtime focused. If a consumer needs business call
 workflow, it must integrate the owning IM SDK facade and pass only media-room inputs into this SDK.
+
+<!-- sdkwork:sdk-docs:start -->
+<!-- sdkwork-docs:hash=08069878432242b8fba1583ba154e5b7db9da7925a56167bd7abe5413175835d template=1 -->
+## SDK Capability Reference (Generated)
+
+> Generated from `sdk-manifest.json`, `specs/component.spec.json`, and the family OpenAPI contract by `sdkwork-specs/tools/sync-sdk-docs.mjs`. Do not edit this block by hand; run the sync command after regenerating the SDK.
+
+### Contract
+
+| Fact | Value |
+| --- | --- |
+| Title | RTC Provider Standard SDK |
+| SDK family | `sdkwork-rtc-sdk` |
+| SDK owner | `sdkwork-rtc` |
+| API authority | `sdkwork-rtc-api` |
+| Surface | `open-api` |
+| API prefix | `-` |
+| Protocol | `http-openapi` |
+| Auth | not declared in OpenAPI contract (see generated package README) |
+| Primary client | `see generated README` |
+| License | `AGPL-3.0-or-later` |
+
+### Resource Operations
+
+No HTTP operations are declared in this family's OpenAPI contract (RPC or manual-provider SDK). See the generated language READMEs and dependency SDKs for the callable surface.
+
+### Language Packages
+
+| Language | Package | Install | Workspace | Status |
+| --- | --- | --- | --- | --- |
+| TypeScript | `@sdkwork/rtc-sdk` | `npm install @sdkwork/rtc-sdk` | `sdkwork-rtc-sdk-typescript` | materialized |
+| Python | `sdkwork-rtc-sdk` | `pip install sdkwork-rtc-sdk` | `sdkwork-rtc-sdk-python` | materialized |
+| Go | `github.com/sdkwork/rtc-sdk` | `go get github.com/sdkwork/rtc-sdk` | `sdkwork-rtc-sdk-go` | materialized |
+| Java | `com.sdkwork:rtc-sdk` | `mvn dependency:get -Dartifact=com.sdkwork:rtc-sdk:LATEST` | `sdkwork-rtc-sdk-java` | materialized |
+| Kotlin | `com.sdkwork:rtc-sdk` | `implementation("com.sdkwork:rtc-sdk:LATEST")` | `sdkwork-rtc-sdk-kotlin` | materialized |
+| Rust | `rtc_sdk` | `cargo add rtc_sdk` | `sdkwork-rtc-sdk-rust` | materialized |
+| C# | `Sdkwork.Rtc.Sdk` | `dotnet add package Sdkwork.Rtc.Sdk` | `sdkwork-rtc-sdk-csharp` | materialized |
+| Swift | `RtcSdk` | `# Add package dependency: RtcSdk` | `sdkwork-rtc-sdk-swift` | materialized |
+| Flutter | `rtc_sdk` | `flutter pub add rtc_sdk` | `sdkwork-rtc-sdk-flutter` | materialized |
+
+### Dependency SDKs
+
+No dependency SDKs declared (`sdkDependencies: []`).
+
+### Agent And Machine Entrypoints
+
+- [AGENTS.md](AGENTS.md) — agent integration guide
+- [sdk-capabilities.json](sdk-capabilities.json) — machine-readable capability index
+- [rtc-sdk-integration/SKILL.md](skills/rtc-sdk-integration/SKILL.md) — integration skill (declared in [skills/README.md](skills/README.md))
+
+### Regenerate And Verify
+
+Run from the repository root:
+
+```bash
+node ../sdkwork-specs/tools/sync-sdk-docs.mjs --repo .
+node ../sdkwork-specs/tools/check-sdk-docs-standard.mjs --repo .
+```
+
+### License
+
+`AGPL-3.0-or-later` — see repository [LICENSE](../../LICENSE).
+<!-- sdkwork:sdk-docs:end -->

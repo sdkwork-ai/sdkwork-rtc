@@ -1,0 +1,267 @@
+{
+  "schemaVersion": 1,
+  "kind": "sdkwork.sdk.capabilities",
+  "templateVersion": "1",
+  "sourceFingerprint": "sha256:00ba3ae08f6013a81bd9a331a11989fe4bce7d7f0342808ca35feb2a87f24ca9",
+  "generatedBy": "sdkwork-specs/tools/sync-sdk-docs.mjs",
+  "sdkFamily": "sdkwork-rtc-app-sdk",
+  "sdkName": "sdkwork-rtc-app-sdk",
+  "title": "SDKWork RTC App API SDK",
+  "sdkOwner": "sdkwork-rtc",
+  "apiAuthority": "sdkwork-rtc-app-api",
+  "apiPrefix": "/app/v3/api",
+  "surface": "app-api",
+  "protocol": "http-openapi",
+  "authModes": [
+    "dual-token"
+  ],
+  "primaryClient": null,
+  "packageName": "@sdkwork/rtc-app-sdk",
+  "languages": [
+    {
+      "language": "typescript",
+      "packageName": "@sdkwork/rtc-app-sdk",
+      "transportPackageName": "sdkwork-rtc-app-sdk-generated-typescript",
+      "workspace": "sdkwork-rtc-app-sdk-typescript",
+      "generatedOutput": "sdkwork-rtc-app-sdk-typescript/generated/server-openapi",
+      "generatedReadme": "sdkwork-rtc-app-sdk-typescript/generated/server-openapi/README.md",
+      "install": "npm install @sdkwork/rtc-app-sdk",
+      "status": "materialized",
+      "version": "0.1.0"
+    },
+    {
+      "language": "python",
+      "packageName": "sdkwork-rtc-app-sdk",
+      "transportPackageName": "sdkwork-rtc-app-sdk-generated-typescript",
+      "workspace": "sdkwork-rtc-app-sdk-python",
+      "generatedOutput": "sdkwork-rtc-app-sdk-python/generated/server-openapi",
+      "generatedReadme": null,
+      "install": "pip install sdkwork-rtc-app-sdk",
+      "status": "declared",
+      "version": "0.1.0"
+    },
+    {
+      "language": "go",
+      "packageName": "github.com/sdkwork/sdkwork-rtc-app-sdk",
+      "transportPackageName": "sdkwork-rtc-app-sdk-generated-typescript",
+      "workspace": "sdkwork-rtc-app-sdk-go",
+      "generatedOutput": "sdkwork-rtc-app-sdk-go/generated/server-openapi",
+      "generatedReadme": null,
+      "install": "go get github.com/sdkwork/sdkwork-rtc-app-sdk",
+      "status": "declared",
+      "version": "0.1.0"
+    },
+    {
+      "language": "java",
+      "packageName": "com.sdkwork:sdkwork-rtc-app-sdk",
+      "transportPackageName": "sdkwork-rtc-app-sdk-generated-typescript",
+      "workspace": "sdkwork-rtc-app-sdk-java",
+      "generatedOutput": "sdkwork-rtc-app-sdk-java/generated/server-openapi",
+      "generatedReadme": null,
+      "install": "mvn dependency:get -Dartifact=com.sdkwork:sdkwork-rtc-app-sdk:LATEST",
+      "status": "declared",
+      "version": "0.1.0"
+    },
+    {
+      "language": "rust",
+      "packageName": "sdkwork-rtc-app-sdk",
+      "transportPackageName": "sdkwork-rtc-app-sdk-generated-typescript",
+      "workspace": "sdkwork-rtc-app-sdk-rust",
+      "generatedOutput": "sdkwork-rtc-app-sdk-rust/generated/server-openapi",
+      "generatedReadme": null,
+      "install": "cargo add sdkwork-rtc-app-sdk",
+      "status": "declared",
+      "version": "0.1.0"
+    },
+    {
+      "language": "dart",
+      "packageName": "sdkwork_rtc_app_sdk",
+      "transportPackageName": "sdkwork-rtc-app-sdk-generated-typescript",
+      "workspace": "sdkwork-rtc-app-sdk-dart",
+      "generatedOutput": "sdkwork-rtc-app-sdk-dart/generated/server-openapi",
+      "generatedReadme": "sdkwork-rtc-app-sdk-dart/generated/server-openapi/README.md",
+      "install": "dart pub add sdkwork_rtc_app_sdk",
+      "status": "materialized",
+      "version": "0.1.0"
+    }
+  ],
+  "resources": [
+    {
+      "name": "rtcMediaSessions.rtc.mediaSessions",
+      "tag": "rtcMediaSessions",
+      "operations": [
+        {
+          "operationId": "rtc.mediaSessions.list",
+          "callPath": "rtcMediaSessions.rtc.mediaSessions.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/rtc/media_sessions",
+          "auth": "dual-token",
+          "summary": "Rtc media Sessions list."
+        },
+        {
+          "operationId": "rtc.mediaSessions.create",
+          "callPath": "rtcMediaSessions.rtc.mediaSessions.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/rtc/media_sessions",
+          "auth": "dual-token",
+          "summary": "Rtc media Sessions create."
+        },
+        {
+          "operationId": "rtc.mediaSessions.retrieve",
+          "callPath": "rtcMediaSessions.rtc.mediaSessions.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/rtc/media_sessions/{mediaSessionId}",
+          "auth": "dual-token",
+          "summary": "Rtc media Sessions retrieve."
+        }
+      ]
+    },
+    {
+      "name": "rtcMediaSessions.rtc.mediaSessions.completionRecord",
+      "tag": "rtcMediaSessions",
+      "operations": [
+        {
+          "operationId": "rtc.mediaSessions.completionRecord.retrieve",
+          "callPath": "rtcMediaSessions.rtc.mediaSessions.completionRecord.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/rtc/media_sessions/{mediaSessionId}/completion_record",
+          "auth": "dual-token",
+          "summary": "Rtc media Sessions completion Record retrieve."
+        }
+      ]
+    },
+    {
+      "name": "rtcParticipantCredentials.rtc.mediaSessions.participantCredentials",
+      "tag": "rtcParticipantCredentials",
+      "operations": [
+        {
+          "operationId": "rtc.mediaSessions.participantCredentials.create",
+          "callPath": "rtcParticipantCredentials.rtc.mediaSessions.participantCredentials.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/rtc/media_sessions/{mediaSessionId}/participants/{participantId}/credential",
+          "auth": "dual-token",
+          "summary": "Rtc media Sessions participant Credentials create."
+        }
+      ]
+    },
+    {
+      "name": "rtcProviderProfiles.rtc.providerProfiles.active",
+      "tag": "rtcProviderProfiles",
+      "operations": [
+        {
+          "operationId": "rtc.providerProfiles.active.list",
+          "callPath": "rtcProviderProfiles.rtc.providerProfiles.active.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/rtc/provider_profiles/active",
+          "auth": "dual-token",
+          "summary": "Rtc provider Profiles active list."
+        }
+      ]
+    },
+    {
+      "name": "rtcRecordingArtifacts.rtc.mediaSessions.recordingArtifacts",
+      "tag": "rtcRecordingArtifacts",
+      "operations": [
+        {
+          "operationId": "rtc.mediaSessions.recordingArtifacts.list",
+          "callPath": "rtcRecordingArtifacts.rtc.mediaSessions.recordingArtifacts.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/rtc/media_sessions/{mediaSessionId}/recording_artifacts",
+          "auth": "dual-token",
+          "summary": "Rtc media Sessions recording Artifacts list."
+        }
+      ]
+    },
+    {
+      "name": "rtcRooms.rtc.rooms",
+      "tag": "rtcRooms",
+      "operations": [
+        {
+          "operationId": "rtc.rooms.list",
+          "callPath": "rtcRooms.rtc.rooms.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/rtc/rooms",
+          "auth": "dual-token",
+          "summary": "Rtc rooms list."
+        },
+        {
+          "operationId": "rtc.rooms.retrieve",
+          "callPath": "rtcRooms.rtc.rooms.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/rtc/rooms/{roomId}",
+          "auth": "dual-token",
+          "summary": "Rtc rooms retrieve."
+        }
+      ]
+    }
+  ],
+  "dependencies": [
+    {
+      "workspace": "sdkwork-rtc-sdk",
+      "role": "provider-runtime-sdk",
+      "required": true,
+      "apiAuthority": null,
+      "apiPrefix": null,
+      "packageByLanguage": {
+        "typescript": "@sdkwork/rtc-sdk",
+        "rust": "sdkwork-rtc-sdk",
+        "java": "com.sdkwork:sdkwork-rtc-sdk",
+        "python": "sdkwork-rtc-sdk",
+        "go": "github.com/sdkwork/sdkwork-rtc-sdk"
+      }
+    },
+    {
+      "workspace": "sdkwork-drive-app-sdk",
+      "role": "drive-media-resource-app-capability",
+      "required": true,
+      "apiAuthority": "sdkwork-drive.app",
+      "apiPrefix": "/app/v3/api",
+      "packageByLanguage": {
+        "typescript": "@sdkwork/drive-app-sdk",
+        "rust": "sdkwork-drive-app-sdk",
+        "java": "com.sdkwork:sdkwork-drive-app-sdk",
+        "python": "sdkwork-drive-app-sdk",
+        "go": "github.com/sdkwork/sdkwork-drive-app-sdk"
+      }
+    }
+  ],
+  "docs": {
+    "readme": "README.md",
+    "agents": "AGENTS.md",
+    "capabilities": "sdk-capabilities.json",
+    "skill": "skills/rtc-app-sdk-integration/SKILL.md",
+    "repoIndex": "sdks/README.md",
+    "generatedReadmes": [
+      "sdkwork-rtc-app-sdk-typescript/generated/server-openapi/README.md",
+      "sdkwork-rtc-app-sdk-dart/generated/server-openapi/README.md"
+    ]
+  },
+  "regenerate": {
+    "generate": "node sdks/sdkwork-rtc-app-sdk/bin/generate-sdk.mjs",
+    "syncDocs": "node ../sdkwork-specs/tools/sync-sdk-docs.mjs --repo .",
+    "checkDocs": "node ../sdkwork-specs/tools/check-sdk-docs-standard.mjs --repo .",
+    "verify": [
+      "node tools/rtc_sdk_generate.mjs --check --family sdkwork-rtc-app-sdk"
+    ]
+  },
+  "constraints": [
+    "no-raw-http-for-missing-methods",
+    "no-generated-output-edits",
+    "no-local-dto-forks",
+    "no-manual-auth-headers",
+    "no-tenant-selector-parameters",
+    "no-client-generated-trace-id",
+    "no-dependency-api-regeneration",
+    "no-backend-sdk-outside-backend-admin",
+    "no-hardcoded-credentials"
+  ]
+}

@@ -1,0 +1,724 @@
+{
+  "schemaVersion": 1,
+  "kind": "sdkwork.sdk.capabilities",
+  "templateVersion": "1",
+  "sourceFingerprint": "sha256:cd00b752dfedaeec08d0a2c3116d3a67899aba25f4a1d73da38b43f80f6580c4",
+  "generatedBy": "sdkwork-specs/tools/sync-sdk-docs.mjs",
+  "sdkFamily": "sdkwork-rtc-backend-sdk",
+  "sdkName": "sdkwork-rtc-backend-sdk",
+  "title": "SDKWork RTC Backend API SDK",
+  "sdkOwner": "sdkwork-rtc",
+  "apiAuthority": "sdkwork-rtc-backend-api",
+  "apiPrefix": "/backend/v3/api",
+  "surface": "backend-api",
+  "protocol": "http-openapi",
+  "authModes": [
+    "anonymous",
+    "dual-token"
+  ],
+  "primaryClient": null,
+  "packageName": "@sdkwork/rtc-backend-sdk",
+  "languages": [
+    {
+      "language": "typescript",
+      "packageName": "@sdkwork/rtc-backend-sdk",
+      "transportPackageName": "sdkwork-rtc-backend-sdk-generated-typescript",
+      "workspace": "sdkwork-rtc-backend-sdk-typescript",
+      "generatedOutput": "sdkwork-rtc-backend-sdk-typescript/generated/server-openapi",
+      "generatedReadme": "sdkwork-rtc-backend-sdk-typescript/generated/server-openapi/README.md",
+      "install": "npm install @sdkwork/rtc-backend-sdk",
+      "status": "materialized",
+      "version": "0.1.0"
+    },
+    {
+      "language": "python",
+      "packageName": "sdkwork-rtc-backend-sdk",
+      "transportPackageName": "sdkwork-rtc-backend-sdk-generated-typescript",
+      "workspace": "sdkwork-rtc-backend-sdk-python",
+      "generatedOutput": "sdkwork-rtc-backend-sdk-python/generated/server-openapi",
+      "generatedReadme": null,
+      "install": "pip install sdkwork-rtc-backend-sdk",
+      "status": "declared",
+      "version": "0.1.0"
+    },
+    {
+      "language": "go",
+      "packageName": "github.com/sdkwork/sdkwork-rtc-backend-sdk",
+      "transportPackageName": "sdkwork-rtc-backend-sdk-generated-typescript",
+      "workspace": "sdkwork-rtc-backend-sdk-go",
+      "generatedOutput": "sdkwork-rtc-backend-sdk-go/generated/server-openapi",
+      "generatedReadme": null,
+      "install": "go get github.com/sdkwork/sdkwork-rtc-backend-sdk",
+      "status": "declared",
+      "version": "0.1.0"
+    },
+    {
+      "language": "java",
+      "packageName": "com.sdkwork:sdkwork-rtc-backend-sdk",
+      "transportPackageName": "sdkwork-rtc-backend-sdk-generated-typescript",
+      "workspace": "sdkwork-rtc-backend-sdk-java",
+      "generatedOutput": "sdkwork-rtc-backend-sdk-java/generated/server-openapi",
+      "generatedReadme": null,
+      "install": "mvn dependency:get -Dartifact=com.sdkwork:sdkwork-rtc-backend-sdk:LATEST",
+      "status": "declared",
+      "version": "0.1.0"
+    },
+    {
+      "language": "rust",
+      "packageName": "sdkwork-rtc-backend-sdk",
+      "transportPackageName": "sdkwork-rtc-backend-sdk-generated-typescript",
+      "workspace": "sdkwork-rtc-backend-sdk-rust",
+      "generatedOutput": "sdkwork-rtc-backend-sdk-rust/generated/server-openapi",
+      "generatedReadme": null,
+      "install": "cargo add sdkwork-rtc-backend-sdk",
+      "status": "declared",
+      "version": "0.1.0"
+    },
+    {
+      "language": "dart",
+      "packageName": "sdkwork_rtc_backend_sdk",
+      "transportPackageName": "sdkwork-rtc-backend-sdk-generated-typescript",
+      "workspace": "sdkwork-rtc-backend-sdk-dart",
+      "generatedOutput": "sdkwork-rtc-backend-sdk-dart/generated/server-openapi",
+      "generatedReadme": "sdkwork-rtc-backend-sdk-dart/generated/server-openapi/README.md",
+      "install": "dart pub add sdkwork_rtc_backend_sdk",
+      "status": "materialized",
+      "version": "0.1.0"
+    }
+  ],
+  "resources": [
+    {
+      "name": "rtcMediaArtifacts.rtc.mediaArtifacts",
+      "tag": "rtcMediaArtifacts",
+      "operations": [
+        {
+          "operationId": "rtc.mediaArtifacts.list",
+          "callPath": "rtcMediaArtifacts.rtc.mediaArtifacts.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/rtc/media_artifacts",
+          "auth": "dual-token",
+          "summary": "Rtc media Artifacts list."
+        },
+        {
+          "operationId": "rtc.mediaArtifacts.retrieve",
+          "callPath": "rtcMediaArtifacts.rtc.mediaArtifacts.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/rtc/media_artifacts/{mediaArtifactId}",
+          "auth": "dual-token",
+          "summary": "Rtc media Artifacts retrieve."
+        }
+      ]
+    },
+    {
+      "name": "rtcMediaSessions.rtc.mediaSessions",
+      "tag": "rtcMediaSessions",
+      "operations": [
+        {
+          "operationId": "rtc.mediaSessions.list",
+          "callPath": "rtcMediaSessions.rtc.mediaSessions.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/rtc/media_sessions",
+          "auth": "dual-token",
+          "summary": "Rtc media Sessions list."
+        },
+        {
+          "operationId": "rtc.mediaSessions.retrieve",
+          "callPath": "rtcMediaSessions.rtc.mediaSessions.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/rtc/media_sessions/{mediaSessionId}",
+          "auth": "dual-token",
+          "summary": "Rtc media Sessions retrieve."
+        },
+        {
+          "operationId": "rtc.mediaSessions.close",
+          "callPath": "rtcMediaSessions.rtc.mediaSessions.close",
+          "action": "close",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/rtc/media_sessions/{mediaSessionId}/close",
+          "auth": "dual-token",
+          "summary": "Rtc media Sessions close."
+        }
+      ]
+    },
+    {
+      "name": "rtcMediaSessions.rtc.mediaSessions.completionRecord",
+      "tag": "rtcMediaSessions",
+      "operations": [
+        {
+          "operationId": "rtc.mediaSessions.completionRecord.retrieve",
+          "callPath": "rtcMediaSessions.rtc.mediaSessions.completionRecord.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/rtc/media_sessions/{mediaSessionId}/completion_record",
+          "auth": "dual-token",
+          "summary": "Rtc media Sessions completion Record retrieve."
+        }
+      ]
+    },
+    {
+      "name": "rtcProviderAccounts.rtc.providerAccounts",
+      "tag": "rtcProviderAccounts",
+      "operations": [
+        {
+          "operationId": "rtc.providerAccounts.list",
+          "callPath": "rtcProviderAccounts.rtc.providerAccounts.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/rtc/provider_accounts",
+          "auth": "dual-token",
+          "summary": "Rtc provider Accounts list."
+        },
+        {
+          "operationId": "rtc.providerAccounts.create",
+          "callPath": "rtcProviderAccounts.rtc.providerAccounts.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/rtc/provider_accounts",
+          "auth": "dual-token",
+          "summary": "Rtc provider Accounts create."
+        },
+        {
+          "operationId": "rtc.providerAccounts.retrieve",
+          "callPath": "rtcProviderAccounts.rtc.providerAccounts.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/rtc/provider_accounts/{providerAccountId}",
+          "auth": "dual-token",
+          "summary": "Rtc provider Accounts retrieve."
+        },
+        {
+          "operationId": "rtc.providerAccounts.update",
+          "callPath": "rtcProviderAccounts.rtc.providerAccounts.update",
+          "action": "update",
+          "httpMethod": "PATCH",
+          "path": "/backend/v3/api/rtc/provider_accounts/{providerAccountId}",
+          "auth": "dual-token",
+          "summary": "Rtc provider Accounts update."
+        },
+        {
+          "operationId": "rtc.providerAccounts.activate",
+          "callPath": "rtcProviderAccounts.rtc.providerAccounts.activate",
+          "action": "activate",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/rtc/provider_accounts/{providerAccountId}/activate",
+          "auth": "dual-token",
+          "summary": "Rtc provider Accounts activate."
+        },
+        {
+          "operationId": "rtc.providerAccounts.disable",
+          "callPath": "rtcProviderAccounts.rtc.providerAccounts.disable",
+          "action": "disable",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/rtc/provider_accounts/{providerAccountId}/disable",
+          "auth": "dual-token",
+          "summary": "Rtc provider Accounts disable."
+        }
+      ]
+    },
+    {
+      "name": "rtcProviderApplications.rtc.providerAccounts.applications",
+      "tag": "rtcProviderApplications",
+      "operations": [
+        {
+          "operationId": "rtc.providerAccounts.applications.list",
+          "callPath": "rtcProviderApplications.rtc.providerAccounts.applications.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/rtc/provider_accounts/{providerAccountId}/applications",
+          "auth": "dual-token",
+          "summary": "Rtc provider Accounts applications list."
+        },
+        {
+          "operationId": "rtc.providerAccounts.applications.create",
+          "callPath": "rtcProviderApplications.rtc.providerAccounts.applications.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/rtc/provider_accounts/{providerAccountId}/applications",
+          "auth": "dual-token",
+          "summary": "Rtc provider Accounts applications create."
+        }
+      ]
+    },
+    {
+      "name": "rtcProviderApplications.rtc.providerApplications",
+      "tag": "rtcProviderApplications",
+      "operations": [
+        {
+          "operationId": "rtc.providerApplications.retrieve",
+          "callPath": "rtcProviderApplications.rtc.providerApplications.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/rtc/provider_applications/{providerApplicationId}",
+          "auth": "dual-token",
+          "summary": "Rtc provider Applications retrieve."
+        },
+        {
+          "operationId": "rtc.providerApplications.update",
+          "callPath": "rtcProviderApplications.rtc.providerApplications.update",
+          "action": "update",
+          "httpMethod": "PATCH",
+          "path": "/backend/v3/api/rtc/provider_applications/{providerApplicationId}",
+          "auth": "dual-token",
+          "summary": "Rtc provider Applications update."
+        },
+        {
+          "operationId": "rtc.providerApplications.activate",
+          "callPath": "rtcProviderApplications.rtc.providerApplications.activate",
+          "action": "activate",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/rtc/provider_applications/{providerApplicationId}/activate",
+          "auth": "dual-token",
+          "summary": "Rtc provider Applications activate."
+        },
+        {
+          "operationId": "rtc.providerApplications.disable",
+          "callPath": "rtcProviderApplications.rtc.providerApplications.disable",
+          "action": "disable",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/rtc/provider_applications/{providerApplicationId}/disable",
+          "auth": "dual-token",
+          "summary": "Rtc provider Applications disable."
+        }
+      ]
+    },
+    {
+      "name": "rtcProviderCredentials.rtc.providerApplications.credentials",
+      "tag": "rtcProviderCredentials",
+      "operations": [
+        {
+          "operationId": "rtc.providerApplications.credentials.list",
+          "callPath": "rtcProviderCredentials.rtc.providerApplications.credentials.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/rtc/provider_applications/{providerApplicationId}/credentials",
+          "auth": "dual-token",
+          "summary": "Rtc provider Applications credentials list."
+        },
+        {
+          "operationId": "rtc.providerApplications.credentials.create",
+          "callPath": "rtcProviderCredentials.rtc.providerApplications.credentials.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/rtc/provider_applications/{providerApplicationId}/credentials",
+          "auth": "dual-token",
+          "summary": "Rtc provider Applications credentials create."
+        }
+      ]
+    },
+    {
+      "name": "rtcProviderCredentials.rtc.providerCredentials",
+      "tag": "rtcProviderCredentials",
+      "operations": [
+        {
+          "operationId": "rtc.providerCredentials.retrieve",
+          "callPath": "rtcProviderCredentials.rtc.providerCredentials.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/rtc/provider_credentials/{providerCredentialId}",
+          "auth": "dual-token",
+          "summary": "Rtc provider Credentials retrieve."
+        },
+        {
+          "operationId": "rtc.providerCredentials.update",
+          "callPath": "rtcProviderCredentials.rtc.providerCredentials.update",
+          "action": "update",
+          "httpMethod": "PATCH",
+          "path": "/backend/v3/api/rtc/provider_credentials/{providerCredentialId}",
+          "auth": "dual-token",
+          "summary": "Rtc provider Credentials update."
+        },
+        {
+          "operationId": "rtc.providerCredentials.revoke",
+          "callPath": "rtcProviderCredentials.rtc.providerCredentials.revoke",
+          "action": "revoke",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/rtc/provider_credentials/{providerCredentialId}/revoke",
+          "auth": "dual-token",
+          "summary": "Rtc provider Credentials revoke."
+        }
+      ]
+    },
+    {
+      "name": "rtcProviderDefaults.rtc.providerDefaults",
+      "tag": "rtcProviderDefaults",
+      "operations": [
+        {
+          "operationId": "rtc.providerDefaults.create",
+          "callPath": "rtcProviderDefaults.rtc.providerDefaults.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/rtc/provider_defaults",
+          "auth": "dual-token",
+          "summary": "Rtc provider Defaults create."
+        }
+      ]
+    },
+    {
+      "name": "rtcProviderPlugins.rtc.providerPlugins",
+      "tag": "rtcProviderPlugins",
+      "operations": [
+        {
+          "operationId": "rtc.providerPlugins.list",
+          "callPath": "rtcProviderPlugins.rtc.providerPlugins.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/rtc/provider_plugins",
+          "auth": "dual-token",
+          "summary": "Rtc provider Plugins list."
+        },
+        {
+          "operationId": "rtc.providerPlugins.retrieve",
+          "callPath": "rtcProviderPlugins.rtc.providerPlugins.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/rtc/provider_plugins/{provider}",
+          "auth": "dual-token",
+          "summary": "Rtc provider Plugins retrieve."
+        }
+      ]
+    },
+    {
+      "name": "rtcProviderProfiles.rtc.providerProfiles",
+      "tag": "rtcProviderProfiles",
+      "operations": [
+        {
+          "operationId": "rtc.providerProfiles.list",
+          "callPath": "rtcProviderProfiles.rtc.providerProfiles.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/rtc/provider_profiles",
+          "auth": "dual-token",
+          "summary": "Rtc provider Profiles list."
+        },
+        {
+          "operationId": "rtc.providerProfiles.create",
+          "callPath": "rtcProviderProfiles.rtc.providerProfiles.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/rtc/provider_profiles",
+          "auth": "dual-token",
+          "summary": "Rtc provider Profiles create."
+        },
+        {
+          "operationId": "rtc.providerProfiles.retrieve",
+          "callPath": "rtcProviderProfiles.rtc.providerProfiles.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/rtc/provider_profiles/{providerProfileId}",
+          "auth": "dual-token",
+          "summary": "Rtc provider Profiles retrieve."
+        },
+        {
+          "operationId": "rtc.providerProfiles.update",
+          "callPath": "rtcProviderProfiles.rtc.providerProfiles.update",
+          "action": "update",
+          "httpMethod": "PATCH",
+          "path": "/backend/v3/api/rtc/provider_profiles/{providerProfileId}",
+          "auth": "dual-token",
+          "summary": "Rtc provider Profiles update."
+        },
+        {
+          "operationId": "rtc.providerProfiles.activate",
+          "callPath": "rtcProviderProfiles.rtc.providerProfiles.activate",
+          "action": "activate",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/rtc/provider_profiles/{providerProfileId}/activate",
+          "auth": "dual-token",
+          "summary": "Rtc provider Profiles activate."
+        },
+        {
+          "operationId": "rtc.providerProfiles.disable",
+          "callPath": "rtcProviderProfiles.rtc.providerProfiles.disable",
+          "action": "disable",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/rtc/provider_profiles/{providerProfileId}/disable",
+          "auth": "dual-token",
+          "summary": "Rtc provider Profiles disable."
+        },
+        {
+          "operationId": "rtc.providerProfiles.verify",
+          "callPath": "rtcProviderProfiles.rtc.providerProfiles.verify",
+          "action": "verify",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/rtc/provider_profiles/{providerProfileId}/verify",
+          "auth": "dual-token",
+          "summary": "Rtc provider Profiles verify."
+        }
+      ]
+    },
+    {
+      "name": "rtcProviderProfiles.rtc.providerProfiles.capabilities",
+      "tag": "rtcProviderProfiles",
+      "operations": [
+        {
+          "operationId": "rtc.providerProfiles.capabilities.update",
+          "callPath": "rtcProviderProfiles.rtc.providerProfiles.capabilities.update",
+          "action": "update",
+          "httpMethod": "PUT",
+          "path": "/backend/v3/api/rtc/provider_profiles/{providerProfileId}/capabilities",
+          "auth": "dual-token",
+          "summary": "Rtc provider Profiles capabilities update."
+        }
+      ]
+    },
+    {
+      "name": "rtcProviderQueryJobs.rtc.providerQueryJobs",
+      "tag": "rtcProviderQueryJobs",
+      "operations": [
+        {
+          "operationId": "rtc.providerQueryJobs.create",
+          "callPath": "rtcProviderQueryJobs.rtc.providerQueryJobs.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/rtc/provider_query_jobs",
+          "auth": "dual-token",
+          "summary": "Rtc provider Query Jobs create."
+        },
+        {
+          "operationId": "rtc.providerQueryJobs.retrieve",
+          "callPath": "rtcProviderQueryJobs.rtc.providerQueryJobs.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/rtc/provider_query_jobs/{providerQueryJobId}",
+          "auth": "dual-token",
+          "summary": "Rtc provider Query Jobs retrieve."
+        }
+      ]
+    },
+    {
+      "name": "rtcProviderQueryJobs.rtc.providerQueryJobs.snapshots",
+      "tag": "rtcProviderQueryJobs",
+      "operations": [
+        {
+          "operationId": "rtc.providerQueryJobs.snapshots.list",
+          "callPath": "rtcProviderQueryJobs.rtc.providerQueryJobs.snapshots.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/rtc/provider_query_jobs/{providerQueryJobId}/snapshots",
+          "auth": "dual-token",
+          "summary": "Rtc provider Query Jobs snapshots list."
+        }
+      ]
+    },
+    {
+      "name": "rtcProviderRoutes.rtc.providerRoutes",
+      "tag": "rtcProviderRoutes",
+      "operations": [
+        {
+          "operationId": "rtc.providerRoutes.list",
+          "callPath": "rtcProviderRoutes.rtc.providerRoutes.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/rtc/provider_routes",
+          "auth": "dual-token",
+          "summary": "Rtc provider Routes list."
+        },
+        {
+          "operationId": "rtc.providerRoutes.create",
+          "callPath": "rtcProviderRoutes.rtc.providerRoutes.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/rtc/provider_routes",
+          "auth": "dual-token",
+          "summary": "Rtc provider Routes create."
+        },
+        {
+          "operationId": "rtc.providerRoutes.retrieve",
+          "callPath": "rtcProviderRoutes.rtc.providerRoutes.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/rtc/provider_routes/{providerRouteId}",
+          "auth": "dual-token",
+          "summary": "Rtc provider Routes retrieve."
+        },
+        {
+          "operationId": "rtc.providerRoutes.update",
+          "callPath": "rtcProviderRoutes.rtc.providerRoutes.update",
+          "action": "update",
+          "httpMethod": "PATCH",
+          "path": "/backend/v3/api/rtc/provider_routes/{providerRouteId}",
+          "auth": "dual-token",
+          "summary": "Rtc provider Routes update."
+        },
+        {
+          "operationId": "rtc.providerRoutes.activate",
+          "callPath": "rtcProviderRoutes.rtc.providerRoutes.activate",
+          "action": "activate",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/rtc/provider_routes/{providerRouteId}/activate",
+          "auth": "dual-token",
+          "summary": "Rtc provider Routes activate."
+        },
+        {
+          "operationId": "rtc.providerRoutes.disable",
+          "callPath": "rtcProviderRoutes.rtc.providerRoutes.disable",
+          "action": "disable",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/rtc/provider_routes/{providerRouteId}/disable",
+          "auth": "dual-token",
+          "summary": "Rtc provider Routes disable."
+        }
+      ]
+    },
+    {
+      "name": "rtcProviderSchemas.rtc.providerSchemas",
+      "tag": "rtcProviderSchemas",
+      "operations": [
+        {
+          "operationId": "rtc.providerSchemas.list",
+          "callPath": "rtcProviderSchemas.rtc.providerSchemas.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/rtc/provider_schemas",
+          "auth": "dual-token",
+          "summary": "Rtc provider Schemas list."
+        },
+        {
+          "operationId": "rtc.providerSchemas.retrieve",
+          "callPath": "rtcProviderSchemas.rtc.providerSchemas.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/rtc/provider_schemas/{provider}",
+          "auth": "dual-token",
+          "summary": "Rtc provider Schemas retrieve."
+        }
+      ]
+    },
+    {
+      "name": "rtcProviderWebhooks.rtc.providerWebhooks.events",
+      "tag": "rtcProviderWebhooks",
+      "operations": [
+        {
+          "operationId": "rtc.providerWebhooks.events.create",
+          "callPath": "rtcProviderWebhooks.rtc.providerWebhooks.events.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/rtc/provider_webhooks/{provider}/events",
+          "auth": "anonymous",
+          "summary": "Rtc provider Webhooks events create."
+        },
+        {
+          "operationId": "rtc.providerWebhooks.events.list",
+          "callPath": "rtcProviderWebhooks.rtc.providerWebhooks.events.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/rtc/provider_webhooks/events",
+          "auth": "dual-token",
+          "summary": "Rtc provider Webhooks events list."
+        }
+      ]
+    },
+    {
+      "name": "rtcQualitySamples.rtc.qualitySamples",
+      "tag": "rtcQualitySamples",
+      "operations": [
+        {
+          "operationId": "rtc.qualitySamples.list",
+          "callPath": "rtcQualitySamples.rtc.qualitySamples.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/rtc/quality_samples",
+          "auth": "dual-token",
+          "summary": "Rtc quality Samples list."
+        }
+      ]
+    },
+    {
+      "name": "rtcRooms.rtc.rooms",
+      "tag": "rtcRooms",
+      "operations": [
+        {
+          "operationId": "rtc.rooms.list",
+          "callPath": "rtcRooms.rtc.rooms.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/rtc/rooms",
+          "auth": "dual-token",
+          "summary": "Rtc rooms list."
+        },
+        {
+          "operationId": "rtc.rooms.create",
+          "callPath": "rtcRooms.rtc.rooms.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/rtc/rooms",
+          "auth": "dual-token",
+          "summary": "Rtc rooms create."
+        },
+        {
+          "operationId": "rtc.rooms.retrieve",
+          "callPath": "rtcRooms.rtc.rooms.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/rtc/rooms/{roomId}",
+          "auth": "dual-token",
+          "summary": "Rtc rooms retrieve."
+        }
+      ]
+    }
+  ],
+  "dependencies": [
+    {
+      "workspace": "sdkwork-rtc-sdk",
+      "role": "provider-runtime-sdk",
+      "required": true,
+      "apiAuthority": null,
+      "apiPrefix": null,
+      "packageByLanguage": {
+        "typescript": "@sdkwork/rtc-sdk",
+        "rust": "sdkwork-rtc-sdk",
+        "java": "com.sdkwork:sdkwork-rtc-sdk",
+        "python": "sdkwork-rtc-sdk",
+        "go": "github.com/sdkwork/sdkwork-rtc-sdk"
+      }
+    },
+    {
+      "workspace": "sdkwork-drive-backend-sdk",
+      "role": "drive-media-resource-backend-capability",
+      "required": true,
+      "apiAuthority": "sdkwork-drive.backend",
+      "apiPrefix": "/backend/v3/api",
+      "packageByLanguage": {
+        "typescript": "@sdkwork/drive-backend-sdk",
+        "rust": "sdkwork-drive-backend-sdk",
+        "java": "com.sdkwork:sdkwork-drive-backend-sdk",
+        "python": "sdkwork-drive-backend-sdk",
+        "go": "github.com/sdkwork/sdkwork-drive-backend-sdk"
+      }
+    }
+  ],
+  "docs": {
+    "readme": "README.md",
+    "agents": "AGENTS.md",
+    "capabilities": "sdk-capabilities.json",
+    "skill": "skills/rtc-backend-sdk-integration/SKILL.md",
+    "repoIndex": "sdks/README.md",
+    "generatedReadmes": [
+      "sdkwork-rtc-backend-sdk-typescript/generated/server-openapi/README.md",
+      "sdkwork-rtc-backend-sdk-dart/generated/server-openapi/README.md"
+    ]
+  },
+  "regenerate": {
+    "generate": "node sdks/sdkwork-rtc-backend-sdk/bin/generate-sdk.mjs",
+    "syncDocs": "node ../sdkwork-specs/tools/sync-sdk-docs.mjs --repo .",
+    "checkDocs": "node ../sdkwork-specs/tools/check-sdk-docs-standard.mjs --repo .",
+    "verify": [
+      "node tools/rtc_sdk_generate.mjs --check --family sdkwork-rtc-backend-sdk"
+    ]
+  },
+  "constraints": [
+    "no-raw-http-for-missing-methods",
+    "no-generated-output-edits",
+    "no-local-dto-forks",
+    "no-manual-auth-headers",
+    "no-tenant-selector-parameters",
+    "no-client-generated-trace-id",
+    "no-dependency-api-regeneration",
+    "no-backend-sdk-outside-backend-admin",
+    "no-hardcoded-credentials"
+  ]
+}
