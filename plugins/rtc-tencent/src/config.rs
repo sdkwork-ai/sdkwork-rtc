@@ -13,8 +13,8 @@ pub struct TencentRtcProviderConfig {
 }
 
 const DEFAULT_ACCESS_ENDPOINT: &str = "wss://rtc.tencent.local/session";
-const DEFAULT_API_ENDPOINT: &str = "https://trtc.tencentcloudapi.com";
-const DEFAULT_API_HOST: &str = "trtc.tencentcloudapi.com";
+const DEFAULT_API_ENDPOINT: &str = sdkwork_open_tencentcloud::TENCENT_TRTC_ENDPOINT;
+const DEFAULT_API_HOST: &str = sdkwork_open_tencentcloud::TENCENT_TRTC_HOST;
 const DEFAULT_API_VERSION: &str = "2019-07-22";
 const DEFAULT_REGION: &str = "ap-guangzhou";
 

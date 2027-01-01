@@ -1,6 +1,4 @@
 use sdkwork_communication_rtc_service::RtcContractError;
-use sdkwork_utils_rust::{base64_encode, hex_decode, sha256_hash};
-use serde_json::json;
 
 use crate::config::AliyunRtcProviderConfig;
 
@@ -14,21 +12,15 @@ pub fn generate_aliyun_rtc_token(
 ) -> Result<(String, u32), RtcContractError> {
     let app_id = required_config(config.app_id.as_deref(), "SDKWORK_RTC_ALIYUN_APP_ID")?;
     let app_key = required_config(config.app_key.as_deref(), "SDKWORK_RTC_ALIYUN_APP_KEY")?;
-    let expire_at = issued_at.saturating_add(config.credential_ttl_seconds);
-    let nonce = stable_nonce(app_id.as_str(), channel_id, user_id, issued_at);
-    let timestamp = i64::from(issued_at);
-    let token =
-        sha256_hash(format!("{app_id}{app_key}{channel_id}{user_id}{nonce}{timestamp}").as_bytes());
-    let payload = json!({
-        "appid": app_id,
-        "channelid": channel_id,
-        "userid": user_id,
-        "nonce": nonce,
-        "timestamp": timestamp,
-        "token": token,
-    });
-    let encoded = base64_encode(payload.to_string().as_bytes());
-    Ok((encoded, expire_at))
+    let (token, expires_at) = sdkwork_open_aliyun::AliyunRtcClient::new(app_id, app_key)
+        .generate_token(
+            channel_id,
+            user_id,
+            u64::from(issued_at),
+            u64::from(config.credential_ttl_seconds),
+        )
+        .map_err(|error| RtcContractError::Unavailable(error.to_string()))?;
+    Ok((token, u32::try_from(expires_at).unwrap_or(u32::MAX)))
 }
 
 fn required_config(value: Option<&str>, env_name: &str) -> Result<String, RtcContractError> {
@@ -40,17 +32,4 @@ fn required_config(value: Option<&str>, env_name: &str) -> Result<String, RtcCon
                 "aliyun participant credential requires {env_name} or provider profile credentials"
             ))
         })
-}
-
-fn stable_nonce(app_id: &str, channel_id: &str, user_id: &str, issued_at: u32) -> String {
-    format!(
-        "{:08x}",
-        sha256_prefix(&format!("{app_id}:{channel_id}:{user_id}:{issued_at}"))
-    )
-}
-
-fn sha256_prefix(value: &str) -> u32 {
-    let digest = sha256_hash(value.as_bytes());
-    let bytes = hex_decode(&digest[0..8]).unwrap_or_else(|| vec![0, 0, 0, 0]);
-    u32::from_be_bytes([bytes[0], bytes[1], bytes[2], bytes[3]])
 }

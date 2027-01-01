@@ -17,7 +17,7 @@
     "identifiers": {
       "packageName": null,
       "bundleId": null,
-      "desktopAppId": "com.sdkwork.rtc.pc.browser",
+      "desktopAppId": "com.sdkwork.rtc.pc",
       "containerImage": "registry.sdkwork.com/apps/sdkwork-rtc-sdkwork-rtc-pc"
     }
   },

@@ -1,12 +1,6 @@
-use hmac::{Hmac, Mac};
 use sdkwork_communication_rtc_service::RtcContractError;
-use sdkwork_utils_rust::base64url_encode;
-use serde_json::json;
-use sha2::Sha256;
 
 use crate::config::LivekitRtcProviderConfig;
-
-type HmacSha256 = Hmac<Sha256>;
 
 pub use sdkwork_communication_rtc_service::{format_unix_seconds_rfc3339, issued_at_unix_seconds};
 
@@ -21,36 +15,15 @@ pub fn generate_livekit_rtc_token(
         config.api_secret.as_deref(),
         "SDKWORK_RTC_LIVEKIT_API_SECRET",
     )?;
-    let expire_at = issued_at.saturating_add(config.credential_ttl_seconds);
-    let header = base64url_encode(
-        json!({
-            "alg": "HS256",
-            "typ": "JWT",
-        })
-        .to_string()
-        .as_bytes(),
-    );
-    let payload = base64url_encode(
-        json!({
-            "iss": api_key,
-            "sub": participant_identity,
-            "iat": issued_at,
-            "nbf": issued_at,
-            "exp": expire_at,
-            "video": {
-                "roomJoin": true,
-                "room": room_name,
-                "canPublish": true,
-                "canSubscribe": true,
-            }
-        })
-        .to_string()
-        .as_bytes(),
-    );
-    let signing_input = format!("{header}.{payload}");
-    let signature =
-        base64url_encode(hmac_sha256(api_secret.as_bytes(), signing_input.as_bytes())?.as_slice());
-    Ok((format!("{signing_input}.{signature}"), expire_at))
+    let (token, expires_at) = sdkwork_open_livekit::LiveKitRtcClient::new(api_key, api_secret)
+        .generate_token(
+            room_name,
+            participant_identity,
+            u64::from(issued_at),
+            u64::from(config.credential_ttl_seconds),
+        )
+        .map_err(|error| RtcContractError::Unavailable(error.to_string()))?;
+    Ok((token, u32::try_from(expires_at).unwrap_or(u32::MAX)))
 }
 
 fn required_config(value: Option<&str>, env_name: &str) -> Result<String, RtcContractError> {
@@ -62,12 +35,4 @@ fn required_config(value: Option<&str>, env_name: &str) -> Result<String, RtcCon
                 "livekit participant credential requires {env_name} or provider profile credentials"
             ))
         })
-}
-
-fn hmac_sha256(key: &[u8], payload: &[u8]) -> Result<Vec<u8>, RtcContractError> {
-    let mut mac = HmacSha256::new_from_slice(key).map_err(|error| {
-        RtcContractError::Unavailable(format!("livekit token hmac key is invalid: {error}"))
-    })?;
-    mac.update(payload);
-    Ok(mac.finalize().into_bytes().to_vec())
 }

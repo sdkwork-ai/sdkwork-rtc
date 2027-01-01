@@ -1,5 +1,4 @@
 use crate::RtcContractError;
-use sdkwork_utils_rust::{base64_decode, hex_decode, hmac_sha256, secure_compare};
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct RtcProviderWebhookVerifyRequest {
@@ -24,12 +23,12 @@ pub fn verify_livekit_webhook_signature(
     request: RtcProviderWebhookVerifyRequest,
 ) -> Result<(), RtcContractError> {
     let signature = required_signature_header(&request)?;
-    let normalized = strip_bearer_prefix(signature.as_str());
-    verify_hmac_sha256_payload(
-        request.webhook_secret.as_str(),
-        request.raw_payload.as_str(),
-        normalized,
+    sdkwork_open_livekit::webhook::verify_webhook_signature(
+        &request.webhook_secret,
+        request.raw_payload.as_bytes(),
+        signature.as_str(),
     )
+    .map_err(|_| webhook_signature_failed())
 }
 
 pub fn required_signature_header(
@@ -49,11 +48,7 @@ pub fn required_signature_header(
 }
 
 pub fn strip_bearer_prefix(signature: &str) -> &str {
-    signature
-        .strip_prefix("Bearer ")
-        .or_else(|| signature.strip_prefix("bearer "))
-        .unwrap_or(signature)
-        .trim()
+    sdkwork_open_livekit::webhook::strip_bearer_prefix(signature)
 }
 
 pub fn verify_hmac_sha256_payload(
@@ -67,59 +62,16 @@ pub fn verify_hmac_sha256_payload(
             "RTC provider webhook signature is missing".to_string(),
         ));
     }
-
-    let expected_hex = hmac_sha256(payload.as_bytes(), secret.as_bytes());
-
-    if signature_matches_digest(signature, expected_hex.as_str()) {
-        return Ok(());
-    }
-
-    Err(RtcContractError::Conflict(
-        "RTC provider webhook signature verification failed".to_string(),
-    ))
+    sdkwork_open_core::webhook::verify_hmac_sha256_payload(secret, payload.as_bytes(), signature)
+        .map_err(|_| webhook_signature_failed())
 }
 
-fn signature_matches_digest(signature: &str, expected_hex: &str) -> bool {
-    let normalized = signature
-        .strip_prefix("sha256=")
-        .or_else(|| signature.strip_prefix("SHA256="))
-        .unwrap_or(signature)
-        .trim();
-
-    if secure_compare(normalized, expected_hex) {
-        return true;
-    }
-
-    let expected = match hex_decode(expected_hex) {
-        Some(bytes) => bytes,
-        None => return false,
-    };
-
-    if let Some(provided) = hex_decode(normalized) {
-        return constant_time_eq(provided.as_slice(), expected.as_slice());
-    }
-
-    if let Some(provided) = base64_decode(normalized) {
-        return constant_time_eq(provided.as_slice(), expected.as_slice());
-    }
-
-    false
-}
-
-fn constant_time_eq(left: &[u8], right: &[u8]) -> bool {
-    if left.len() != right.len() {
-        return false;
-    }
-
-    let mut diff = 0u8;
-    for (left_byte, right_byte) in left.iter().zip(right.iter()) {
-        diff |= left_byte ^ right_byte;
-    }
-    diff == 0
+fn webhook_signature_failed() -> RtcContractError {
+    RtcContractError::Conflict("RTC provider webhook signature verification failed".to_string())
 }
 
 pub fn sign_hmac_sha256_payload_hex(secret: &str, payload: &str) -> String {
-    hmac_sha256(payload.as_bytes(), secret.as_bytes())
+    sdkwork_open_core::webhook::sign_hmac_sha256_hex(secret, payload.as_bytes())
 }
 
 const MAX_PROVIDER_WEBHOOK_AGE_MS: i64 = 10 * 60 * 1_000;
@@ -142,7 +94,7 @@ pub fn validate_provider_webhook_freshness(
         RtcContractError::Conflict("RTC provider webhook timestamp is invalid".to_string())
     })?;
     let age_ms = sdkwork_utils_rust::diff_millis(occurred, sdkwork_utils_rust::now());
-    if age_ms > MAX_PROVIDER_WEBHOOK_AGE_MS || age_ms < -MAX_PROVIDER_WEBHOOK_CLOCK_SKEW_MS {
+    if !(-MAX_PROVIDER_WEBHOOK_CLOCK_SKEW_MS..=MAX_PROVIDER_WEBHOOK_AGE_MS).contains(&age_ms) {
         return Err(RtcContractError::Conflict(
             "RTC provider webhook timestamp is outside the allowed replay window".to_string(),
         ));

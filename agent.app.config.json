@@ -15,8 +15,8 @@
     "appType": "APP_FLUTTER",
     "versionSource": "pubspec.yaml",
     "identifiers": {
-      "packageName": "com.sdkwork.rtc.mobile",
-      "bundleId": "com.sdkwork.rtc.mobile",
+      "packageName": "com.sdkwork.rtc",
+      "bundleId": "com.sdkwork.rtc",
       "desktopAppId": null,
       "containerImage": "registry.sdkwork.com/apps/sdkwork-rtc-sdkwork-rtc-flutter-mobile"
     }

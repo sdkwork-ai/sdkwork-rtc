@@ -13,8 +13,8 @@ pub struct VolcengineRtcProviderConfig {
 }
 
 const DEFAULT_ACCESS_ENDPOINT: &str = "wss://rtc.volcengine.local/session";
-const DEFAULT_API_ENDPOINT: &str = "https://rtc.volcengineapi.com";
-const DEFAULT_API_HOST: &str = "rtc.volcengineapi.com";
+const DEFAULT_API_ENDPOINT: &str = sdkwork_open_volcengine::VOLCENGINE_RTC_ENDPOINT;
+const DEFAULT_API_HOST: &str = sdkwork_open_volcengine::VOLCENGINE_RTC_HOST;
 const DEFAULT_API_VERSION: &str = "2023-11-01";
 const DEFAULT_REGION: &str = "cn-beijing";
 

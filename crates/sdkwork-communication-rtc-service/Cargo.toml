@@ -9,6 +9,8 @@ license.workspace = true
 [lints]
 workspace = true
 [dependencies]
+sdkwork-open-core = { path = "../../../sdkwork-open-libs/crates/sdkwork-open-core" }
+sdkwork-open-livekit = { path = "../../../sdkwork-open-libs/crates/sdkwork-open-livekit" }
 sdkwork-utils-rust.workspace = true
 serde.workspace = true
 serde_json.workspace = true

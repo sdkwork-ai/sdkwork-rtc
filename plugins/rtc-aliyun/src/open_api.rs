@@ -1,17 +1,10 @@
 use sdkwork_communication_rtc_service::{RtcContractError, RtcProviderQueryRequest};
 use serde_json::json;
 
-use crate::config::AliyunRtcProviderConfig;
+use sdkwork_open_aliyun::rtc_open_api as open_api;
+pub use sdkwork_open_aliyun::rtc_open_api::AliyunRtcOpenApiRequest;
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct AliyunRtcOpenApiRequest {
-    pub method: String,
-    pub endpoint: String,
-    pub action: String,
-    pub headers: Vec<(String, String)>,
-    pub query: Vec<(String, String)>,
-    pub body: String,
-}
+use crate::config::AliyunRtcProviderConfig;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AliyunRtcOpenApiResponse {
@@ -31,31 +24,14 @@ pub fn build_aliyun_request(
     request: &RtcProviderQueryRequest,
     action: &str,
 ) -> AliyunRtcOpenApiRequest {
-    let mut query = vec![
-        ("Action".to_string(), action.to_string()),
-        ("RegionId".to_string(), config.region.clone()),
-    ];
-    if let Some(room_id) = request.room_id.as_deref().filter(|value| !value.is_empty()) {
-        query.push(("ChannelId".to_string(), room_id.to_string()));
-    }
-    if let Some(session_id) = request
-        .provider_session_id
-        .as_deref()
-        .filter(|value| !value.is_empty())
-    {
-        query.push(("SessionId".to_string(), session_id.to_string()));
-    }
-    if let Some(cursor) = request.cursor.as_deref().filter(|value| !value.is_empty()) {
-        query.push(("NextToken".to_string(), cursor.to_string()));
-    }
-    AliyunRtcOpenApiRequest {
-        method: "GET".to_string(),
-        endpoint: config.access_endpoint.clone(),
-        action: action.to_string(),
-        headers: vec![("Accept".to_string(), "application/json".to_string())],
-        query,
-        body: String::new(),
-    }
+    open_api::build_request(
+        &config.access_endpoint,
+        action,
+        &config.region,
+        request.room_id.as_deref(),
+        request.provider_session_id.as_deref(),
+        request.cursor.as_deref(),
+    )
 }
 
 pub fn request_snapshot(

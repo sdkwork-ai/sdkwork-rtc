@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "standard": "OPEN_LIBS_SPEC.md",
+  "repository": "sdkwork-rtc",
+  "exceptions": [
+    {
+      "path": "package.json",
+      "capability": "rtc.client-sdk",
+      "providers": [
+        "tencent",
+        "trtc"
+      ],
+      "reason": "The browser TRTC SDK (trtc-sdk-v5) is a client-side WebRTC SDK; sdkwork-open-libs currently provides Rust server adapters while the browser facade is still pending.",
+      "owner": "sdkwork-rtc maintainers",
+      "expires": "2027-06-30",
+      "replacement": "Publish an open-libs-backed web RTC facade (or generated browser binding) and replace the direct trtc-sdk-v5 dependency."
+    }
+  ]
+}

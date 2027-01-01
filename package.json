@@ -1,4 +1,5 @@
 {
+  "x-sdkwork-open-libs-exception": "pending open-libs browser RTC SDK migration; see specs/open-libs-exceptions.json",
   "license": "AGPL-3.0-or-later",
   "name": "@sdkwork/rtc-workspace",
   "private": true,

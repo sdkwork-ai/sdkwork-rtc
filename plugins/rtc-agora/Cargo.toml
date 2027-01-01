@@ -9,6 +9,7 @@ version.workspace = true
 [lints]
 workspace = true
 [dependencies]
+sdkwork-open-agora = { path = "../../../sdkwork-open-libs/crates/sdkwork-open-agora" }
 sdkwork-communication-rtc-service.workspace = true
 sdkwork-utils-rust.workspace = true
 serde_json.workspace = true

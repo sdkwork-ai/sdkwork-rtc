@@ -1,17 +1,10 @@
 use sdkwork_communication_rtc_service::{RtcContractError, RtcProviderQueryRequest};
 use serde_json::json;
 
-use crate::config::LivekitRtcProviderConfig;
+use sdkwork_open_livekit::rtc_open_api as open_api;
+pub use sdkwork_open_livekit::rtc_open_api::LivekitRtcOpenApiRequest;
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct LivekitRtcOpenApiRequest {
-    pub method: String,
-    pub endpoint: String,
-    pub action: String,
-    pub headers: Vec<(String, String)>,
-    pub query: Vec<(String, String)>,
-    pub body: String,
-}
+use crate::config::LivekitRtcProviderConfig;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LivekitRtcOpenApiResponse {
@@ -31,28 +24,13 @@ pub fn build_livekit_request(
     request: &RtcProviderQueryRequest,
     action: &str,
 ) -> LivekitRtcOpenApiRequest {
-    let mut query = Vec::new();
-    if let Some(room_id) = request.room_id.as_deref().filter(|value| !value.is_empty()) {
-        query.push(("roomName".to_string(), room_id.to_string()));
-    }
-    if let Some(session_id) = request
-        .provider_session_id
-        .as_deref()
-        .filter(|value| !value.is_empty())
-    {
-        query.push(("providerSessionId".to_string(), session_id.to_string()));
-    }
-    if let Some(cursor) = request.cursor.as_deref().filter(|value| !value.is_empty()) {
-        query.push(("cursor".to_string(), cursor.to_string()));
-    }
-    LivekitRtcOpenApiRequest {
-        method: "GET".to_string(),
-        endpoint: config.access_endpoint.clone(),
-        action: action.to_string(),
-        headers: vec![("Accept".to_string(), "application/json".to_string())],
-        query,
-        body: String::new(),
-    }
+    open_api::build_request(
+        &config.access_endpoint,
+        action,
+        request.room_id.as_deref(),
+        request.provider_session_id.as_deref(),
+        request.cursor.as_deref(),
+    )
 }
 
 pub fn request_snapshot(
