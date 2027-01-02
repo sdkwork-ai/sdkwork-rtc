@@ -4405,6 +4405,108 @@ async fn product_service_reconciles_stale_active_sessions() {
 }
 
 #[tokio::test]
+async fn product_service_app_list_media_sessions_honors_status_owner_and_created_after_filters() {
+    let registry = RtcProviderPluginRegistry::new()
+        .with_provider(Arc::new(FakeProvider::new("acme", true)))
+        .expect("provider should register");
+    let service = test_rtc_service(registry).seed_default_room("990", "991", "992");
+    let ended_session = service
+        .create_media_session(
+            "990".into(),
+            Some("991".into()),
+            "992".into(),
+            RtcCreateAppMediaSessionRequest {
+                room_id: "room-default".into(),
+                media_mode: RtcMediaSessionMode::Video,
+                provider_profile_id: None,
+                provider: None,
+                region: Some("cn-test".into()),
+                recording_requested: false,
+                metadata: serde_json::json!({ "purpose": "list-filter-ended" }),
+                idempotency_key: None,
+            },
+        )
+        .await
+        .expect("first media session should be created");
+    let active_session = service
+        .create_media_session(
+            "990".into(),
+            Some("991".into()),
+            "993".into(),
+            RtcCreateAppMediaSessionRequest {
+                room_id: "room-default".into(),
+                media_mode: RtcMediaSessionMode::Video,
+                provider_profile_id: None,
+                provider: None,
+                region: Some("cn-test".into()),
+                recording_requested: false,
+                metadata: serde_json::json!({ "purpose": "list-filter-active" }),
+                idempotency_key: None,
+            },
+        )
+        .await
+        .expect("second media session should be created");
+    RtcBackendApiService::close_media_session(
+        &service,
+        "990".into(),
+        Some("991".into()),
+        "992".into(),
+        ended_session.id.clone(),
+        sdkwork_routes_rtc_backend_api::service::RtcCloseMediaSessionRequest {
+            reason: Some("list-filter-test".into()),
+        },
+    )
+    .await
+    .expect("first media session should close");
+
+    let list = |status: Option<&str>, owner_user_id: Option<&str>, created_after: Option<&str>| {
+        RtcAppApiService::list_media_sessions(
+            &service,
+            RtcListRequest {
+                tenant_id: "990".into(),
+                organization_id: Some("991".into()),
+                status: status.map(str::to_owned),
+                owner_user_id: owner_user_id.map(str::to_owned),
+                created_after: created_after.map(str::to_owned),
+                page: None,
+                page_size: None,
+                cursor: None,
+                q: None,
+                sort: None,
+            },
+        )
+    };
+
+    let ended = list(Some("ended"), Some("992"), None)
+        .await
+        .expect("ended sessions should filter by status");
+    assert_eq!(ended.items.len(), 1);
+    assert_eq!(ended.items[0].id, ended_session.id);
+
+    let active = list(Some("active"), Some("993"), None)
+        .await
+        .expect("active sessions should filter by status");
+    assert_eq!(active.items.len(), 1);
+    assert_eq!(active.items[0].id, active_session.id);
+
+    let future = list(None, None, Some("2999-01-01T00:00:00.000Z"))
+        .await
+        .expect("created_after filter should work");
+    assert!(future.items.is_empty());
+
+    let past = list(None, None, Some("2000-01-01T00:00:00.000Z"))
+        .await
+        .expect("created_after filter should include newer sessions");
+    assert_eq!(past.items.len(), 2);
+
+    let invalid = list(Some("not-a-status"), None, None).await;
+    assert!(
+        matches!(invalid, Err(RtcAppApiError::BadRequest(_))),
+        "invalid status filter must be rejected"
+    );
+}
+
+#[tokio::test]
 async fn product_service_reconciles_provider_ended_drift_via_active_query() {
     let _env_lock = reconcile_env_lock();
     unsafe {

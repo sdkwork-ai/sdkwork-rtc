@@ -12,6 +12,9 @@ export interface MediaSessionListParams {
   cursor?: string;
   search?: string;
   sort?: string;
+  status?: "preparing" | "active" | "closing" | "ended" | "failed";
+  ownerUserId?: string;
+  createdAfter?: string;
 }
 
 export interface MediaSessionListResult {
@@ -41,6 +44,9 @@ export class MediaSessionService {
       cursor: params?.cursor,
       q: params?.search,
       sort: params?.sort,
+      status: params?.status,
+      ownerUserId: params?.ownerUserId,
+      createdAfter: params?.createdAfter,
     });
     // The generated SDK unwraps the sdkwork-v3 envelope, so the response is
     // already the `data` payload ({ items, pageInfo }).
@@ -97,6 +103,20 @@ export class ProviderProfileService {
   ): RtcActiveProviderProfile | undefined {
     const withAppId = profiles.filter((profile) => Boolean(profile.providerAppId?.trim()));
     return withAppId.find((profile) => profile.isDefault) ?? withAppId[0];
+  }
+
+  resolveProfileForSession(
+    profiles: readonly RtcActiveProviderProfile[],
+    providerProfileId: string | null | undefined,
+  ): RtcActiveProviderProfile | undefined {
+    const normalizedProfileId = providerProfileId?.trim();
+    if (normalizedProfileId) {
+      return profiles.find(
+        (profile) =>
+          profile.id === normalizedProfileId && Boolean(profile.providerAppId?.trim()),
+      );
+    }
+    return this.resolveDefaultProfile(profiles);
   }
 
   resolveDefaultProviderAppId(profiles: readonly RtcActiveProviderProfile[]): string | undefined {

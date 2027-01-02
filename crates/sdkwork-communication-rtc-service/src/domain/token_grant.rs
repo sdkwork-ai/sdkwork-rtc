@@ -89,10 +89,22 @@ pub fn assert_session_token_grant_matches_credential(
     if grant.participant_id != participant_id {
         return Err("RTC session token grant does not match participant".to_string());
     }
-    if hash_participant_credential_token(credential_token) != grant.token_hash {
+    let actual_hash = hash_participant_credential_token(credential_token);
+    if !constant_time_eq(actual_hash.as_bytes(), grant.token_hash.as_bytes()) {
         return Err("RTC session token grant hash mismatch".to_string());
     }
     Ok(())
+}
+
+fn constant_time_eq(left: &[u8], right: &[u8]) -> bool {
+    if left.len() != right.len() {
+        return false;
+    }
+    let mut diff = 0_u8;
+    for (left, right) in left.iter().zip(right.iter()) {
+        diff |= left ^ right;
+    }
+    diff == 0
 }
 
 pub fn validate_session_token_grant_for_credential(
@@ -123,7 +135,8 @@ pub fn build_session_token_grant_from_credential(
 ) -> RtcSessionTokenGrant {
     let created_at = created_at.into();
     let organization_id = organization_id.into();
-    let nonce = credential.credential.chars().take(12).collect::<String>();
+    let token_hash = hash_participant_credential_token(credential.credential.as_str());
+    let nonce = token_hash.chars().take(12).collect::<String>();
     RtcSessionTokenGrant {
         id: session_token_grant_record_id(
             credential.tenant_id.as_str(),
@@ -138,7 +151,7 @@ pub fn build_session_token_grant_from_credential(
         session_id: credential.rtc_session_id.clone(),
         participant_id: credential.participant_id.clone(),
         provider_profile_id,
-        token_hash: hash_participant_credential_token(credential.credential.as_str()),
+        token_hash,
         scope: scope.into(),
         expire_at: credential.expires_at.clone(),
         revoked_at: None,
@@ -188,6 +201,37 @@ mod tests {
             )
             .is_ok()
         );
+    }
+
+    #[test]
+    fn grant_id_does_not_expose_credential_prefix_and_differs_by_token() {
+        let first = RtcParticipantCredential {
+            tenant_id: "1".to_string(),
+            rtc_session_id: "session-1".to_string(),
+            participant_id: "participant-1".to_string(),
+            credential: "super-secret-token-prefix-one".to_string(),
+            expires_at: "2099-12-31T23:59:59.999Z".to_string(),
+        };
+        let second = RtcParticipantCredential {
+            credential: "super-secret-token-prefix-two".to_string(),
+            ..first.clone()
+        };
+        let first_grant = build_session_token_grant_from_credential(
+            &first,
+            "0",
+            None,
+            "rtc.join",
+            "2026-01-01T00:00:00.000Z",
+        );
+        let second_grant = build_session_token_grant_from_credential(
+            &second,
+            "0",
+            None,
+            "rtc.join",
+            "2026-01-01T00:00:00.000Z",
+        );
+        assert!(!first_grant.id.contains("super-secret"));
+        assert_ne!(first_grant.id, second_grant.id);
     }
 
     #[test]

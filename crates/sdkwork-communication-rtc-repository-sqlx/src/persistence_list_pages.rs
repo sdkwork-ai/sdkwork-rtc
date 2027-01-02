@@ -61,14 +61,23 @@ pub async fn postgres_list_media_sessions_page(
     let repo = repo.clone();
     let tenant_id = query.tenant_id.clone();
     let organization_id = query.organization_id.clone();
+    let status = query.status.clone();
+    let owner_user_id = query.owner_user_id.clone();
+    let created_after = query.created_after.clone();
     bounded_page(query, move |offset, limit, q, sort, desc| {
         let repo = repo.clone();
         let tenant_id = tenant_id.clone();
         let organization_id = organization_id.clone();
+        let status = status.clone();
+        let owner_user_id = owner_user_id.clone();
+        let created_after = created_after.clone();
         async move {
             repo.list_media_sessions_page(
                 tenant_id.as_str(),
                 organization_id.as_str(),
+                status.as_deref(),
+                owner_user_id.as_deref(),
+                created_after.as_deref(),
                 offset,
                 limit,
                 q.as_deref(),

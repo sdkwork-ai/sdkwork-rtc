@@ -16,6 +16,16 @@ pub fn generate_tencent_user_sig(
         config.sdk_app_id.as_deref(),
         "SDKWORK_RTC_TENCENT_SDK_APP_ID",
     )?;
+    if sdk_app_id
+        .parse::<u64>()
+        .ok()
+        .filter(|value| *value > 0)
+        .is_none()
+    {
+        return Err(RtcContractError::Conflict(format!(
+            "tencent participant credential requires a numeric positive SDKAppId, got `{sdk_app_id}`"
+        )));
+    }
     let sdk_secret_key = required_config(
         config.sdk_secret_key.as_deref(),
         "SDKWORK_RTC_TENCENT_SDK_SECRET_KEY",

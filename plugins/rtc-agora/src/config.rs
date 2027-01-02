@@ -1,6 +1,7 @@
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AgoraRtcProviderConfig {
     pub access_endpoint: String,
+    pub api_endpoint: String,
     pub region: String,
     pub app_id: Option<String>,
     pub app_certificate: Option<String>,
@@ -8,6 +9,7 @@ pub struct AgoraRtcProviderConfig {
 }
 
 const DEFAULT_ACCESS_ENDPOINT: &str = "wss://rtc.agora.local/session";
+const DEFAULT_API_ENDPOINT: &str = "https://rtc.agora.local/openapi";
 const DEFAULT_REGION: &str = "global";
 
 impl Default for AgoraRtcProviderConfig {
@@ -17,6 +19,10 @@ impl Default for AgoraRtcProviderConfig {
                 .ok()
                 .filter(|value| !value.trim().is_empty())
                 .unwrap_or_else(|| DEFAULT_ACCESS_ENDPOINT.into()),
+            api_endpoint: std::env::var("SDKWORK_RTC_AGORA_API_ENDPOINT")
+                .ok()
+                .filter(|value| !value.trim().is_empty())
+                .unwrap_or_else(|| DEFAULT_API_ENDPOINT.into()),
             region: std::env::var("SDKWORK_RTC_AGORA_REGION")
                 .ok()
                 .filter(|value| !value.trim().is_empty())

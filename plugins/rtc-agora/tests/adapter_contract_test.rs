@@ -324,12 +324,110 @@ fn test_agora_rtc_provider_implements_webhook_and_active_query_surface() {
     assert_eq!(requests[0].action, "agora.channel.online-users.snapshot");
 }
 
+#[test]
+fn test_agora_active_query_parses_success_cursor_and_fails_closed_on_errors() {
+    let executor = Arc::new(FakeAgoraOpenApiExecutor::with_response(
+        AgoraRtcOpenApiResponse {
+            status_code: 200,
+            body: r#"{
+                "requestId": "agora-request-1",
+                "data": {
+                    "participants": [{"uid": "u-1"}, {"uid": "u-2"}],
+                    "totalCount": 2,
+                    "nextToken": "agora-cursor-2"
+                }
+            }"#
+            .into(),
+        },
+    ));
+    let provider = AgoraRtcProvider::new(AgoraRtcProviderConfig::default())
+        .with_open_api_executor(executor.clone());
+    let query = provider
+        .query_provider_state(RtcProviderQueryRequest {
+            provider: "agora".into(),
+            provider_profile_id: Some("profile_agora".into()),
+            query_kind: RtcProviderQueryKind::RoomOnlineUsers,
+            room_id: Some("room_demo".into()),
+            rtc_session_id: Some("rtc_demo".into()),
+            provider_session_id: Some("agora:rtc_demo".into()),
+            cursor: None,
+        })
+        .expect("agora query should parse successful payload");
+    assert_eq!(query.next_cursor.as_deref(), Some("agora-cursor-2"));
+    assert!(query.result_snapshot_json.contains("sdkworkNormalized"));
+    assert!(
+        query
+            .result_snapshot_json
+            .contains("\"participantCount\":2")
+    );
+    assert!(query.result_snapshot_json.contains("\"u-1\""));
+    let requests = executor.requests();
+    assert_eq!(requests.len(), 1);
+    assert_eq!(requests[0].endpoint, "https://rtc.agora.local/openapi");
+
+    let failing =
+        AgoraRtcProvider::new(AgoraRtcProviderConfig::default()).with_open_api_executor(Arc::new(
+            FakeAgoraOpenApiExecutor::with_response(AgoraRtcOpenApiResponse {
+                status_code: 503,
+                body: r#"{"requestId":"agora-request-500"}"#.into(),
+            }),
+        ));
+    let error = failing
+        .query_provider_state(provider_query(RtcProviderQueryKind::RoomState))
+        .expect_err("agora non-2xx query must fail closed");
+    match error {
+        RtcContractError::Unavailable(message) => {
+            assert!(message.contains("HTTP 503"));
+            assert!(message.contains("agora-request-500"));
+        }
+        other => panic!("expected unavailable provider error, got {other:?}"),
+    }
+
+    let error_body = AgoraRtcProvider::new(AgoraRtcProviderConfig::default())
+        .with_open_api_executor(Arc::new(FakeAgoraOpenApiExecutor::with_response(
+            AgoraRtcOpenApiResponse {
+                status_code: 200,
+                body: r#"{"success":false,"code":"401","message":"bad token"}"#.into(),
+            },
+        )));
+    let error = error_body
+        .query_provider_state(provider_query(RtcProviderQueryKind::RoomState))
+        .expect_err("agora error payload must fail closed");
+    match error {
+        RtcContractError::Unavailable(message) => {
+            assert!(message.contains("401"));
+            assert!(message.contains("bad token"));
+        }
+        other => panic!("expected unavailable provider error, got {other:?}"),
+    }
+}
+
+fn provider_query(query_kind: RtcProviderQueryKind) -> RtcProviderQueryRequest {
+    RtcProviderQueryRequest {
+        provider: "agora".into(),
+        provider_profile_id: Some("profile_agora".into()),
+        query_kind,
+        room_id: Some("room_demo".into()),
+        rtc_session_id: Some("rtc_demo".into()),
+        provider_session_id: Some("agora:rtc_demo".into()),
+        cursor: None,
+    }
+}
+
 #[derive(Default)]
 struct FakeAgoraOpenApiExecutor {
     requests: Mutex<Vec<AgoraRtcOpenApiRequest>>,
+    response: Option<AgoraRtcOpenApiResponse>,
 }
 
 impl FakeAgoraOpenApiExecutor {
+    fn with_response(response: AgoraRtcOpenApiResponse) -> Self {
+        Self {
+            requests: Mutex::new(Vec::new()),
+            response: Some(response),
+        }
+    }
+
     fn requests(&self) -> Vec<AgoraRtcOpenApiRequest> {
         self.requests
             .lock()
@@ -347,10 +445,10 @@ impl AgoraRtcOpenApiExecutor for FakeAgoraOpenApiExecutor {
             .lock()
             .expect("fake agora executor request lock")
             .push(request.clone());
-        Ok(AgoraRtcOpenApiResponse {
+        Ok(self.response.clone().unwrap_or(AgoraRtcOpenApiResponse {
             status_code: 200,
             body: r#"{"success":true}"#.into(),
-        })
+        }))
     }
 }
 

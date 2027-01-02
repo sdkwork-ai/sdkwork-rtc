@@ -90,14 +90,62 @@ pub fn validate_provider_webhook_freshness(
         }
         return Ok(());
     };
-    let occurred = sdkwork_utils_rust::parse_datetime(occurred_at, None).ok_or_else(|| {
-        RtcContractError::Conflict("RTC provider webhook timestamp is invalid".to_string())
-    })?;
-    let age_ms = sdkwork_utils_rust::diff_millis(occurred, sdkwork_utils_rust::now());
+    let now = sdkwork_utils_rust::now();
+    let occurred = sdkwork_utils_rust::parse_datetime(occurred_at, None);
+    let age_ms = match occurred {
+        Some(occurred) => sdkwork_utils_rust::diff_millis(occurred, now),
+        None => {
+            let occurred_millis =
+                parse_provider_webhook_timestamp_millis(occurred_at).ok_or_else(|| {
+                    RtcContractError::Conflict(
+                        "RTC provider webhook timestamp is invalid".to_string(),
+                    )
+                })?;
+            sdkwork_utils_rust::to_unix_millis(now).saturating_sub(occurred_millis)
+        }
+    };
     if !(-MAX_PROVIDER_WEBHOOK_CLOCK_SKEW_MS..=MAX_PROVIDER_WEBHOOK_AGE_MS).contains(&age_ms) {
         return Err(RtcContractError::Conflict(
             "RTC provider webhook timestamp is outside the allowed replay window".to_string(),
         ));
     }
     Ok(())
+}
+
+fn parse_provider_webhook_timestamp_millis(value: &str) -> Option<i64> {
+    let trimmed = value.trim();
+    let numeric = trimmed.parse::<i128>().ok()?;
+    let millis = match trimmed.trim_start_matches('-').len() {
+        0..=10 => numeric.checked_mul(1_000)?,
+        11..=13 => numeric,
+        14..=16 => numeric / 1_000,
+        17..=19 => numeric / 1_000_000,
+        _ => return None,
+    };
+    i64::try_from(millis).ok()
+}
+
+#[cfg(test)]
+mod freshness_tests {
+    use super::*;
+
+    #[test]
+    fn validates_rfc3339_and_unix_epoch_provider_timestamps() {
+        let now = sdkwork_utils_rust::now();
+        let rfc3339 = sdkwork_utils_rust::format_datetime(now, None);
+        validate_provider_webhook_freshness(Some(rfc3339.as_str())).expect("rfc3339 timestamp");
+        let now_millis = sdkwork_utils_rust::to_unix_millis(now);
+        let seconds = (now_millis / 1_000).to_string();
+        validate_provider_webhook_freshness(Some(seconds.as_str())).expect("unix seconds");
+        let millis = now_millis.to_string();
+        validate_provider_webhook_freshness(Some(millis.as_str())).expect("unix millis");
+    }
+
+    #[test]
+    fn rejects_stale_or_malformed_provider_timestamps() {
+        let now_millis = sdkwork_utils_rust::to_unix_millis(sdkwork_utils_rust::now());
+        let stale = ((now_millis - 3_600_000) / 1_000).to_string();
+        assert!(validate_provider_webhook_freshness(Some(stale.as_str())).is_err());
+        assert!(validate_provider_webhook_freshness(Some("not-a-timestamp")).is_err());
+    }
 }

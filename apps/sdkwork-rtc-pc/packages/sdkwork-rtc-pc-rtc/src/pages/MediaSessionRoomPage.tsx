@@ -40,8 +40,17 @@ export function MediaSessionRoomPage({
         services.providerProfiles.listActive(),
       ]);
       setSession(loadedSession);
-      setProviderAppId(services.providerProfiles.resolveDefaultProviderAppId(profiles));
-      setProviderKey(services.providerProfiles.resolveDefaultProviderKey(profiles));
+      const profile = services.providerProfiles.resolveProfileForSession(
+        profiles,
+        loadedSession.providerProfileId,
+      );
+      if (!profile?.providerAppId?.trim()) {
+        throw new Error(
+          "The media session's provider profile is not active or has no provider app ID.",
+        );
+      }
+      setProviderAppId(profile.providerAppId);
+      setProviderKey(profile.provider);
       const mediaRuntime = await runtimeFactory();
       setRuntime(mediaRuntime);
       setRuntimeMessage(mediaRuntime.getStatus().message);
@@ -83,6 +92,9 @@ export function MediaSessionRoomPage({
         providerKey,
       });
       setRuntimeMessage(status.message);
+      if (!status.connected) {
+        setError(status.message ?? "Failed to join media session");
+      }
     } catch (caught) {
       const message = caught instanceof Error ? caught.message : "Failed to join media session";
       setError(message);

@@ -1,5 +1,5 @@
 use sdkwork_communication_rtc_service::{RtcContractError, RtcProviderQueryRequest};
-use serde_json::json;
+use serde_json::{Map, Value as JsonValue, json};
 
 use sdkwork_open_aliyun::rtc_open_api as open_api;
 pub use sdkwork_open_aliyun::rtc_open_api::AliyunRtcOpenApiRequest;
@@ -25,7 +25,7 @@ pub fn build_aliyun_request(
     action: &str,
 ) -> AliyunRtcOpenApiRequest {
     open_api::build_request(
-        &config.access_endpoint,
+        &config.api_endpoint,
         action,
         &config.region,
         request.room_id.as_deref(),
@@ -37,6 +37,7 @@ pub fn build_aliyun_request(
 pub fn request_snapshot(
     request: &AliyunRtcOpenApiRequest,
     response: Option<&AliyunRtcOpenApiResponse>,
+    normalized: Option<JsonValue>,
 ) -> String {
     let provider_response = response.map(|response| {
         json!({
@@ -44,16 +45,21 @@ pub fn request_snapshot(
             "body": response.body,
         })
     });
-    json!({
-        "provider": "aliyun",
-        "providerRequest": {
+    let mut snapshot = Map::new();
+    snapshot.insert("provider".into(), json!("aliyun"));
+    snapshot.insert(
+        "providerRequest".into(),
+        json!({
             "method": request.method,
             "endpoint": request.endpoint,
             "action": request.action,
             "headers": request.headers.iter().map(|(key, _)| key).collect::<Vec<_>>(),
             "query": request.query,
-        },
-        "providerResponse": provider_response,
-    })
-    .to_string()
+        }),
+    );
+    snapshot.insert("providerResponse".into(), json!(provider_response));
+    if let Some(normalized) = normalized {
+        snapshot.insert("sdkworkNormalized".into(), normalized);
+    }
+    JsonValue::Object(snapshot).to_string()
 }

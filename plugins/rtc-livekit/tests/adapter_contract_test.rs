@@ -333,12 +333,155 @@ fn test_livekit_rtc_provider_implements_webhook_and_active_query_surface() {
     assert_eq!(requests[0].action, "livekit.RoomService.ListRooms");
 }
 
+#[test]
+fn test_livekit_active_query_uses_api_endpoint_and_parses_errors_and_cursor() {
+    let executor = Arc::new(FakeLivekitOpenApiExecutor::with_response(
+        LivekitRtcOpenApiResponse {
+            status_code: 200,
+            body: r#"{
+                "rooms": [{"name": "room_demo", "status": "active"}],
+                "nextCursor": "livekit-cursor-2"
+            }"#
+            .into(),
+        },
+    ));
+    let provider = LivekitRtcProvider::new(LivekitRtcProviderConfig {
+        access_endpoint: "wss://rtc.livekit.local/session".into(),
+        region: "self-hosted".into(),
+        api_endpoint: "https://livekit.local".into(),
+        ..Default::default()
+    })
+    .with_open_api_executor(executor.clone());
+    let query = provider
+        .query_provider_state(livekit_room_state_query())
+        .expect("livekit query should parse successful payload");
+    assert_eq!(query.next_cursor.as_deref(), Some("livekit-cursor-2"));
+    assert!(query.result_snapshot_json.contains("sdkworkNormalized"));
+    assert!(query.result_snapshot_json.contains("\"roomExists\":true"));
+    let requests = executor.requests();
+    assert_eq!(requests.len(), 1);
+    assert_eq!(requests[0].endpoint, "https://livekit.local");
+
+    let failing = LivekitRtcProvider::new(LivekitRtcProviderConfig {
+        access_endpoint: "wss://rtc.livekit.local/session".into(),
+        region: "self-hosted".into(),
+        api_endpoint: "https://livekit.local".into(),
+        ..Default::default()
+    })
+    .with_open_api_executor(Arc::new(FakeLivekitOpenApiExecutor::with_response(
+        LivekitRtcOpenApiResponse {
+            status_code: 500,
+            body: r#"{"requestId":"livekit-request-500"}"#.into(),
+        },
+    )));
+    let error = failing
+        .query_provider_state(livekit_room_state_query())
+        .expect_err("livekit non-2xx query must fail closed");
+    match error {
+        RtcContractError::Unavailable(message) => {
+            assert!(message.contains("HTTP 500"));
+            assert!(message.contains("livekit-request-500"));
+        }
+        other => panic!("expected unavailable provider error, got {other:?}"),
+    }
+
+    let error_body = LivekitRtcProvider::new(LivekitRtcProviderConfig {
+        access_endpoint: "wss://rtc.livekit.local/session".into(),
+        region: "self-hosted".into(),
+        api_endpoint: "https://livekit.local".into(),
+        ..Default::default()
+    })
+    .with_open_api_executor(Arc::new(FakeLivekitOpenApiExecutor::with_response(
+        LivekitRtcOpenApiResponse {
+            status_code: 200,
+            body: r#"{"code":"unavailable","message":"node down"}"#.into(),
+        },
+    )));
+    let error = error_body
+        .query_provider_state(livekit_room_state_query())
+        .expect_err("livekit error payload must fail closed");
+    match error {
+        RtcContractError::Unavailable(message) => {
+            assert!(message.contains("unavailable"));
+            assert!(message.contains("node down"));
+        }
+        other => panic!("expected unavailable provider error, got {other:?}"),
+    }
+}
+
+#[test]
+fn test_livekit_webhook_classifies_left_and_failed_egress() {
+    let provider = LivekitRtcProvider::new(LivekitRtcProviderConfig {
+        access_endpoint: "wss://rtc.livekit.local/session".into(),
+        region: "self-hosted".into(),
+        ..Default::default()
+    });
+    let left = provider
+        .parse_provider_webhook(RtcProviderWebhookParseRequest {
+            provider: "livekit".into(),
+            provider_profile_id: Some("profile_livekit".into()),
+            received_at: "2026-06-10T00:00:02.000Z".into(),
+            headers: vec![],
+            raw_payload: r#"{
+                "event": "participant_left",
+                "id": "livekit-event-left",
+                "room": {"name": "room_demo"},
+                "participant": {"identity": "u_guest"}
+            }"#
+            .into(),
+        })
+        .expect("livekit participant_left webhook should parse");
+    assert_eq!(left.event_kind, RtcProviderEventKind::ParticipantLeft);
+    assert_eq!(left.participant_id.as_deref(), Some("u_guest"));
+
+    let failed = provider
+        .parse_provider_webhook(RtcProviderWebhookParseRequest {
+            provider: "livekit".into(),
+            provider_profile_id: Some("profile_livekit".into()),
+            received_at: "2026-06-10T00:00:03.000Z".into(),
+            headers: vec![],
+            raw_payload: r#"{
+                "event": "egress_ended",
+                "id": "livekit-event-egress-failed",
+                "egressInfo": {
+                    "egressId": "egress_failed_1",
+                    "status": "EGRESS_FAILED",
+                    "error": "recording failed"
+                }
+            }"#
+            .into(),
+        })
+        .expect("livekit failed egress webhook should parse");
+    assert_eq!(failed.event_kind, RtcProviderEventKind::RecordingFailed);
+    assert_eq!(failed.recording_id.as_deref(), Some("egress_failed_1"));
+}
+
+fn livekit_room_state_query() -> RtcProviderQueryRequest {
+    RtcProviderQueryRequest {
+        provider: "livekit".into(),
+        provider_profile_id: Some("profile_livekit".into()),
+        query_kind: RtcProviderQueryKind::RoomState,
+        room_id: Some("room_demo".into()),
+        rtc_session_id: Some("rtc_demo".into()),
+        provider_session_id: Some("livekit:rtc_demo".into()),
+        cursor: None,
+    }
+}
+
 #[derive(Default)]
 struct FakeLivekitOpenApiExecutor {
     requests: Mutex<Vec<LivekitRtcOpenApiRequest>>,
+    response: Option<LivekitRtcOpenApiResponse>,
 }
 
 impl FakeLivekitOpenApiExecutor {
+    fn with_response(response: LivekitRtcOpenApiResponse) -> Self {
+        Self {
+            requests: Mutex::new(Vec::new()),
+            response: Some(response),
+        }
+    }
+
     fn requests(&self) -> Vec<LivekitRtcOpenApiRequest> {
         self.requests
             .lock()
@@ -356,10 +499,10 @@ impl LivekitRtcOpenApiExecutor for FakeLivekitOpenApiExecutor {
             .lock()
             .expect("fake livekit executor request lock")
             .push(request.clone());
-        Ok(LivekitRtcOpenApiResponse {
+        Ok(self.response.clone().unwrap_or(LivekitRtcOpenApiResponse {
             status_code: 200,
             body: r#"{"ok":true}"#.into(),
-        })
+        }))
     }
 }
 

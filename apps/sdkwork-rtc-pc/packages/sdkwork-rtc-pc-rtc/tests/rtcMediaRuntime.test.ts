@@ -20,7 +20,10 @@ const runtimeMocks = vi.hoisted(() => {
 });
 
 vi.mock("@sdkwork/rtc-sdk", () => ({
-  getRtcProviderPackageByProviderKey: vi.fn(() => ({ providerKey: "volcengine" })),
+  getRtcProviderPackageByProviderKey: vi.fn((providerKey: string) => ({
+    providerKey,
+    runtimeBridgeStatus: providerKey === "agora" ? "reserved" : "reference-baseline",
+  })),
   installRtcProviderPackage: vi.fn(async () => ({})),
   createRtcProviderPackageLoader: vi.fn(() => () => undefined),
   RtcDriverManager: class {},
@@ -98,5 +101,14 @@ describe("rtcMediaRuntime", () => {
     expect(status.connected).toBe(false);
     expect(status.message).toContain("room join rejected");
     expect(runtimeMocks.client.leave).toHaveBeenCalledTimes(1);
+  });
+
+  it("rejects providers whose bundled runtime bridge is not implemented yet", async () => {
+    const runtime = await createRtcMediaRuntime();
+    const status = await runtime.join({ ...buildJoinInput(), providerKey: "agora" });
+
+    expect(status.connected).toBe(false);
+    expect(status.message).toContain("does not have a bundled Web media runtime");
+    expect(runtimeMocks.client.join).not.toHaveBeenCalled();
   });
 });

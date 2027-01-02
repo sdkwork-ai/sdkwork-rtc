@@ -1,6 +1,7 @@
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AliyunRtcProviderConfig {
     pub access_endpoint: String,
+    pub api_endpoint: String,
     pub region: String,
     pub app_id: Option<String>,
     pub app_key: Option<String>,
@@ -8,6 +9,7 @@ pub struct AliyunRtcProviderConfig {
 }
 
 const DEFAULT_ACCESS_ENDPOINT: &str = "wss://rtc.aliyun.local/session";
+const DEFAULT_API_ENDPOINT: &str = "https://rtc.aliyun.local/openapi";
 const DEFAULT_REGION: &str = "cn-shanghai";
 
 impl Default for AliyunRtcProviderConfig {
@@ -17,6 +19,10 @@ impl Default for AliyunRtcProviderConfig {
                 .ok()
                 .filter(|value| !value.trim().is_empty())
                 .unwrap_or_else(|| DEFAULT_ACCESS_ENDPOINT.into()),
+            api_endpoint: std::env::var("SDKWORK_RTC_ALIYUN_API_ENDPOINT")
+                .ok()
+                .filter(|value| !value.trim().is_empty())
+                .unwrap_or_else(|| DEFAULT_API_ENDPOINT.into()),
             region: std::env::var("SDKWORK_RTC_ALIYUN_REGION")
                 .ok()
                 .filter(|value| !value.trim().is_empty())

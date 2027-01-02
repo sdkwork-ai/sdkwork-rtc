@@ -403,6 +403,32 @@ fn test_tencent_active_query_builds_signed_open_api_request_when_credentials_are
 }
 
 #[test]
+fn test_tencent_credential_rejects_non_numeric_sdk_app_id() {
+    let provider = TencentRtcProvider::new(TencentRtcProviderConfig {
+        access_endpoint: "wss://rtc.tencent.local/session".into(),
+        region: "ap-guangzhou".into(),
+        api_endpoint: "https://trtc.tencentcloudapi.com".into(),
+        api_host: "trtc.tencentcloudapi.com".into(),
+        api_version: "2019-07-22".into(),
+        sdk_app_id: Some("not-a-number".into()),
+        sdk_secret_key: Some("tencent-usersig-secret".into()),
+        secret_id: None,
+        secret_key: None,
+        credential_ttl_seconds: 3_600,
+    });
+    let error = provider
+        .issue_participant_credential("100001", "room_demo", "2", None)
+        .expect_err("non-numeric SDKAppId must not produce a UserSig");
+    match error {
+        RtcContractError::Conflict(message) => {
+            assert!(message.contains("SDKAppId"));
+            assert!(message.contains("not-a-number"));
+        }
+        other => panic!("expected conflict for invalid SDKAppId, got {other:?}"),
+    }
+}
+
+#[test]
 fn test_tencent_active_query_normalizes_successful_response_and_pagination_cursor() {
     let executor = Arc::new(CapturingTencentExecutor::with_response(
         TencentRtcOpenApiResponse {

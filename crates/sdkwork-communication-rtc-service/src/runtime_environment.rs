@@ -99,7 +99,7 @@ pub fn provider_credential_signing_ready(health: &ProviderHealthSnapshot) -> boo
     health
         .details
         .get("credentialMode")
-        .is_some_and(|mode| mode == "signed-token")
+        .is_some_and(|mode| mode == "signed-token" || mode.starts_with("signed-"))
 }
 
 fn parse_truthy_env_flag(value: Option<String>) -> bool {
@@ -219,6 +219,15 @@ mod tests {
             details,
         };
         assert!(!provider_credential_signing_ready(&health));
+        let mut tencent_details = BTreeMap::new();
+        tencent_details.insert("credentialMode".into(), "signed-usersig".into());
+        let tencent_health = ProviderHealthSnapshot {
+            plugin_id: "rtc-tencent".into(),
+            status: "healthy".into(),
+            checked_at: "2026-07-06T00:00:00.000Z".into(),
+            details: tencent_details,
+        };
+        assert!(provider_credential_signing_ready(&tencent_health));
     }
 
     #[test]

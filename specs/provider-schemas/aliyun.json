@@ -10,7 +10,8 @@
   "applicationFields": [
     {"key": "providerApplicationId", "label": "AppId", "type": "string", "required": true, "placeholder": "如 aliyun-rtc-app-001"},
     {"key": "providerApplicationIdKind", "label": "应用ID类型", "type": "enum", "values": ["app_id"], "default": "app_id", "hidden": true},
-    {"key": "accessEndpoint", "label": "接入端点", "type": "string", "default": "wss://rtc.aliyun.local/session", "required": false}
+    {"key": "accessEndpoint", "label": "接入端点", "type": "string", "default": "wss://rtc.aliyun.local/session", "required": false},
+    {"key": "apiEndpoint", "label": "API端点", "type": "string", "default": "https://rtc.aliyun.local/openapi", "required": false}
   ],
   "credentialRoles": [
     {

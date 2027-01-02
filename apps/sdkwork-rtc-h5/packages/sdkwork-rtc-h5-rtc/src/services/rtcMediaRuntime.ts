@@ -103,7 +103,6 @@ const VOLCENGINE_MEDIA_TYPE_AUDIO_AND_VIDEO = 3;
 const VOLCENGINE_MEDIA_TYPE_VIDEO = 2;
 const VOLCENGINE_EVENT_USER_PUBLISH_STREAM = "onUserPublishStream";
 const TENCENT_EVENT_REMOTE_VIDEO_AVAILABLE = "remote-video-available";
-const SUPPORTED_WEB_RUNTIME_PROVIDERS = new Set(["volcengine", "tencent"]);
 
 async function publishDefaultLocalTracks(client: RtcClient, participantId: string): Promise<void> {
   await client.publish({
@@ -485,16 +484,16 @@ export async function createRtcMediaRuntime(): Promise<RtcMediaRuntimePort> {
       activeProviderKey = providerKey;
       try {
         await resetState();
-        if (!SUPPORTED_WEB_RUNTIME_PROVIDERS.has(providerKey)) {
-          const unsupportedMessage = `Provider "${providerKey}" does not have a bundled Web media runtime yet. Use Tencent RTC or Volcengine RTC for video rooms.`;
-          connected = false;
-          message = unsupportedMessage;
-          return { connected: false, providerKey, message };
-        }
         const rtcSdk = await import("@sdkwork/rtc-sdk");
         const packageEntry = rtcSdk.getRtcProviderPackageByProviderKey(providerKey);
         if (!packageEntry) {
           throw new Error(`Unknown RTC provider package: ${providerKey}`);
+        }
+        if (packageEntry.runtimeBridgeStatus !== "reference-baseline") {
+          const unsupportedMessage = `Provider "${providerKey}" does not have a bundled Web media runtime yet. Use Tencent RTC or Volcengine RTC for video rooms.`;
+          connected = false;
+          message = unsupportedMessage;
+          return { connected: false, providerKey, message };
         }
         const driverManager = await rtcSdk.installRtcProviderPackage(
           new rtcSdk.RtcDriverManager(),

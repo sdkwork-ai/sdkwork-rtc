@@ -999,43 +999,81 @@ impl RtcPostgresMediaSessionRepository {
         rows.into_iter().map(postgres_row_to_room).collect()
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub async fn list_media_sessions_page(
         &self,
         tenant_id: &str,
         organization_id: &str,
+        status: Option<&str>,
+        owner_user_id: Option<&str>,
+        created_after: Option<&str>,
         offset: usize,
         limit: usize,
         q: Option<&str>,
         sort_field: &str,
         sort_descending: bool,
     ) -> RtcStorageResult<Vec<RtcMediaSession>> {
+        let status_filter = media_session_status_filter_i32(status)?;
+        let owner_filter = match owner_user_id
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+        {
+            None => None,
+            Some(value) => Some(parse_i64_field("owner_user_id", value)?),
+        };
+        let created_after_filter = parse_created_after_filter(created_after)?;
         let mut where_parts = vec![
             "tenant_id = $1".to_string(),
             "organization_id = $2".to_string(),
         ];
+        let mut bind_index = 3usize;
+        if status_filter.is_some() {
+            where_parts.push(format!("status = ${bind_index}"));
+            bind_index += 1;
+        }
+        if owner_filter.is_some() {
+            where_parts.push(format!("owner_user_id = ${bind_index}"));
+            bind_index += 1;
+        }
+        if created_after_filter.is_some() {
+            where_parts.push(format!("created_at >= ${bind_index}::timestamptz"));
+            bind_index += 1;
+        }
         let needle = q
             .map(str::trim)
             .filter(|value| !value.is_empty())
             .map(|value| format!("%{}%", value.to_ascii_lowercase()));
         if needle.is_some() {
-            where_parts.push(
-                "(LOWER(uuid) LIKE $3 OR LOWER(room_id) LIKE $4 OR LOWER(COALESCE(provider_profile_id, '')) LIKE $5 OR LOWER(COALESCE(provider_session_id, '')) LIKE $6)"
-                    .to_string(),
-            );
+            where_parts.push(format!(
+                "(LOWER(uuid) LIKE ${bind_index} OR LOWER(room_id) LIKE ${} OR LOWER(COALESCE(provider_profile_id, '')) LIKE ${} OR LOWER(COALESCE(provider_session_id, '')) LIKE ${})",
+                bind_index + 1,
+                bind_index + 2,
+                bind_index + 3
+            ));
+            bind_index += 4;
         }
         let order_column = media_session_sort_column(sort_field);
         let direction = if sort_descending { "DESC" } else { "ASC" };
-        let limit_param = if needle.is_some() { "$7" } else { "$3" };
-        let offset_param = if needle.is_some() { "$8" } else { "$4" };
+        let limit_param = bind_index;
+        let offset_param = bind_index + 1;
         let sql = postgres_media_session_select_sql(
             &format!("WHERE {}", where_parts.join(" AND ")),
             &format!(
-                "ORDER BY {order_column} {direction}, id ASC LIMIT {limit_param} OFFSET {offset_param}"
+                "ORDER BY {order_column} {direction}, id ASC LIMIT ${limit_param} OFFSET ${offset_param}"
             ),
         );
         let mut query = sqlx::query(sqlx::AssertSqlSafe(sql.as_str()))
             .bind(parse_i64_field("tenant_id", tenant_id)?)
             .bind(parse_i64_field("organization_id", organization_id)?);
+        if let Some(value) = status_filter {
+            query = query.bind(value);
+        }
+        if let Some(value) = owner_filter {
+            query = query.bind(value);
+        }
+        if let Some(value) = created_after_filter.as_deref() {
+            query = query.bind(value);
+        }
         if let Some(pattern) = needle.as_deref() {
             query = query
                 .bind(pattern)
@@ -1958,6 +1996,21 @@ fn room_status_to_i32(value: &RtcRoomStatus) -> i32 {
         RtcRoomStatus::Active => 1,
         RtcRoomStatus::Archived => 2,
         RtcRoomStatus::Disabled => 3,
+    }
+}
+
+fn media_session_status_filter_i32(status: Option<&str>) -> RtcStorageResult<Option<i32>> {
+    match status.map(str::trim).filter(|value| !value.is_empty()) {
+        None => Ok(None),
+        Some("preparing") => Ok(Some(1)),
+        Some("active") => Ok(Some(2)),
+        Some("closing") => Ok(Some(3)),
+        Some("ended") => Ok(Some(4)),
+        Some("failed") => Ok(Some(5)),
+        Some(other) => Err(RtcStorageError::InvalidEnumValue {
+            field: "status",
+            value: other.to_string(),
+        }),
     }
 }
 

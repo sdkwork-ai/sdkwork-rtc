@@ -587,6 +587,25 @@ impl RtcProductService {
                 });
             }
 
+            let status_filter = parse_media_session_status_filter(request.status.as_deref())
+                .map_err(RtcAppApiError::BadRequest)?;
+            let created_after = request
+                .created_after
+                .as_deref()
+                .map(str::trim)
+                .filter(|value| !value.is_empty())
+                .map(|raw| {
+                    sdkwork_communication_rtc_service::validate_rfc3339_datetime(raw)
+                        .map_err(RtcAppApiError::BadRequest)?;
+                    sdkwork_utils_rust::parse_datetime(raw, None)
+                        .ok_or_else(|| RtcAppApiError::BadRequest("invalid created_after".into()))
+                })
+                .transpose()?;
+            let owner_filter = request
+                .owner_user_id
+                .as_deref()
+                .map(str::trim)
+                .filter(|value| !value.is_empty());
             let state = service.state.lock().expect("rtc product state lock");
             let items = state
                 .sessions
@@ -597,6 +616,17 @@ impl RtcProductService {
                             &session.organization_id,
                             request.organization_id.as_deref(),
                         )
+                        && status_filter
+                            .as_ref()
+                            .is_none_or(|status| &session.status == status)
+                        && owner_filter.is_none_or(|owner| session.owner_user_id == owner)
+                        && created_after.is_none_or(|cutoff| {
+                            session
+                                .started_at
+                                .as_deref()
+                                .and_then(|value| sdkwork_utils_rust::parse_datetime(value, None))
+                                .is_some_and(|started| started >= cutoff)
+                        })
                 })
                 .cloned()
                 .collect::<Vec<_>>();
@@ -7958,6 +7988,20 @@ fn clear_scoped_default_provider_profiles(
             profile.is_default = false;
             profile.updated_at = Some(now.clone());
         }
+    }
+}
+
+fn parse_media_session_status_filter(
+    raw: Option<&str>,
+) -> Result<Option<RtcMediaSessionStatus>, String> {
+    match raw.map(str::trim).filter(|value| !value.is_empty()) {
+        None => Ok(None),
+        Some("preparing") => Ok(Some(RtcMediaSessionStatus::Preparing)),
+        Some("active") => Ok(Some(RtcMediaSessionStatus::Active)),
+        Some("closing") => Ok(Some(RtcMediaSessionStatus::Closing)),
+        Some("ended") => Ok(Some(RtcMediaSessionStatus::Ended)),
+        Some("failed") => Ok(Some(RtcMediaSessionStatus::Failed)),
+        Some(other) => Err(format!("invalid media session status filter: {other}")),
     }
 }
 

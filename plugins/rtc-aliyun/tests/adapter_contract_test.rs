@@ -321,12 +321,119 @@ fn test_aliyun_rtc_provider_implements_webhook_and_active_query_surface() {
     assert_eq!(requests[0].action, "aliyun.quality.samples.snapshot");
 }
 
+#[test]
+fn test_aliyun_active_query_parses_success_cursor_and_fails_closed_on_errors() {
+    let executor = Arc::new(FakeAliyunOpenApiExecutor::with_response(
+        AliyunRtcOpenApiResponse {
+            status_code: 200,
+            body: r#"{
+                "RequestId": "aliyun-request-1",
+                "Data": {
+                    "samples": [{"id": "sample-1"}, {"id": "sample-2"}],
+                    "NextToken": "aliyun-cursor-2"
+                }
+            }"#
+            .into(),
+        },
+    ));
+    let provider = AliyunRtcProvider::new(AliyunRtcProviderConfig {
+        access_endpoint: "wss://rtc.aliyun.local/session".into(),
+        api_endpoint: "https://rtc.aliyun.local/openapi".into(),
+        region: "cn-shanghai".into(),
+        ..Default::default()
+    })
+    .with_open_api_executor(executor.clone());
+    let query = provider
+        .query_provider_state(RtcProviderQueryRequest {
+            provider: "aliyun".into(),
+            provider_profile_id: Some("profile_aliyun".into()),
+            query_kind: RtcProviderQueryKind::QualitySamples,
+            room_id: Some("room_demo".into()),
+            rtc_session_id: Some("rtc_demo".into()),
+            provider_session_id: Some("aliyun:rtc_demo".into()),
+            cursor: None,
+        })
+        .expect("aliyun query should parse successful payload");
+    assert_eq!(query.next_cursor.as_deref(), Some("aliyun-cursor-2"));
+    assert!(query.result_snapshot_json.contains("sdkworkNormalized"));
+    assert!(query.result_snapshot_json.contains("\"sampleCount\":2"));
+    let requests = executor.requests();
+    assert_eq!(requests.len(), 1);
+    assert_eq!(requests[0].endpoint, "https://rtc.aliyun.local/openapi");
+
+    let failing = AliyunRtcProvider::new(AliyunRtcProviderConfig {
+        access_endpoint: "wss://rtc.aliyun.local/session".into(),
+        api_endpoint: "https://rtc.aliyun.local/openapi".into(),
+        region: "cn-shanghai".into(),
+        ..Default::default()
+    })
+    .with_open_api_executor(Arc::new(FakeAliyunOpenApiExecutor::with_response(
+        AliyunRtcOpenApiResponse {
+            status_code: 502,
+            body: r#"{"RequestId":"aliyun-request-502"}"#.into(),
+        },
+    )));
+    let error = failing
+        .query_provider_state(aliyun_room_state_query())
+        .expect_err("aliyun non-2xx query must fail closed");
+    match error {
+        RtcContractError::Unavailable(message) => {
+            assert!(message.contains("HTTP 502"));
+            assert!(message.contains("aliyun-request-502"));
+        }
+        other => panic!("expected unavailable provider error, got {other:?}"),
+    }
+
+    let error_body = AliyunRtcProvider::new(AliyunRtcProviderConfig {
+        access_endpoint: "wss://rtc.aliyun.local/session".into(),
+        api_endpoint: "https://rtc.aliyun.local/openapi".into(),
+        region: "cn-shanghai".into(),
+        ..Default::default()
+    })
+    .with_open_api_executor(Arc::new(FakeAliyunOpenApiExecutor::with_response(
+        AliyunRtcOpenApiResponse {
+            status_code: 200,
+            body: r#"{"Code":"Forbidden","Message":"channel not accessible","RequestId":"aliyun-request-403"}"#.into(),
+        },
+    )));
+    let error = error_body
+        .query_provider_state(aliyun_room_state_query())
+        .expect_err("aliyun error payload must fail closed");
+    match error {
+        RtcContractError::Unavailable(message) => {
+            assert!(message.contains("Forbidden"));
+            assert!(message.contains("channel not accessible"));
+        }
+        other => panic!("expected unavailable provider error, got {other:?}"),
+    }
+}
+
+fn aliyun_room_state_query() -> RtcProviderQueryRequest {
+    RtcProviderQueryRequest {
+        provider: "aliyun".into(),
+        provider_profile_id: Some("profile_aliyun".into()),
+        query_kind: RtcProviderQueryKind::RoomState,
+        room_id: Some("room_demo".into()),
+        rtc_session_id: Some("rtc_demo".into()),
+        provider_session_id: Some("aliyun:rtc_demo".into()),
+        cursor: None,
+    }
+}
+
 #[derive(Default)]
 struct FakeAliyunOpenApiExecutor {
     requests: Mutex<Vec<AliyunRtcOpenApiRequest>>,
+    response: Option<AliyunRtcOpenApiResponse>,
 }
 
 impl FakeAliyunOpenApiExecutor {
+    fn with_response(response: AliyunRtcOpenApiResponse) -> Self {
+        Self {
+            requests: Mutex::new(Vec::new()),
+            response: Some(response),
+        }
+    }
+
     fn requests(&self) -> Vec<AliyunRtcOpenApiRequest> {
         self.requests
             .lock()
@@ -344,10 +451,10 @@ impl AliyunRtcOpenApiExecutor for FakeAliyunOpenApiExecutor {
             .lock()
             .expect("fake aliyun executor request lock")
             .push(request.clone());
-        Ok(AliyunRtcOpenApiResponse {
+        Ok(self.response.clone().unwrap_or(AliyunRtcOpenApiResponse {
             status_code: 200,
             body: r#"{"success":true}"#.into(),
-        })
+        }))
     }
 }
 

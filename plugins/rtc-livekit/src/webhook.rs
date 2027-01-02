@@ -13,7 +13,10 @@ pub(crate) fn parse_provider_webhook(
     let payload = parse_provider_webhook_payload_json(request.raw_payload.as_str(), "livekit")?;
     let event_type = webhook_string_field(&payload, &["event", "Event", "eventType", "type"])
         .unwrap_or_else(|| "unknown".into());
-    let event_kind = livekit_event_kind(event_type.as_str());
+    let mut event_kind = livekit_event_kind(event_type.as_str());
+    if event_kind == RtcProviderEventKind::RecordingCompleted && livekit_egress_failed(&payload) {
+        event_kind = RtcProviderEventKind::RecordingFailed;
+    }
     let external_event_id = webhook_string_field(
         &payload,
         &["id", "eventId", "EventId", "sid", "requestId", "webhookId"],
@@ -158,7 +161,10 @@ fn livekit_event_kind(event_type: &str) -> RtcProviderEventKind {
     let normalized = event_type.to_ascii_lowercase();
     if normalized.contains("participant_join") {
         RtcProviderEventKind::ParticipantJoined
-    } else if normalized.contains("participant_leave") {
+    } else if normalized.contains("participant_leave")
+        || normalized.contains("participant_left")
+        || normalized.contains("participant_disconnect")
+    {
         RtcProviderEventKind::ParticipantLeft
     } else if normalized.contains("egress_start") || normalized.contains("recording_start") {
         RtcProviderEventKind::RecordingStarted
@@ -180,4 +186,25 @@ fn livekit_event_kind(event_type: &str) -> RtcProviderEventKind {
     } else {
         RtcProviderEventKind::Unknown
     }
+}
+
+fn livekit_egress_failed(payload: &serde_json::Value) -> bool {
+    let status = payload
+        .get("egressInfo")
+        .or_else(|| payload.get("egress"))
+        .and_then(|egress| egress.get("status"))
+        .or_else(|| payload.get("status"))
+        .and_then(serde_json::Value::as_str)
+        .unwrap_or_default()
+        .to_ascii_lowercase();
+    if status.contains("fail") || status.contains("abort") || status.contains("error") {
+        return true;
+    }
+    let has_error = payload
+        .get("egressInfo")
+        .or_else(|| payload.get("egress"))
+        .and_then(|egress| egress.get("error"))
+        .and_then(serde_json::Value::as_str)
+        .is_some_and(|message| !message.trim().is_empty());
+    has_error
 }
