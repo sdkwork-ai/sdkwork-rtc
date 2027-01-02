@@ -1205,9 +1205,12 @@ impl RtcProductService {
                 .provider_profile_id
                 .as_deref()
                 .and_then(|profile_id| state.provider_profiles.get(profile_id));
-            let context =
+            let mut context =
                 build_participant_credential_context(profile, self.secret_resolver.as_ref())
                     .map_err(app_error_from_product)?;
+            if let Some(context) = context.as_mut() {
+                context.room_id = Some(session.room_id.clone());
+            }
             let ready = profile.is_some_and(|profile| {
                 self.provider_profile_signing_ready(profile)
                     && provider_profile_scope_is_active(&state, profile)
@@ -9262,6 +9265,7 @@ fn build_participant_credential_context(
 
     let context = RtcParticipantCredentialContext {
         provider_app_id: profile.provider_app_id.clone(),
+        room_id: None,
         signing_secret,
         credential_ttl_seconds: credential_ttl_from_config_snapshot(&profile.config_snapshot),
         api_credential_id: None,
@@ -9306,6 +9310,7 @@ fn build_provider_query_credential_context(
     };
     let mut context = Some(RtcParticipantCredentialContext {
         provider_app_id: profile.provider_app_id.clone(),
+        room_id: None,
         signing_secret: profile
             .credential_ref
             .as_deref()

@@ -720,6 +720,7 @@ fn test_tencent_active_query_uses_profile_credential_context() {
     })
     .with_open_api_executor(executor.clone());
     let context = RtcParticipantCredentialContext {
+        room_id: None,
         provider_app_id: Some("1400000000".into()),
         signing_secret: None,
         credential_ttl_seconds: None,

@@ -2593,6 +2593,67 @@ async fn product_service_active_profile_list_hides_inactive_application_and_acco
 }
 
 #[tokio::test]
+async fn product_service_issues_participant_credentials_with_session_room_id() {
+    let credential_context = Arc::new(Mutex::new(None));
+    let provider = ContextRecordingProvider::new("volcengine", Arc::new(Mutex::new(None)))
+        .with_credential_context_capture(credential_context.clone());
+    let registry = RtcProviderPluginRegistry::new()
+        .with_provider(Arc::new(provider))
+        .expect("volcengine provider should register");
+    let service = test_rtc_service(registry).seed_default_room("963", "964", "965");
+    let profile = service
+        .create_provider_profile(
+            "963".into(),
+            Some("964".into()),
+            "965".into(),
+            provider_profile_command("volcengine", "default", true, 0),
+        )
+        .await
+        .expect("volcengine profile should create");
+    let session = service
+        .create_media_session(
+            "963".into(),
+            Some("964".into()),
+            "965".into(),
+            RtcCreateAppMediaSessionRequest {
+                room_id: "room-default".into(),
+                media_mode: RtcMediaSessionMode::Video,
+                provider_profile_id: Some(profile.id),
+                provider: Some("volcengine".into()),
+                region: None,
+                recording_requested: false,
+                metadata: serde_json::json!({}),
+                idempotency_key: None,
+            },
+        )
+        .await
+        .expect("media session should create");
+    service
+        .issue_participant_credential(
+            "963".into(),
+            Some("964".into()),
+            "965".into(),
+            RtcIssueParticipantCredentialRequest {
+                media_session_id: session.id.clone(),
+                participant_id: "participant-room".into(),
+                idempotency_key: None,
+            },
+        )
+        .await
+        .expect("participant credential should issue");
+    let context = credential_context
+        .lock()
+        .expect("credential context capture lock")
+        .clone()
+        .expect("provider should receive a credential context");
+    assert_eq!(
+        context.room_id.as_deref(),
+        Some(session.room_id.as_str()),
+        "provider token signing must use the media session room id, not the session id"
+    );
+}
+
+#[tokio::test]
 async fn product_service_configures_provider_capabilities_with_backend_keys() {
     let registry = RtcProviderPluginRegistry::new()
         .with_provider(Arc::new(FakeProvider::new("acme", true)))
@@ -4941,6 +5002,7 @@ struct FakeProvider {
 struct ContextRecordingProvider {
     inner: FakeProvider,
     export_request: Arc<Mutex<Option<RtcRecordingArtifactExportRequest>>>,
+    credential_context: Arc<Mutex<Option<RtcParticipantCredentialContext>>>,
     query_context: Arc<Mutex<Option<RtcParticipantCredentialContext>>>,
 }
 
@@ -5552,8 +5614,17 @@ impl ContextRecordingProvider {
         Self {
             inner: FakeProvider::new(provider, true),
             export_request,
+            credential_context: Arc::new(Mutex::new(None)),
             query_context: Arc::new(Mutex::new(None)),
         }
+    }
+
+    fn with_credential_context_capture(
+        mut self,
+        credential_context: Arc<Mutex<Option<RtcParticipantCredentialContext>>>,
+    ) -> Self {
+        self.credential_context = credential_context;
+        self
     }
 
     fn with_query_context_capture(
@@ -5592,6 +5663,12 @@ impl RtcProviderPort for ContextRecordingProvider {
         participant_id: &str,
         context: Option<&sdkwork_communication_rtc_service::RtcParticipantCredentialContext>,
     ) -> Result<RtcParticipantCredential, RtcContractError> {
+        if let Some(context) = context {
+            self.credential_context
+                .lock()
+                .expect("credential context capture lock")
+                .replace(context.clone());
+        }
         self.inner
             .issue_participant_credential(tenant_id, rtc_session_id, participant_id, context)
     }

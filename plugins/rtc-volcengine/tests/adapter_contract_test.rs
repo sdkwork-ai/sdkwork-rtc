@@ -604,6 +604,7 @@ fn test_volcengine_active_query_uses_profile_credential_context() {
     })
     .with_open_api_executor(executor.clone());
     let context = RtcParticipantCredentialContext {
+        room_id: None,
         provider_app_id: Some("volc-profile-app".into()),
         signing_secret: None,
         credential_ttl_seconds: None,

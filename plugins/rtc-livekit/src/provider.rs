@@ -126,11 +126,14 @@ impl RtcProviderPort for LivekitRtcProvider {
         participant_id: &str,
         context: Option<&RtcParticipantCredentialContext>,
     ) -> Result<RtcParticipantCredential, RtcContractError> {
+        let room_id = context
+            .map(|context| context.resolve_room_id(rtc_session_id))
+            .unwrap_or(rtc_session_id);
         let config = self.effective_config(context);
         if Self::signing_configured(&config) {
             let issued_at = issued_at_unix_seconds();
             let (credential, expire_at) =
-                generate_livekit_rtc_token(&config, rtc_session_id, participant_id, issued_at)?;
+                generate_livekit_rtc_token(&config, room_id, participant_id, issued_at)?;
             return Ok(RtcParticipantCredential {
                 tenant_id: tenant_id.into(),
                 rtc_session_id: rtc_session_id.into(),

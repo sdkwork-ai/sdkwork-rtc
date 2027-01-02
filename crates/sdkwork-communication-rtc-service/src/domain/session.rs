@@ -74,6 +74,10 @@ pub struct RtcParticipantCredential {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct RtcParticipantCredentialContext {
     pub provider_app_id: Option<String>,
+    /// Provider room/channel identifier for participant token binding. The
+    /// runtime resolves this from the media session room so provider tokens
+    /// match the room the client joins.
+    pub room_id: Option<String>,
     /// Primary credential used for participant token signing (App Key /
     /// SDK Secret Key / App Certificate / API Secret).
     pub signing_secret: Option<String>,
@@ -97,6 +101,14 @@ impl RtcParticipantCredentialContext {
 
     pub fn merge_ttl(&self, current: u32) -> u32 {
         self.credential_ttl_seconds.unwrap_or(current)
+    }
+
+    pub fn resolve_room_id<'a>(&'a self, fallback: &'a str) -> &'a str {
+        self.room_id
+            .as_deref()
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+            .unwrap_or(fallback)
     }
 
     pub fn merge_api_credential_id<'a>(&'a self, current: &'a Option<String>) -> Option<String> {
