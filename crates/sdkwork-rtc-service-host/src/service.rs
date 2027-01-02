@@ -589,7 +589,7 @@ impl RtcProductService {
 
             let status_filter = parse_media_session_status_filter(request.status.as_deref())
                 .map_err(RtcAppApiError::BadRequest)?;
-            let created_after = request
+            let created_after_age_ms = request
                 .created_after
                 .as_deref()
                 .map(str::trim)
@@ -597,7 +597,7 @@ impl RtcProductService {
                 .map(|raw| {
                     sdkwork_communication_rtc_service::validate_rfc3339_datetime(raw)
                         .map_err(RtcAppApiError::BadRequest)?;
-                    sdkwork_utils_rust::parse_datetime(raw, None)
+                    sdkwork_communication_rtc_service::rfc3339_age_ms(raw)
                         .ok_or_else(|| RtcAppApiError::BadRequest("invalid created_after".into()))
                 })
                 .transpose()?;
@@ -620,12 +620,12 @@ impl RtcProductService {
                             .as_ref()
                             .is_none_or(|status| &session.status == status)
                         && owner_filter.is_none_or(|owner| session.owner_user_id == owner)
-                        && created_after.is_none_or(|cutoff| {
+                        && created_after_age_ms.is_none_or(|cutoff_age_ms| {
                             session
                                 .started_at
                                 .as_deref()
-                                .and_then(|value| sdkwork_utils_rust::parse_datetime(value, None))
-                                .is_some_and(|started| started >= cutoff)
+                                .and_then(sdkwork_communication_rtc_service::rfc3339_age_ms)
+                                .is_some_and(|age_ms| age_ms <= cutoff_age_ms)
                         })
                 })
                 .cloned()

@@ -124,6 +124,7 @@ fn test_aliyun_rtc_provider_implements_contract_surface() {
 fn test_aliyun_rtc_provider_issues_signed_token_when_credentials_configured() {
     let provider = AliyunRtcProvider::new(AliyunRtcProviderConfig {
         access_endpoint: "wss://rtc.aliyun.local/session".into(),
+        api_endpoint: "https://rtc.aliyun.local/openapi".into(),
         region: "cn-shanghai".into(),
         app_id: Some("aliyun-app-id".into()),
         app_key: Some("aliyun-app-key".into()),

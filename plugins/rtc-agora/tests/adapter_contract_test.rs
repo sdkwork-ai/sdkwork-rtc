@@ -126,6 +126,7 @@ fn test_agora_rtc_provider_implements_contract_surface() {
 fn test_agora_rtc_provider_issues_signed_token_when_credentials_configured() {
     let provider = AgoraRtcProvider::new(AgoraRtcProviderConfig {
         access_endpoint: "wss://rtc.agora.local/session".into(),
+        api_endpoint: "https://rtc.agora.local/openapi".into(),
         region: "global".into(),
         app_id: Some("agora-app-id".into()),
         app_certificate: Some("agora-app-cert".into()),
