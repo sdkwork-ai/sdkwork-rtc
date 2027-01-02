@@ -1226,6 +1226,13 @@ impl RtcProductService {
                     .get(cache_key.as_str())
                     .cloned()
             } {
+                ensure_participant_credential_idempotency_matches(
+                    &cached,
+                    tenant_id.as_str(),
+                    request.media_session_id.as_str(),
+                    request.participant_id.as_str(),
+                    idempotency_key,
+                )?;
                 return Ok(cached);
             }
             let payload_hash = participant_credential_issue_idempotency_payload_hash(
@@ -1270,20 +1277,42 @@ impl RtcProductService {
                             .get(cache_key.as_str())
                             .cloned()
                     } {
+                        ensure_participant_credential_idempotency_matches(
+                            &cached,
+                            tenant_id.as_str(),
+                            request.media_session_id.as_str(),
+                            request.participant_id.as_str(),
+                            idempotency_key,
+                        )?;
                         return Ok(cached);
                     }
-                    if let Some(credential) = participant_credential_from_idempotency_response(
-                        existing.response_json.as_str(),
-                    ) {
-                        let mut state = self.state.lock().expect("rtc product state lock");
-                        state
-                            .credential_idempotency
-                            .insert(cache_key, credential.clone());
-                        return Ok(credential);
-                    }
                     if !existing.response_json.trim().is_empty() {
+                        if let Some(credential) = participant_credential_from_idempotency_response(
+                            existing.response_json.as_str(),
+                        ) {
+                            ensure_participant_credential_idempotency_matches(
+                                &credential,
+                                tenant_id.as_str(),
+                                request.media_session_id.as_str(),
+                                request.participant_id.as_str(),
+                                idempotency_key,
+                            )?;
+                            let mut state = self.state.lock().expect("rtc product state lock");
+                            state
+                                .credential_idempotency
+                                .insert(cache_key, credential.clone());
+                            return Ok(credential);
+                        }
                         return Err(RtcAppApiError::Conflict(
                             "RTC participant credential idempotency key is already in use"
+                                .to_string(),
+                        ));
+                    }
+                    if rfc3339_age_ms(existing.created_at.as_str())
+                        .is_some_and(|age_ms| age_ms < 60_000)
+                    {
+                        return Err(RtcAppApiError::Conflict(
+                            "RTC participant credential issuance is already in progress for this idempotency key; retry shortly"
                                 .to_string(),
                         ));
                     }
@@ -3342,6 +3371,19 @@ impl RtcProductService {
                 }
                 None => None,
             };
+            let requested_provider_app_id =
+                normalized_optional_string(request.provider_app_id.as_deref());
+            if let (Some(linked), Some(requested)) = (
+                linked_provider_app_id.as_deref(),
+                requested_provider_app_id.as_deref(),
+            ) && linked != requested
+            {
+                return Err(RtcBackendApiError::BadRequest(format!(
+                    "RTC provider profile providerAppId {} does not match linked application providerApplicationId {}",
+                    requested, linked
+                )));
+            }
+            let provider_app_id = linked_provider_app_id.or(requested_provider_app_id);
             let profile = RtcProviderProfile {
                 id: id.clone(),
                 tenant_id,
@@ -3355,10 +3397,7 @@ impl RtcProductService {
                 environment: profile_environment,
                 region: request.region,
                 provider_application_id,
-                provider_app_id: non_empty_optional(request.provider_app_id.as_deref())
-                    .then_some(request.provider_app_id)
-                    .flatten()
-                    .or(linked_provider_app_id),
+                provider_app_id,
                 endpoint: request.endpoint,
                 credential_ref: request.credential_ref,
                 credential_fingerprint: existing_profile
@@ -9790,6 +9829,24 @@ fn participant_credential_idempotency_cache_key(
     idempotency_key: &str,
 ) -> String {
     format!("credential:{tenant_id}:{organization_id}:{idempotency_key}")
+}
+
+fn ensure_participant_credential_idempotency_matches(
+    credential: &RtcParticipantCredential,
+    tenant_id: &str,
+    media_session_id: &str,
+    participant_id: &str,
+    idempotency_key: &str,
+) -> Result<(), RtcAppApiError> {
+    if credential.tenant_id == tenant_id
+        && credential.rtc_session_id == media_session_id
+        && credential.participant_id == participant_id
+    {
+        return Ok(());
+    }
+    Err(RtcAppApiError::Conflict(format!(
+        "RTC participant credential idempotency key `{idempotency_key}` is already in use with a different request payload"
+    )))
 }
 
 fn participant_credential_idempotency_response_json(

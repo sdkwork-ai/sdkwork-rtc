@@ -186,6 +186,182 @@ async fn product_service_rejects_idempotent_create_replay_with_payload_mismatch(
 }
 
 #[tokio::test]
+async fn product_service_credential_idempotency_rejects_payload_mismatch() {
+    let registry = RtcProviderPluginRegistry::new()
+        .with_provider(Arc::new(FakeProvider::new("acme", true)))
+        .expect("acme provider should register");
+    let service = test_rtc_service(registry).seed_default_room("630", "631", "632");
+    let session = service
+        .create_media_session(
+            "630".into(),
+            Some("631".into()),
+            "632".into(),
+            RtcCreateAppMediaSessionRequest {
+                room_id: "room-default".into(),
+                media_mode: RtcMediaSessionMode::Video,
+                provider_profile_id: None,
+                provider: None,
+                region: None,
+                recording_requested: false,
+                metadata: serde_json::json!({}),
+                idempotency_key: None,
+            },
+        )
+        .await
+        .expect("media session should create");
+    let request = RtcIssueParticipantCredentialRequest {
+        media_session_id: session.id.clone(),
+        participant_id: "participant-idempotent".into(),
+        idempotency_key: Some("credential-once".into()),
+    };
+    let first = service
+        .issue_participant_credential(
+            "630".into(),
+            Some("631".into()),
+            "632".into(),
+            request.clone(),
+        )
+        .await
+        .expect("credential should issue");
+    let replay = service
+        .issue_participant_credential("630".into(), Some("631".into()), "632".into(), request)
+        .await
+        .expect("identical replay should return cached credential");
+    assert_eq!(first.credential, replay.credential);
+
+    let mismatched = service
+        .issue_participant_credential(
+            "630".into(),
+            Some("631".into()),
+            "632".into(),
+            RtcIssueParticipantCredentialRequest {
+                media_session_id: session.id,
+                participant_id: "participant-other".into(),
+                idempotency_key: Some("credential-once".into()),
+            },
+        )
+        .await
+        .expect_err("credential idempotency key must not be reused with another participant");
+    assert!(
+        matches!(mismatched, RtcAppApiError::Conflict(message) if message.contains("different request payload")),
+        "expected payload mismatch conflict, got {mismatched:?}"
+    );
+}
+
+#[tokio::test]
+async fn product_service_credential_idempotency_rejects_in_progress_and_mismatched_persisted_claims()
+ {
+    let persistence = Arc::new(RecordingPersistence::default());
+    let registry = RtcProviderPluginRegistry::new()
+        .with_provider(Arc::new(FakeProvider::new("acme", true)))
+        .expect("acme provider should register");
+    let service = test_rtc_service(registry)
+        .with_persistence(persistence.clone())
+        .seed_default_room("640", "641", "642");
+    let session = service
+        .create_media_session(
+            "640".into(),
+            Some("641".into()),
+            "642".into(),
+            RtcCreateAppMediaSessionRequest {
+                room_id: "room-default".into(),
+                media_mode: RtcMediaSessionMode::Video,
+                provider_profile_id: None,
+                provider: None,
+                region: None,
+                recording_requested: false,
+                metadata: serde_json::json!({}),
+                idempotency_key: None,
+            },
+        )
+        .await
+        .expect("media session should create");
+    let stored_key =
+        sdkwork_communication_rtc_service::participant_credential_issue_idempotency_key(
+            "640",
+            "641",
+            "credential-persisted",
+        );
+    let payload_hash =
+        sdkwork_communication_rtc_service::participant_credential_issue_idempotency_payload_hash(
+            session.id.as_str(),
+            "participant-one",
+        );
+    let record_id = sdkwork_communication_rtc_service::media_session_idempotency_record_id(
+        "640",
+        "641",
+        stored_key.as_str(),
+    );
+    persistence
+        .idempotency_records
+        .lock()
+        .expect("recording persistence lock")
+        .push(RtcMediaSessionIdempotencyRecord {
+            id: record_id.clone(),
+            tenant_id: "640".into(),
+            organization_id: "641".into(),
+            idempotency_key: stored_key.clone(),
+            media_session_id: session.id.clone(),
+            payload_hash: payload_hash.clone(),
+            response_json: String::new(),
+            created_at: sdkwork_communication_rtc_service::utc_now_rfc3339_millis(),
+        });
+    let in_progress = service
+        .issue_participant_credential(
+            "640".into(),
+            Some("641".into()),
+            "642".into(),
+            RtcIssueParticipantCredentialRequest {
+                media_session_id: session.id.clone(),
+                participant_id: "participant-one".into(),
+                idempotency_key: Some("credential-persisted".into()),
+            },
+        )
+        .await
+        .expect_err("in-progress persisted credential claim must conflict");
+    assert!(
+        matches!(in_progress, RtcAppApiError::Conflict(message) if message.contains("already in progress")),
+        "expected in-progress conflict, got {in_progress:?}"
+    );
+
+    {
+        let mut records = persistence
+            .idempotency_records
+            .lock()
+            .expect("recording persistence lock");
+        let existing = records
+            .iter_mut()
+            .find(|record| record.id == record_id)
+            .expect("record");
+        existing.response_json = serde_json::to_string(&RtcParticipantCredential {
+            tenant_id: "640".into(),
+            rtc_session_id: session.id.clone(),
+            participant_id: "participant-one".into(),
+            credential: "token-participant-one".into(),
+            expires_at: "2099-01-01T00:00:00.000Z".into(),
+        })
+        .expect("credential json");
+    }
+    let mismatched = service
+        .issue_participant_credential(
+            "640".into(),
+            Some("641".into()),
+            "642".into(),
+            RtcIssueParticipantCredentialRequest {
+                media_session_id: session.id,
+                participant_id: "participant-other".into(),
+                idempotency_key: Some("credential-persisted".into()),
+            },
+        )
+        .await
+        .expect_err("persisted credential claim must reject payload mismatch");
+    assert!(
+        matches!(mismatched, RtcAppApiError::Conflict(message) if message.contains("different request payload")),
+        "expected payload mismatch conflict, got {mismatched:?}"
+    );
+}
+
+#[tokio::test]
 async fn product_service_runs_rtc_flows_through_registered_provider_plugins() {
     let registry = RtcProviderPluginRegistry::new()
         .with_provider(Arc::new(FakeProvider::new("acme", true)))
@@ -3588,6 +3764,56 @@ async fn product_service_rejects_provider_profile_identity_changes() {
     assert!(
         matches!(rejected_code_update, Err(RtcBackendApiError::BadRequest(message)) if message.contains("profile code cannot be changed")),
         "provider profile update must not change code identity"
+    );
+}
+
+#[tokio::test]
+async fn product_service_rejects_profile_provider_app_id_mismatch_with_linked_application() {
+    let registry = RtcProviderPluginRegistry::new()
+        .with_provider(Arc::new(FakeProvider::new("acme", true)))
+        .expect("acme provider should register");
+    let service = test_rtc_service(registry);
+    let account = service
+        .create_provider_account(
+            "925".into(),
+            Some("926".into()),
+            "927".into(),
+            provider_account_command("acme"),
+        )
+        .await
+        .expect("provider account should create");
+    let application = service
+        .create_provider_application(
+            "925".into(),
+            Some("926".into()),
+            "927".into(),
+            account.id,
+            provider_application_command("acme", "acme_app_id"),
+        )
+        .await
+        .expect("provider application should create");
+
+    let mut mismatched = provider_profile_command("acme", "default", true, 0);
+    mismatched.provider_application_id = Some(application.id.clone());
+    mismatched.provider_app_id = Some("different-acme-app-id".into());
+    let rejected = service
+        .create_provider_profile("925".into(), Some("926".into()), "927".into(), mismatched)
+        .await;
+    assert!(
+        matches!(rejected, Err(RtcBackendApiError::BadRequest(message)) if message.contains("does not match linked application")),
+        "linked provider profile must not claim a different provider application id"
+    );
+
+    let mut linked = provider_profile_command("acme", "linked", false, 10);
+    linked.provider_application_id = Some(application.id.clone());
+    linked.provider_app_id = None;
+    let profile = service
+        .create_provider_profile("925".into(), Some("926".into()), "927".into(), linked)
+        .await
+        .expect("linked profile should derive providerAppId from application");
+    assert_eq!(
+        profile.provider_app_id.as_deref(),
+        Some(application.provider_application_id.as_str())
     );
 }
 
