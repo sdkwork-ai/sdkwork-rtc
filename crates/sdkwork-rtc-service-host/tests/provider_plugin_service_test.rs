@@ -7367,3 +7367,130 @@ async fn product_service_reconciles_provider_ended_drift_via_active_query() {
         Some(RtcMediaSessionEndSource::ProviderStateSync)
     );
 }
+
+#[tokio::test]
+async fn product_service_scopes_participants_by_session_and_returns_live_participants() {
+    let registry = RtcProviderPluginRegistry::new()
+        .with_provider(Arc::new(FakeProvider::new("acme", true)))
+        .expect("acme provider should register");
+    let service = test_rtc_service(registry).seed_default_room("930", "931", "932");
+    let first_session = service
+        .create_media_session(
+            "930".into(),
+            Some("931".into()),
+            "932".into(),
+            RtcCreateAppMediaSessionRequest {
+                room_id: "room-default".into(),
+                media_mode: RtcMediaSessionMode::Video,
+                provider_profile_id: None,
+                provider: None,
+                region: None,
+                recording_requested: false,
+                metadata: serde_json::json!({}),
+                idempotency_key: None,
+            },
+        )
+        .await
+        .expect("first media session should create");
+    let second_session = service
+        .create_media_session(
+            "930".into(),
+            Some("931".into()),
+            "932".into(),
+            RtcCreateAppMediaSessionRequest {
+                room_id: "room-default".into(),
+                media_mode: RtcMediaSessionMode::Video,
+                provider_profile_id: None,
+                provider: None,
+                region: None,
+                recording_requested: false,
+                metadata: serde_json::json!({ "second": true }),
+                idempotency_key: None,
+            },
+        )
+        .await
+        .expect("second media session should create");
+    for session_id in [first_session.id.as_str(), second_session.id.as_str()] {
+        service
+            .issue_participant_credential(
+                "930".into(),
+                Some("931".into()),
+                "932".into(),
+                RtcIssueParticipantCredentialRequest {
+                    media_session_id: session_id.to_string(),
+                    participant_id: "shared-participant".into(),
+                    idempotency_key: None,
+                },
+            )
+            .await
+            .expect("participant credential should issue");
+    }
+    for session in [&first_session, &second_session] {
+        let loaded = RtcAppApiService::retrieve_media_session(
+            &service,
+            "930".into(),
+            Some("931".into()),
+            session.id.clone(),
+        )
+        .await
+        .expect("media session should be readable");
+        assert_eq!(
+            loaded
+                .participants
+                .iter()
+                .map(|participant| (participant.session_id.as_str(), participant.id.as_str()))
+                .collect::<Vec<_>>(),
+            vec![(session.id.as_str(), "shared-participant")],
+            "session {} must expose only its own participant even when ids collide",
+            session.id
+        );
+    }
+
+    service
+        .issue_participant_credential(
+            "930".into(),
+            Some("931".into()),
+            "932".into(),
+            RtcIssueParticipantCredentialRequest {
+                media_session_id: first_session.id.clone(),
+                participant_id: "shared-participant-renamed".into(),
+                idempotency_key: None,
+            },
+        )
+        .await
+        .expect("renamed participant credential should issue");
+    let renamed = RtcAppApiService::retrieve_media_session(
+        &service,
+        "930".into(),
+        Some("931".into()),
+        first_session.id.clone(),
+    )
+    .await
+    .expect("media session should be readable");
+    assert_eq!(
+        renamed
+            .participants
+            .iter()
+            .map(|participant| participant.id.as_str())
+            .collect::<Vec<_>>(),
+        vec!["shared-participant-renamed"],
+        "a session+user identity must replace its previous participant row"
+    );
+    let other = RtcAppApiService::retrieve_media_session(
+        &service,
+        "930".into(),
+        Some("931".into()),
+        second_session.id.clone(),
+    )
+    .await
+    .expect("second media session should be readable");
+    assert_eq!(
+        other
+            .participants
+            .iter()
+            .map(|participant| participant.id.as_str())
+            .collect::<Vec<_>>(),
+        vec!["shared-participant"],
+        "renaming a participant in one session must not affect another session"
+    );
+}

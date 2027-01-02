@@ -161,9 +161,10 @@ impl RtcProductService {
             state.session_versions.insert(session_id, version);
         }
         for participant in snapshot.media_participants {
-            state
-                .participants
-                .insert(participant.id.clone(), participant);
+            state.participants.insert(
+                participant_state_key(participant.session_id.as_str(), participant.id.as_str()),
+                participant,
+            );
         }
         for track in snapshot.media_tracks {
             state.tracks.insert(track.id.clone(), track);
@@ -759,7 +760,7 @@ impl RtcProductService {
                                     })
                         })
                 })
-                .cloned()
+                .map(|session| session_with_participants(&state, session.clone()))
                 .collect::<Vec<_>>();
             let window = paginate_app_list(
                 items,
@@ -1393,9 +1394,14 @@ impl RtcProductService {
                 leave_reason: None,
                 last_seen_at: Some(now.clone()),
             };
-            state
-                .participants
-                .insert(participant.id.clone(), participant.clone());
+            let participant_user_id = participant.user_id.clone();
+            state.participants.retain(|_, existing| {
+                !(existing.session_id == session.id && existing.user_id == participant_user_id)
+            });
+            state.participants.insert(
+                participant_state_key(session.id.as_str(), participant.id.as_str()),
+                participant.clone(),
+            );
             let tracks = participant_media_tracks(
                 session.id.as_str(),
                 participant.id.as_str(),
@@ -4786,9 +4792,10 @@ impl RtcProductService {
         {
             let mut state = self.state.lock().expect("rtc product state lock");
             for participant in &session.participants {
-                state
-                    .participants
-                    .insert(participant.id.clone(), participant.clone());
+                state.participants.insert(
+                    participant_state_key(participant.session_id.as_str(), participant.id.as_str()),
+                    participant.clone(),
+                );
             }
             state.sessions.insert(session.id.clone(), session.clone());
         }
@@ -4829,7 +4836,8 @@ impl RtcProductService {
                 }
             }
         }
-        Ok(session)
+        let state = self.state.lock().expect("rtc product state lock");
+        Ok(session_with_participants(&state, session))
     }
 
     async fn get_or_load_provider_account(
@@ -5120,7 +5128,7 @@ impl RtcProductService {
                 session.tenant_id == tenant_id
                     && organization_matches(&session.organization_id, organization_id)
             })
-            .cloned()
+            .map(|session| session_with_participants(&state, session.clone()))
             .ok_or_else(|| {
                 RtcProductError::NotFound(format!(
                     "RTC media session not found: {media_session_id}"
@@ -5686,9 +5694,9 @@ impl RtcProductService {
                 })
                 .map(|participant| participant.id.clone())
                 .unwrap_or_else(|| participant_id.to_string());
-            let participant = if let Some(stored) =
-                state.participants.get_mut(resolved_participant_id.as_str())
-            {
+            let participant = if let Some(stored) = state.participants.get_mut(
+                participant_state_key(media_session_id, resolved_participant_id.as_str()).as_str(),
+            ) {
                 if stored.state != RtcParticipantState::Joined {
                     stored.state = RtcParticipantState::Joined;
                     stored.joined_at = Some(record.received_at.clone());
@@ -5718,9 +5726,15 @@ impl RtcProductService {
                     leave_reason: None,
                     last_seen_at: Some(record.received_at.clone()),
                 };
-                state
-                    .participants
-                    .insert(participant.id.clone(), participant.clone());
+                let participant_user_id = participant.user_id.clone();
+                state.participants.retain(|_, existing| {
+                    !(existing.session_id == media_session_id
+                        && existing.user_id == participant_user_id)
+                });
+                state.participants.insert(
+                    participant_state_key(media_session_id, participant.id.as_str()),
+                    participant.clone(),
+                );
                 participant
             };
             let joined_count = state
@@ -5808,9 +5822,9 @@ impl RtcProductService {
                 })
                 .map(|participant| participant.id.clone())
                 .unwrap_or_else(|| participant_id.to_string());
-            let participant = if let Some(stored) =
-                state.participants.get_mut(resolved_participant_id.as_str())
-            {
+            let participant = if let Some(stored) = state.participants.get_mut(
+                participant_state_key(media_session_id, resolved_participant_id.as_str()).as_str(),
+            ) {
                 if stored.state != RtcParticipantState::Left {
                     stored.state = RtcParticipantState::Left;
                     stored.left_at = Some(record.received_at.clone());
@@ -5839,9 +5853,15 @@ impl RtcProductService {
                     leave_reason: Some(record.event_type.clone()),
                     last_seen_at: Some(record.received_at.clone()),
                 };
-                state
-                    .participants
-                    .insert(participant.id.clone(), participant.clone());
+                let participant_user_id = participant.user_id.clone();
+                state.participants.retain(|_, existing| {
+                    !(existing.session_id == media_session_id
+                        && existing.user_id == participant_user_id)
+                });
+                state.participants.insert(
+                    participant_state_key(media_session_id, participant.id.as_str()),
+                    participant.clone(),
+                );
                 participant
             };
             let joined_count = state
@@ -10127,6 +10147,29 @@ fn session_reconcile_env_u64(name: &str, default_value: u64) -> u64 {
         .ok()
         .and_then(|value| value.trim().parse::<u64>().ok())
         .unwrap_or(default_value)
+}
+
+fn participant_state_key(session_id: &str, participant_id: &str) -> String {
+    format!("{session_id}\u{1f}{participant_id}")
+}
+
+fn session_with_participants(
+    state: &RtcProductState,
+    mut session: RtcMediaSession,
+) -> RtcMediaSession {
+    let mut participants = state
+        .participants
+        .values()
+        .filter(|participant| participant.session_id == session.id)
+        .cloned()
+        .collect::<Vec<_>>();
+    participants.sort_by(|left, right| {
+        left.joined_at
+            .cmp(&right.joined_at)
+            .then_with(|| left.id.cmp(&right.id))
+    });
+    session.participants = participants;
+    session
 }
 
 fn participant_media_tracks(

@@ -190,7 +190,10 @@ impl RtcPostgresPersistencePort {
             self.media_sessions
                 .upsert_media_participant_with(
                     &mut **tx,
-                    stable_numeric_id("media_participant", &participant.id),
+                    stable_numeric_id(
+                        "media_participant",
+                        &format!("{}:{}", participant.session_id, participant.id),
+                    ),
                     tenant_id,
                     organization_id,
                     participant,
