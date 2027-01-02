@@ -3125,6 +3125,74 @@ async fn product_service_records_completion_from_provider_room_ended_webhook() {
 }
 
 #[tokio::test]
+async fn product_service_close_after_restart_keeps_lazily_loaded_participants_in_completion() {
+    let persistence = Arc::new(RecordingPersistence::default());
+    let registry = || {
+        RtcProviderPluginRegistry::new()
+            .with_provider(Arc::new(FakeProvider::new("acme", true)))
+            .expect("acme provider should register")
+    };
+    let first_service = test_rtc_service(registry())
+        .with_persistence(persistence.clone())
+        .seed_default_room("760", "761", "762");
+    let session = first_service
+        .create_media_session(
+            "760".into(),
+            Some("761".into()),
+            "762".into(),
+            RtcCreateAppMediaSessionRequest {
+                room_id: "room-default".into(),
+                media_mode: RtcMediaSessionMode::Video,
+                provider_profile_id: None,
+                provider: None,
+                region: None,
+                recording_requested: false,
+                metadata: serde_json::json!({}),
+                idempotency_key: None,
+            },
+        )
+        .await
+        .expect("media session should create");
+    first_service
+        .issue_participant_credential(
+            "760".into(),
+            Some("761".into()),
+            "762".into(),
+            RtcIssueParticipantCredentialRequest {
+                media_session_id: session.id.clone(),
+                participant_id: "participant-guest".into(),
+                idempotency_key: None,
+            },
+        )
+        .await
+        .expect("participant credential should issue");
+
+    let second_service = test_rtc_service(registry()).with_persistence(persistence.clone());
+    let closed = second_service
+        .close_media_session(
+            "760".into(),
+            Some("761".into()),
+            "762".into(),
+            session.id.clone(),
+            RtcCloseMediaSessionRequest {
+                reason: Some("restart-close".into()),
+            },
+        )
+        .await
+        .expect("session should close on a fresh service instance");
+    assert_eq!(closed.status, RtcMediaSessionStatus::Ended);
+    let completion = RtcAppApiService::retrieve_media_session_completion_record(
+        &second_service,
+        "760".into(),
+        Some("761".into()),
+        session.id.clone(),
+    )
+    .await
+    .expect("completion record should exist after restart close");
+    assert_eq!(completion.participant_count, 1);
+}
+
+#[tokio::test]
 async fn product_service_retrieves_persisted_session_completion_artifact_and_query_after_restart() {
     let persistence = Arc::new(RecordingPersistence::default());
     let registry = || {
@@ -4790,8 +4858,13 @@ impl RtcPersistencePort for RecordingPersistence {
         media_session_id: &'a str,
     ) -> RtcPersistenceFuture<'a, Option<sdkwork_communication_rtc_service::RtcMediaSession>> {
         Box::pin(async move {
-            Ok(self
-                .batches()
+            let batches = self.batches();
+            let participants = batches
+                .iter()
+                .flat_map(|batch| batch.media_participants.iter().cloned())
+                .filter(|participant| participant.session_id == media_session_id)
+                .collect::<Vec<_>>();
+            Ok(batches
                 .into_iter()
                 .flat_map(|batch| batch.media_sessions)
                 .filter(|session| {
@@ -4799,7 +4872,11 @@ impl RtcPersistencePort for RecordingPersistence {
                         && session.tenant_id == tenant_id
                         && session.organization_id == organization_id
                 })
-                .last())
+                .last()
+                .map(|mut session| {
+                    session.participants = participants;
+                    session
+                }))
         })
     }
 

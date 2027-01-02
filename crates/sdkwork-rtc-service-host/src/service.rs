@@ -4417,6 +4417,11 @@ impl RtcProductService {
         }
         {
             let mut state = self.state.lock().expect("rtc product state lock");
+            for participant in &session.participants {
+                state
+                    .participants
+                    .insert(participant.id.clone(), participant.clone());
+            }
             state.sessions.insert(session.id.clone(), session.clone());
         }
         if self.persistence_enabled {
