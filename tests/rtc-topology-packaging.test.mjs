@@ -47,7 +47,7 @@ test("server packaging assets referenced by package-server.mjs exist", () => {
     "deployments/templates/server.env.example",
     "etc/examples/rtc-runtime.env.example",
     "etc/topology/cloud.production.env",
-    "deployments/systemd/sdkwork-api-rtc-standalone-gateway.service",
+    "deployments/systemd/sdkwork-rtc-standalone-gateway.service",
     "deployments/systemd/sdkwork-rtc-reconcile.service",
     "deployments/systemd/sdkwork-rtc-reconcile.timer",
     "database/database.manifest.json",
