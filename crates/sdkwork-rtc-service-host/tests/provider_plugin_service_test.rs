@@ -3898,6 +3898,28 @@ async fn product_service_fails_closed_when_profile_linked_application_is_missing
         matches!(rejected, RtcAppApiError::Unavailable(ref message) if message.contains("inactive provider application or account")),
         "expected inactive linked application rejection, got {rejected:?}"
     );
+    let verification = RtcBackendApiService::verify_provider_profile(
+        &reader,
+        "923".into(),
+        Some("924".into()),
+        "925".into(),
+        profile.id,
+        sdkwork_communication_rtc_service::RtcProviderProfileVerifyRequest {
+            query_kind: sdkwork_communication_rtc_service::RtcProviderProfileVerifyKind::Full,
+            timeout_ms: Some(3_000),
+        },
+    )
+    .await
+    .expect("provider profile verification should return failed scope check");
+    assert_eq!(
+        verification.status,
+        sdkwork_communication_rtc_service::RtcProviderHealthStatus::Unhealthy
+    );
+    assert!(verification.checks.iter().any(|check| {
+        check.name == "provider_application_scope"
+            && check.status
+                == sdkwork_communication_rtc_service::RtcProviderProfileVerifyCheckStatus::Failed
+    }));
 }
 
 #[tokio::test]
