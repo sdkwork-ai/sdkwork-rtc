@@ -1,9 +1,14 @@
 import { useMemo } from "react";
 import { AdminLayout } from "@sdkwork/rtc-pc-admin-shell";
 import { RtcAdminCenterWorkspace } from "@sdkwork/rtc-pc-admin-core";
+import { initRtcAdminI18n } from "@sdkwork/rtc-pc-admin-core/i18n";
 
 import { AuthGate } from "./AuthGate";
 import { createAdminServices } from "./bootstrap/adminServices";
+
+// Standalone admin route: initialize the admin i18n catalog only inside the
+// lazy admin boundary so public RTC routes never download admin messages.
+initRtcAdminI18n();
 
 interface AdminAppProps {
   route: string;
