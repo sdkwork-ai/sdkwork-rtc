@@ -14,7 +14,7 @@ void main() {
           role: 'rtc_token_signing',
           label: 'RTC Token Signing',
           description: 'Token issuing credential',
-          fields: const [
+          fields: [
             ConfigFieldSchema(
               key: 'credentialRef',
               label: 'App Key',
@@ -28,7 +28,7 @@ void main() {
           role: 'open_api_signing',
           label: 'OpenAPI Signing',
           description: 'Access key pair',
-          fields: const [
+          fields: [
             ConfigFieldSchema(
               key: 'credentialRef',
               label: 'Access Key ID',
@@ -49,7 +49,7 @@ void main() {
           role: 'webhook_signing',
           label: 'Webhook Signing',
           description: 'Webhook secret',
-          fields: const [
+          fields: [
             ConfigFieldSchema(
               key: 'credentialRef',
               label: 'Webhook Secret',
@@ -61,14 +61,14 @@ void main() {
         ),
       ],
       profileFields: const [],
-      optionalCapabilities: const [
+      optionalCapabilities: [
         'recording',
         'artifact',
         'screen-share',
         'cloud-mix',
         'provider.active-query',
       ],
-      requiredCapabilities: const [
+      requiredCapabilities: [
         'session',
         'credential',
         'provider.webhook',

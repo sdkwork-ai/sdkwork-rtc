@@ -4,6 +4,7 @@ import 'package:sdkwork_rtc_backend_sdk/sdkwork_rtc_backend_sdk.dart'
 import '../admin_sdk_mapper.dart';
 import '../backend_rtc_client.dart';
 import '../models/provider_query_jobs.dart';
+import '../utils/idempotency.dart';
 
 class ProviderQueryJobService {
   final SdkworkBackendClient _client;
@@ -13,6 +14,7 @@ class ProviderQueryJobService {
   Future<ProviderQueryJob> create(ProviderQueryJobCreateCommand command) async {
     final response = await _client.rtcProviderQueryJobs.create(
       generated.RtcProviderQueryJobCreateRequest.fromJson(command.toJson()),
+      newAdminIdempotencyKey('provider-query-job-create'),
     );
     return ProviderQueryJob.fromJson(
       backendResponseEntity(response, 'Provider query job create failed'),

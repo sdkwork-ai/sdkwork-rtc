@@ -4,6 +4,7 @@ import 'package:sdkwork_rtc_backend_sdk/sdkwork_rtc_backend_sdk.dart'
 import '../admin_sdk_mapper.dart';
 import '../backend_rtc_client.dart';
 import '../models/provider_credential.dart';
+import '../utils/idempotency.dart';
 
 class ProviderCredentialService {
   final SdkworkBackendClient _client;
@@ -32,6 +33,7 @@ class ProviderCredentialService {
         .rtcProviderApplicationsCredentialsCreate(
       applicationId,
       generated.RtcProviderCredentialCommand.fromJson(command.toJson()),
+      newAdminIdempotencyKey('provider-credential-create'),
     );
     final data = backendResponseData(response);
     return data == null ? null : ProviderCredential.fromJson(data);
@@ -43,6 +45,7 @@ class ProviderCredentialService {
   ) async {
     final response = await _client.rtcProviderCredentials.update(
       id,
+      newAdminIdempotencyKey('provider-credential-update'),
       generated.RtcProviderCredentialCommand.fromJson(command.toJson()),
     );
     final data = backendResponseData(response);
@@ -53,6 +56,7 @@ class ProviderCredentialService {
     final response = await _client.rtcProviderCredentials.revoke(
       id,
       generated.RtcProviderCredentialRevokeRequest(reason: reason),
+      newAdminIdempotencyKey('provider-credential-revoke'),
     );
     final data = backendResponseData(response);
     return data == null ? null : ProviderCredential.fromJson(data);

@@ -77,10 +77,7 @@ export class ProviderRouteService {
   }
 
   async activate(id: string): Promise<ProviderRoute> {
-    const response = await this.client.rtcProviderRoutes.rtc.providerRoutes.activate(
-      id,
-      { idempotencyKey: newIdempotencyKey() },
-    );
+    const response = await this.client.rtcProviderRoutes.rtc.providerRoutes.activate(id);
     if (!response) {
       throw new Error("Invalid response: missing data");
     }

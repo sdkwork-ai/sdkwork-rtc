@@ -84,10 +84,7 @@ export class ProviderAccountService {
   }
 
   async activate(id: string): Promise<ProviderAccount> {
-    const response = await this.client.rtcProviderAccounts.rtc.providerAccounts.activate(
-      id,
-      { idempotencyKey: newIdempotencyKey() },
-    );
+    const response = await this.client.rtcProviderAccounts.rtc.providerAccounts.activate(id);
     if (!response) {
       throw new Error("Invalid response: missing data");
     }

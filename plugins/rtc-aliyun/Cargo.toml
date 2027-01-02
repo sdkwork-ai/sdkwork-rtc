@@ -9,7 +9,7 @@ version.workspace = true
 [lints]
 workspace = true
 [dependencies]
-sdkwork-open-aliyun = { path = "../../../sdkwork-open-libs/crates/sdkwork-open-aliyun" }
+sdkwork-open-aliyun.workspace = true
 sdkwork-communication-rtc-service.workspace = true
 sdkwork-utils-rust.workspace = true
 serde_json.workspace = true

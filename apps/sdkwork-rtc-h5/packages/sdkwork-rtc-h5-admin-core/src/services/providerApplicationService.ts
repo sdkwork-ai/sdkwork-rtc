@@ -95,10 +95,7 @@ export class ProviderApplicationService {
   }
 
   async activate(id: string): Promise<ProviderApplication> {
-    const response = await this.client.rtcProviderApplications.rtc.providerApplications.activate(
-      id,
-      { idempotencyKey: newIdempotencyKey() },
-    );
+    const response = await this.client.rtcProviderApplications.rtc.providerApplications.activate(id);
     if (!response) {
       throw new Error("Invalid response: missing data");
     }

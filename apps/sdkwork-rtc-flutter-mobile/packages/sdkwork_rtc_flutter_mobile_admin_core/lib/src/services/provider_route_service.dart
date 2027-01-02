@@ -5,6 +5,7 @@ import '../admin_sdk_mapper.dart';
 import '../backend_rtc_client.dart';
 import '../models/paginated_list_result.dart';
 import '../models/provider_route.dart';
+import '../utils/idempotency.dart';
 
 class ProviderRouteService {
   final SdkworkBackendClient _client;
@@ -34,6 +35,7 @@ class ProviderRouteService {
   Future<ProviderRoute?> create(ProviderRouteCommand command) async {
     final response = await _client.rtcProviderRoutes.create(
       generated.RtcProviderRouteCommand.fromJson(command.toJson()),
+      newAdminIdempotencyKey('provider-route-create'),
     );
     final data = backendResponseData(response);
     return data == null ? null : ProviderRoute.fromJson(data);
@@ -48,6 +50,7 @@ class ProviderRouteService {
   Future<ProviderRoute?> update(String id, ProviderRouteCommand command) async {
     final response = await _client.rtcProviderRoutes.update(
       id,
+      newAdminIdempotencyKey('provider-route-update'),
       generated.RtcProviderRouteCommand.fromJson(command.toJson()),
     );
     final data = backendResponseData(response);
@@ -58,6 +61,7 @@ class ProviderRouteService {
     final response = await _client.rtcProviderRoutes.disable(
       id,
       generated.RtcProviderRouteDisableRequest(reason: reason),
+      newAdminIdempotencyKey('provider-route-disable'),
     );
     final data = backendResponseData(response);
     return data == null ? null : ProviderRoute.fromJson(data);

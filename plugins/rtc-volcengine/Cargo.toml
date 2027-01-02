@@ -9,7 +9,7 @@ version.workspace = true
 [lints]
 workspace = true
 [dependencies]
-sdkwork-open-volcengine = { path = "../../../sdkwork-open-libs/crates/sdkwork-open-volcengine" }
+sdkwork-open-volcengine.workspace = true
 sdkwork-communication-rtc-service.workspace = true
 sdkwork-utils-rust.workspace = true
 serde_json.workspace = true

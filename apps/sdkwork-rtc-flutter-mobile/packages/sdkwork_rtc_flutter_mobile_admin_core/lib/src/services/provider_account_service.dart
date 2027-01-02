@@ -5,6 +5,7 @@ import '../admin_sdk_mapper.dart';
 import '../backend_rtc_client.dart';
 import '../models/paginated_list_result.dart';
 import '../models/provider_account.dart';
+import '../utils/idempotency.dart';
 
 class ProviderAccountService {
   final SdkworkBackendClient _client;
@@ -44,6 +45,7 @@ class ProviderAccountService {
   Future<ProviderAccount?> create(ProviderAccountCommand command) async {
     final response = await _client.rtcProviderAccounts.create(
       generated.RtcProviderAccountCommand.fromJson(command.toJson()),
+      newAdminIdempotencyKey('provider-account-create'),
     );
     final data = backendResponseData(response);
     return data == null ? null : ProviderAccount.fromJson(data);
@@ -52,6 +54,7 @@ class ProviderAccountService {
   Future<ProviderAccount?> update(String id, ProviderAccountCommand command) async {
     final response = await _client.rtcProviderAccounts.update(
       id,
+      newAdminIdempotencyKey('provider-account-update'),
       generated.RtcProviderAccountCommand.fromJson(command.toJson()),
     );
     final data = backendResponseData(response);
@@ -62,6 +65,7 @@ class ProviderAccountService {
     final response = await _client.rtcProviderAccounts.disable(
       id,
       generated.RtcProviderAccountDisableRequest(reason: reason),
+      newAdminIdempotencyKey('provider-account-disable'),
     );
     final data = backendResponseData(response);
     return data == null ? null : ProviderAccount.fromJson(data);

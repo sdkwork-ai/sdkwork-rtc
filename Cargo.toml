@@ -87,6 +87,12 @@ sdkwork-database-spi = { path = "../sdkwork-database/crates/sdkwork-database-spi
 sdkwork-database-repository = { path = "../sdkwork-database/crates/sdkwork-database-repository", package = "sdkwork-database-repository" }
 sdkwork-database-sqlx = { path = "../sdkwork-database/crates/sdkwork-database-sqlx", package = "sdkwork-database-sqlx", features = ["postgres"] }
 sdkwork-iam-web-adapter = { path = "../sdkwork-iam/crates/sdkwork-iam-web-adapter" }
+sdkwork-open-core = { path = "../sdkwork-open-libs/crates/sdkwork-open-core" }
+sdkwork-open-agora = { path = "../sdkwork-open-libs/crates/sdkwork-open-agora" }
+sdkwork-open-aliyun = { path = "../sdkwork-open-libs/crates/sdkwork-open-aliyun" }
+sdkwork-open-livekit = { path = "../sdkwork-open-libs/crates/sdkwork-open-livekit" }
+sdkwork-open-tencentcloud = { path = "../sdkwork-open-libs/crates/sdkwork-open-tencentcloud" }
+sdkwork-open-volcengine = { path = "../sdkwork-open-libs/crates/sdkwork-open-volcengine" }
 sdkwork-web-axum = { path = "../sdkwork-web-framework/crates/sdkwork-web-axum" }
 sdkwork-web-bootstrap = { path = "../sdkwork-web-framework/crates/sdkwork-web-bootstrap" }
 sdkwork-web-contract = { path = "../sdkwork-web-framework/crates/sdkwork-web-contract" }

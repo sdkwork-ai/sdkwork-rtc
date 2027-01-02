@@ -5,6 +5,7 @@ import '../admin_sdk_mapper.dart';
 import '../backend_rtc_client.dart';
 import '../models/paginated_list_result.dart';
 import '../models/provider_profile.dart';
+import '../utils/idempotency.dart';
 
 class ProviderProfileService {
   final SdkworkBackendClient _client;
@@ -43,6 +44,7 @@ class ProviderProfileService {
   Future<ProviderProfile?> create(ProviderProfileCommand command) async {
     final response = await _client.rtcProviderProfiles.create(
       generated.RtcProviderProfileCommand.fromJson(command.toJson()),
+      newAdminIdempotencyKey('provider-profile-create'),
     );
     final data = backendResponseData(response);
     return data == null ? null : ProviderProfile.fromJson(data);
@@ -54,6 +56,7 @@ class ProviderProfileService {
   ) async {
     final response = await _client.rtcProviderProfiles.update(
       id,
+      newAdminIdempotencyKey('provider-profile-update'),
       generated.RtcProviderProfileCommand.fromJson(command.toJson()),
     );
     final data = backendResponseData(response);
@@ -64,6 +67,7 @@ class ProviderProfileService {
     final response = await _client.rtcProviderProfiles.disable(
       id,
       generated.RtcProviderProfileDisableRequest(reason: reason),
+      newAdminIdempotencyKey('provider-profile-disable'),
     );
     final data = backendResponseData(response);
     return data == null ? null : ProviderProfile.fromJson(data);
@@ -80,6 +84,7 @@ class ProviderProfileService {
         queryKind: queryKind,
         timeoutMs: timeoutMs,
       ),
+      newAdminIdempotencyKey('provider-profile-verify'),
     );
     return backendResponseData(response);
   }
@@ -89,12 +94,13 @@ class ProviderProfileService {
     List<String> enabledCapabilities,
     List<String> disabledCapabilities,
   ) async {
-    await _client.rtcProviderProfiles.capabilitiesConfigure(
+    await _client.rtcProviderProfiles.capabilitiesUpdate(
       id,
       {
         'enabledCapabilities': enabledCapabilities,
         'disabledCapabilities': disabledCapabilities,
       },
+      newAdminIdempotencyKey('provider-profile-capabilities'),
     );
     return get(id);
   }

@@ -4,6 +4,7 @@ import 'package:sdkwork_rtc_backend_sdk/sdkwork_rtc_backend_sdk.dart'
 import '../admin_sdk_mapper.dart';
 import '../backend_rtc_client.dart';
 import '../models/provider_application.dart';
+import '../utils/idempotency.dart';
 
 class ProviderApplicationService {
   final SdkworkBackendClient _client;
@@ -34,6 +35,7 @@ class ProviderApplicationService {
         await _client.rtcProviderApplications.rtcProviderAccountsApplicationsCreate(
       accountId,
       generated.RtcProviderApplicationCommand.fromJson(command.toJson()),
+      newAdminIdempotencyKey('provider-application-create'),
     );
     final data = backendResponseData(response);
     return data == null ? null : ProviderApplication.fromJson(data);
@@ -45,6 +47,7 @@ class ProviderApplicationService {
   ) async {
     final response = await _client.rtcProviderApplications.update(
       id,
+      newAdminIdempotencyKey('provider-application-update'),
       generated.RtcProviderApplicationCommand.fromJson(command.toJson()),
     );
     final data = backendResponseData(response);
@@ -55,6 +58,7 @@ class ProviderApplicationService {
     final response = await _client.rtcProviderApplications.disable(
       id,
       generated.RtcProviderApplicationDisableRequest(reason: reason),
+      newAdminIdempotencyKey('provider-application-disable'),
     );
     final data = backendResponseData(response);
     return data == null ? null : ProviderApplication.fromJson(data);
