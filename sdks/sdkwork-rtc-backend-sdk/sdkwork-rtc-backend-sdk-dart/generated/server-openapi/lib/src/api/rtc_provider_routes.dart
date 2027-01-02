@@ -28,7 +28,7 @@ class RtcProviderRoutesApi {
   }
 
   /// Rtc provider Routes create.
-  Future<RtcProviderRouteResponse?> create(RtcProviderRouteCommand body, [String? idempotencyKey]) async {
+  Future<RtcProviderRouteResponse?> create(RtcProviderRouteCommand body, String idempotencyKey) async {
     final requestHeaders = buildRequestHeaders(
       <String, HeaderParameterSpec>{
         'Idempotency-Key': HeaderParameterSpec(idempotencyKey, 'simple', false, null),
@@ -53,7 +53,7 @@ class RtcProviderRoutesApi {
   }
 
   /// Rtc provider Routes update.
-  Future<RtcProviderRouteResponse?> update(String providerRouteId, [RtcProviderRouteCommand? body, String? idempotencyKey]) async {
+  Future<RtcProviderRouteResponse?> update(String providerRouteId, String idempotencyKey, [RtcProviderRouteCommand? body]) async {
     final requestHeaders = buildRequestHeaders(
       <String, HeaderParameterSpec>{
         'Idempotency-Key': HeaderParameterSpec(idempotencyKey, 'simple', false, null),
@@ -68,8 +68,17 @@ class RtcProviderRoutesApi {
     })();
   }
 
+  /// Rtc provider Routes activate.
+  Future<RtcProviderRouteResponse?> activate(String providerRouteId) async {
+    final response = await _client.post(ApiPaths.backendPath('/rtc/provider_routes/${serializePathParameter(providerRouteId, const PathParameterSpec('providerRouteId', 'simple', false))}/activate'));
+    return (() {
+      final map = sdkworkResponseAsMap(response);
+      return map == null ? null : RtcProviderRouteResponse.fromJson(map);
+    })();
+  }
+
   /// Rtc provider Routes disable.
-  Future<RtcProviderRouteResponse?> disable(String providerRouteId, RtcProviderRouteDisableRequest body, [String? idempotencyKey]) async {
+  Future<RtcProviderRouteResponse?> disable(String providerRouteId, RtcProviderRouteDisableRequest body, String idempotencyKey) async {
     final requestHeaders = buildRequestHeaders(
       <String, HeaderParameterSpec>{
         'Idempotency-Key': HeaderParameterSpec(idempotencyKey, 'simple', false, null),

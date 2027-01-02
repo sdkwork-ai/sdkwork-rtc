@@ -12,13 +12,16 @@ class RtcProviderAccountsApi {
   RtcProviderAccountsApi(this._client);
 
   /// Rtc provider Accounts list.
-  Future<RtcProviderAccountListResponse?> list([int? page, int? pageSize, String? cursor, String? sort, String? q]) async {
+  Future<RtcProviderAccountListResponse?> list([int? page, int? pageSize, String? cursor, String? sort, String? q, String? provider, String? status, String? environment]) async {
     final query = buildQueryString([
       QueryParameterSpec('page', page, 'form', true, false, null),
       QueryParameterSpec('page_size', pageSize, 'form', true, false, null),
       QueryParameterSpec('cursor', cursor, 'form', true, false, null),
       QueryParameterSpec('sort', sort, 'form', true, false, null),
-      QueryParameterSpec('q', q, 'form', true, false, null)
+      QueryParameterSpec('q', q, 'form', true, false, null),
+      QueryParameterSpec('provider', provider, 'form', true, false, null),
+      QueryParameterSpec('status', status, 'form', true, false, null),
+      QueryParameterSpec('environment', environment, 'form', true, false, null)
     ]);
     final response = await _client.get(ApiPaths.appendQueryString(ApiPaths.backendPath('/rtc/provider_accounts'), query));
     return (() {
@@ -28,7 +31,7 @@ class RtcProviderAccountsApi {
   }
 
   /// Rtc provider Accounts create.
-  Future<RtcProviderAccountResponse?> create(RtcProviderAccountCommand body, [String? idempotencyKey]) async {
+  Future<RtcProviderAccountResponse?> create(RtcProviderAccountCommand body, String idempotencyKey) async {
     final requestHeaders = buildRequestHeaders(
       <String, HeaderParameterSpec>{
         'Idempotency-Key': HeaderParameterSpec(idempotencyKey, 'simple', false, null),
@@ -53,7 +56,7 @@ class RtcProviderAccountsApi {
   }
 
   /// Rtc provider Accounts update.
-  Future<RtcProviderAccountResponse?> update(String providerAccountId, [RtcProviderAccountCommand? body, String? idempotencyKey]) async {
+  Future<RtcProviderAccountResponse?> update(String providerAccountId, String idempotencyKey, [RtcProviderAccountCommand? body]) async {
     final requestHeaders = buildRequestHeaders(
       <String, HeaderParameterSpec>{
         'Idempotency-Key': HeaderParameterSpec(idempotencyKey, 'simple', false, null),
@@ -68,8 +71,17 @@ class RtcProviderAccountsApi {
     })();
   }
 
+  /// Rtc provider Accounts activate.
+  Future<RtcProviderAccountResponse?> activate(String providerAccountId) async {
+    final response = await _client.post(ApiPaths.backendPath('/rtc/provider_accounts/${serializePathParameter(providerAccountId, const PathParameterSpec('providerAccountId', 'simple', false))}/activate'));
+    return (() {
+      final map = sdkworkResponseAsMap(response);
+      return map == null ? null : RtcProviderAccountResponse.fromJson(map);
+    })();
+  }
+
   /// Rtc provider Accounts disable.
-  Future<RtcProviderAccountResponse?> disable(String providerAccountId, RtcProviderAccountDisableRequest body, [String? idempotencyKey]) async {
+  Future<RtcProviderAccountResponse?> disable(String providerAccountId, RtcProviderAccountDisableRequest body, String idempotencyKey) async {
     final requestHeaders = buildRequestHeaders(
       <String, HeaderParameterSpec>{
         'Idempotency-Key': HeaderParameterSpec(idempotencyKey, 'simple', false, null),

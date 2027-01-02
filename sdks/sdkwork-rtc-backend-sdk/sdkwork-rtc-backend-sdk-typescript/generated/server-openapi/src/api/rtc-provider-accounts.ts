@@ -78,8 +78,8 @@ export class RtcProviderAccountsRtcProviderAccountsApi {
   }
 
 /** Rtc provider Accounts activate. */
-  async activate(providerAccountId: string, body: unknown, requestOptions?: ApiRequestOptions): Promise<RtcProviderAccount> {
-    return this.client.request<RtcProviderAccount>(backendApiPath(`/rtc/provider_accounts/${serializePathParameter(providerAccountId, { name: 'providerAccountId', style: 'simple', explode: false })}/activate`), { ...(requestOptions?.signal !== undefined ? { signal: requestOptions.signal } : {}), ...(requestOptions?.timeout !== undefined ? { timeout: requestOptions.timeout } : {}), method: 'POST' as any, body, contentType: 'application/json', sdkworkUnwrapKind: 'item' });
+  async activate(providerAccountId: string, requestOptions?: ApiRequestOptions): Promise<RtcProviderAccount> {
+    return this.client.request<RtcProviderAccount>(backendApiPath(`/rtc/provider_accounts/${serializePathParameter(providerAccountId, { name: 'providerAccountId', style: 'simple', explode: false })}/activate`), { ...(requestOptions?.signal !== undefined ? { signal: requestOptions.signal } : {}), ...(requestOptions?.timeout !== undefined ? { timeout: requestOptions.timeout } : {}), method: 'POST' as any, sdkworkUnwrapKind: 'item' });
   }
 
 /** Rtc provider Accounts disable. */

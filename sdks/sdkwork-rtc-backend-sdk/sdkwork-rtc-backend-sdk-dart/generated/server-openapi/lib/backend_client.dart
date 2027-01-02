@@ -5,6 +5,7 @@ import 'src/api/rtc_media_sessions.dart';
 import 'src/api/rtc_provider_accounts.dart';
 import 'src/api/rtc_provider_applications.dart';
 import 'src/api/rtc_provider_credentials.dart';
+import 'src/api/rtc_provider_defaults.dart';
 import 'src/api/rtc_provider_plugins.dart';
 import 'src/api/rtc_provider_profiles.dart';
 import 'src/api/rtc_provider_query_jobs.dart';
@@ -22,6 +23,7 @@ class SdkworkBackendClient {
   late final RtcProviderAccountsApi rtcProviderAccounts;
   late final RtcProviderApplicationsApi rtcProviderApplications;
   late final RtcProviderCredentialsApi rtcProviderCredentials;
+  late final RtcProviderDefaultsApi rtcProviderDefaults;
   late final RtcProviderPluginsApi rtcProviderPlugins;
   late final RtcProviderProfilesApi rtcProviderProfiles;
   late final RtcProviderQueryJobsApi rtcProviderQueryJobs;
@@ -39,6 +41,7 @@ class SdkworkBackendClient {
     rtcProviderAccounts = RtcProviderAccountsApi(_httpClient);
     rtcProviderApplications = RtcProviderApplicationsApi(_httpClient);
     rtcProviderCredentials = RtcProviderCredentialsApi(_httpClient);
+    rtcProviderDefaults = RtcProviderDefaultsApi(_httpClient);
     rtcProviderPlugins = RtcProviderPluginsApi(_httpClient);
     rtcProviderProfiles = RtcProviderProfilesApi(_httpClient);
     rtcProviderQueryJobs = RtcProviderQueryJobsApi(_httpClient);

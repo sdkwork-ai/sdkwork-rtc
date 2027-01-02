@@ -20,8 +20,8 @@ class RtcMediaSessionsApi {
       QueryParameterSpec('sort', sort, 'form', true, false, null),
       QueryParameterSpec('q', q, 'form', true, false, null),
       QueryParameterSpec('status', status, 'form', true, false, null),
-      QueryParameterSpec('ownerUserId', ownerUserId, 'form', true, false, null),
-      QueryParameterSpec('createdAfter', createdAfter, 'form', true, false, null)
+      QueryParameterSpec('owner_user_id', ownerUserId, 'form', true, false, null),
+      QueryParameterSpec('created_after', createdAfter, 'form', true, false, null)
     ]);
     final response = await _client.get(ApiPaths.appendQueryString(ApiPaths.backendPath('/rtc/media_sessions'), query));
     return (() {
@@ -40,7 +40,7 @@ class RtcMediaSessionsApi {
   }
 
   /// Rtc media Sessions close.
-  Future<RtcMediaSessionResponse?> close(String mediaSessionId, RtcCloseMediaSessionRequest body, [String? idempotencyKey]) async {
+  Future<RtcMediaSessionResponse?> close(String mediaSessionId, RtcCloseMediaSessionRequest body, String idempotencyKey) async {
     final requestHeaders = buildRequestHeaders(
       <String, HeaderParameterSpec>{
         'Idempotency-Key': HeaderParameterSpec(idempotencyKey, 'simple', false, null),

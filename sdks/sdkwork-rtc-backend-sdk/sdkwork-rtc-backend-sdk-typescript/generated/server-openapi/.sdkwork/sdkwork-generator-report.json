@@ -12,22 +12,40 @@
   "mode": "apply",
   "hasChanges": true,
   "hasDestructiveChanges": false,
-  "changeFingerprint": "178e73a4212cdf2ee05629e36236749ef1a5bb19cfec982e06187a1bb6cccb87",
+  "changeFingerprint": "5f284c655822c68ccc4d54937f786c2e2acadf3e3539dce75f637d2e0df69caa",
   "changeImpact": {
     "schemaVersion": 1,
     "areas": [
-      "api-surface"
+      "api-surface",
+      "runtime",
+      "publish-workflow"
     ],
     "details": [
       {
         "area": "api-surface",
         "paths": [
-          "src/api/rtc-provider-profiles.ts"
+          "src/api/rtc-provider-accounts.ts",
+          "src/api/rtc-provider-applications.ts",
+          "src/api/rtc-provider-profiles.ts",
+          "src/api/rtc-provider-routes.ts",
+          "src/http/client.ts"
+        ]
+      },
+      {
+        "area": "runtime",
+        "paths": [
+          "src/http/client.ts"
+        ]
+      },
+      {
+        "area": "publish-workflow",
+        "paths": [
+          "bin/publish-core.mjs"
         ]
       }
     ],
     "requiresVerification": true,
-    "summary": "Detected impact areas: api-surface. Verification is required."
+    "summary": "Detected impact areas: api-surface, runtime, publish-workflow. Verification is required."
   },
   "executionDecision": {
     "schemaVersion": 1,
@@ -48,8 +66,8 @@
         "id": "verify-check",
         "title": "Unified package check",
         "required": true,
-        "rationale": "Validate the generated package with the unified publish helper. Triggered by: api-surface.",
-        "workingDirectory": "D:\\sdkwork-space\\sdkwork-rtc\\sdks\\sdkwork-rtc-backend-sdk\\sdkwork-rtc-backend-sdk-typescript\\generated\\server-openapi",
+        "rationale": "Validate the generated package with the unified publish helper. Triggered by: api-surface, runtime, publish-workflow.",
+        "workingDirectory": "/opt/source/sdkwork-space/sdkwork-rtc/sdks/sdkwork-rtc-backend-sdk/sdkwork-rtc-backend-sdk-typescript/generated/server-openapi",
         "command": "node",
         "args": [
           "./bin/publish-core.mjs",
@@ -66,8 +84,8 @@
         "id": "verify-build",
         "title": "Unified package build",
         "required": true,
-        "rationale": "Run the full package build because this language uses a lighter check path than the final build. Triggered by: api-surface.",
-        "workingDirectory": "D:\\sdkwork-space\\sdkwork-rtc\\sdks\\sdkwork-rtc-backend-sdk\\sdkwork-rtc-backend-sdk-typescript\\generated\\server-openapi",
+        "rationale": "Run the full package build because this language uses a lighter check path than the final build. Triggered by: api-surface, runtime, publish-workflow.",
+        "workingDirectory": "/opt/source/sdkwork-space/sdkwork-rtc/sdks/sdkwork-rtc-backend-sdk/sdkwork-rtc-backend-sdk-typescript/generated/server-openapi",
         "command": "node",
         "args": [
           "./bin/publish-core.mjs",
@@ -85,14 +103,14 @@
   "verificationPlan": {
     "shouldRun": true,
     "runPhase": "now",
-    "summary": "Detected impact areas: api-surface. Verification is required. Run the required verification commands now against the generated SDK output.",
+    "summary": "Detected impact areas: api-surface, runtime, publish-workflow. Verification is required. Run the required verification commands now against the generated SDK output.",
     "steps": [
       {
         "id": "check",
         "title": "Unified package check",
         "required": true,
-        "rationale": "Validate the generated package with the unified publish helper. Triggered by: api-surface.",
-        "workingDirectory": "D:\\sdkwork-space\\sdkwork-rtc\\sdks\\sdkwork-rtc-backend-sdk\\sdkwork-rtc-backend-sdk-typescript\\generated\\server-openapi",
+        "rationale": "Validate the generated package with the unified publish helper. Triggered by: api-surface, runtime, publish-workflow.",
+        "workingDirectory": "/opt/source/sdkwork-space/sdkwork-rtc/sdks/sdkwork-rtc-backend-sdk/sdkwork-rtc-backend-sdk-typescript/generated/server-openapi",
         "command": "node",
         "args": [
           "./bin/publish-core.mjs",
@@ -109,8 +127,8 @@
         "id": "build",
         "title": "Unified package build",
         "required": true,
-        "rationale": "Run the full package build because this language uses a lighter check path than the final build. Triggered by: api-surface.",
-        "workingDirectory": "D:\\sdkwork-space\\sdkwork-rtc\\sdks\\sdkwork-rtc-backend-sdk\\sdkwork-rtc-backend-sdk-typescript\\generated\\server-openapi",
+        "rationale": "Run the full package build because this language uses a lighter check path than the final build. Triggered by: api-surface, runtime, publish-workflow.",
+        "workingDirectory": "/opt/source/sdkwork-space/sdkwork-rtc/sdks/sdkwork-rtc-backend-sdk/sdkwork-rtc-backend-sdk-typescript/generated/server-openapi",
         "command": "node",
         "args": [
           "./bin/publish-core.mjs",
@@ -131,7 +149,7 @@
     "language": "typescript",
     "sdkType": "backend",
     "protocol": "http",
-    "outputPath": "D:\\sdkwork-space\\sdkwork-rtc\\sdks\\sdkwork-rtc-backend-sdk\\sdkwork-rtc-backend-sdk-typescript\\generated\\server-openapi",
+    "outputPath": "/opt/source/sdkwork-space/sdkwork-rtc/sdks/sdkwork-rtc-backend-sdk/sdkwork-rtc-backend-sdk-typescript/generated/server-openapi",
     "packageName": "sdkwork-rtc-backend-sdk-generated-typescript"
   },
   "versioning": {
@@ -148,19 +166,23 @@
   "syncSummary": {
     "dryRun": false,
     "controlPlaneEnabled": true,
-    "writtenFiles": 1,
+    "writtenFiles": 6,
     "skippedScaffoldFiles": 2,
-    "skippedUnchangedGeneratedFiles": 116,
+    "skippedUnchangedGeneratedFiles": 111,
     "deletedGeneratedFiles": 0,
     "changeSummaryPath": ".sdkwork/sdkwork-generator-changes.json",
-    "changeFingerprint": "178e73a4212cdf2ee05629e36236749ef1a5bb19cfec982e06187a1bb6cccb87",
+    "changeFingerprint": "5f284c655822c68ccc4d54937f786c2e2acadf3e3539dce75f637d2e0df69caa",
     "changes": {
       "createdGeneratedFiles": [],
       "updatedGeneratedFiles": [
-        "src/api/rtc-provider-profiles.ts"
+        "bin/publish-core.mjs",
+        "src/api/rtc-provider-accounts.ts",
+        "src/api/rtc-provider-applications.ts",
+        "src/api/rtc-provider-profiles.ts",
+        "src/api/rtc-provider-routes.ts",
+        "src/http/client.ts"
       ],
       "unchangedGeneratedFiles": [
-        "bin/publish-core.mjs",
         "bin/publish.ps1",
         "bin/publish.sh",
         "bin/sdk-gen.bat",
@@ -175,19 +197,15 @@
         "src/api/paths.ts",
         "src/api/rtc-media-artifacts.ts",
         "src/api/rtc-media-sessions.ts",
-        "src/api/rtc-provider-accounts.ts",
-        "src/api/rtc-provider-applications.ts",
         "src/api/rtc-provider-credentials.ts",
         "src/api/rtc-provider-defaults.ts",
         "src/api/rtc-provider-plugins.ts",
         "src/api/rtc-provider-query-jobs.ts",
-        "src/api/rtc-provider-routes.ts",
         "src/api/rtc-provider-schemas.ts",
         "src/api/rtc-provider-webhooks.ts",
         "src/api/rtc-quality-samples.ts",
         "src/api/rtc-rooms.ts",
         "src/auth/index.ts",
-        "src/http/client.ts",
         "src/http/index.ts",
         "src/index.ts",
         "src/sdk.ts",
@@ -288,30 +306,48 @@
     "impact": {
       "schemaVersion": 1,
       "areas": [
-        "api-surface"
+        "api-surface",
+        "runtime",
+        "publish-workflow"
       ],
       "details": [
         {
           "area": "api-surface",
           "paths": [
-            "src/api/rtc-provider-profiles.ts"
+            "src/api/rtc-provider-accounts.ts",
+            "src/api/rtc-provider-applications.ts",
+            "src/api/rtc-provider-profiles.ts",
+            "src/api/rtc-provider-routes.ts",
+            "src/http/client.ts"
+          ]
+        },
+        {
+          "area": "runtime",
+          "paths": [
+            "src/http/client.ts"
+          ]
+        },
+        {
+          "area": "publish-workflow",
+          "paths": [
+            "bin/publish-core.mjs"
           ]
         }
       ],
       "requiresVerification": true,
-      "summary": "Detected impact areas: api-surface. Verification is required."
+      "summary": "Detected impact areas: api-surface, runtime, publish-workflow. Verification is required."
     },
     "verificationPlan": {
       "shouldRun": true,
       "runPhase": "now",
-      "summary": "Detected impact areas: api-surface. Verification is required. Run the required verification commands now against the generated SDK output.",
+      "summary": "Detected impact areas: api-surface, runtime, publish-workflow. Verification is required. Run the required verification commands now against the generated SDK output.",
       "steps": [
         {
           "id": "check",
           "title": "Unified package check",
           "required": true,
-          "rationale": "Validate the generated package with the unified publish helper. Triggered by: api-surface.",
-          "workingDirectory": "D:\\sdkwork-space\\sdkwork-rtc\\sdks\\sdkwork-rtc-backend-sdk\\sdkwork-rtc-backend-sdk-typescript\\generated\\server-openapi",
+          "rationale": "Validate the generated package with the unified publish helper. Triggered by: api-surface, runtime, publish-workflow.",
+          "workingDirectory": "/opt/source/sdkwork-space/sdkwork-rtc/sdks/sdkwork-rtc-backend-sdk/sdkwork-rtc-backend-sdk-typescript/generated/server-openapi",
           "command": "node",
           "args": [
             "./bin/publish-core.mjs",
@@ -328,8 +364,8 @@
           "id": "build",
           "title": "Unified package build",
           "required": true,
-          "rationale": "Run the full package build because this language uses a lighter check path than the final build. Triggered by: api-surface.",
-          "workingDirectory": "D:\\sdkwork-space\\sdkwork-rtc\\sdks\\sdkwork-rtc-backend-sdk\\sdkwork-rtc-backend-sdk-typescript\\generated\\server-openapi",
+          "rationale": "Run the full package build because this language uses a lighter check path than the final build. Triggered by: api-surface, runtime, publish-workflow.",
+          "workingDirectory": "/opt/source/sdkwork-space/sdkwork-rtc/sdks/sdkwork-rtc-backend-sdk/sdkwork-rtc-backend-sdk-typescript/generated/server-openapi",
           "command": "node",
           "args": [
             "./bin/publish-core.mjs",

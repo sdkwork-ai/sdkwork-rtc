@@ -12,7 +12,7 @@ class RtcProviderQueryJobsApi {
   RtcProviderQueryJobsApi(this._client);
 
   /// Rtc provider Query Jobs create.
-  Future<RtcProviderQueryJobResponse?> create(RtcProviderQueryJobCreateRequest body, [String? idempotencyKey]) async {
+  Future<RtcProviderQueryJobResponse?> create(RtcProviderQueryJobCreateRequest body, String idempotencyKey) async {
     final requestHeaders = buildRequestHeaders(
       <String, HeaderParameterSpec>{
         'Idempotency-Key': HeaderParameterSpec(idempotencyKey, 'simple', false, null),

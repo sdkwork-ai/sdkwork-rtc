@@ -11,8 +11,8 @@ class RtcProviderWebhooksApi {
 
   RtcProviderWebhooksApi(this._client);
 
-  /// Rtc provider Webhooks events receive.
-  Future<RtcProviderWebhookEventResponse?> eventsReceive(String provider, RtcProviderWebhookReceiveRequest body, [String? idempotencyKey]) async {
+  /// Rtc provider Webhooks events create.
+  Future<RtcProviderWebhookEventResponse?> eventsCreate(String provider, RtcProviderWebhookReceiveRequest body, String idempotencyKey) async {
     final requestHeaders = buildRequestHeaders(
       <String, HeaderParameterSpec>{
         'Idempotency-Key': HeaderParameterSpec(idempotencyKey, 'simple', false, null),

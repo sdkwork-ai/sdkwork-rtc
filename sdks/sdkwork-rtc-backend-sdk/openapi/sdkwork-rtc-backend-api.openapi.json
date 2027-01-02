@@ -1530,17 +1530,7 @@
         "x-sdkwork-server-request-id": true,
         "x-sdkwork-permission": "rtc.provider_accounts.write",
         "x-sdkwork-auth-mode": "dual-token",
-        "x-sdkwork-rate-limit-tier": "openApiDefault",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/null"
-              }
-            }
-          }
-        }
+        "x-sdkwork-rate-limit-tier": "openApiDefault"
       }
     },
     "/backend/v3/api/rtc/provider_accounts/{providerAccountId}/applications": {
@@ -2293,17 +2283,7 @@
         "x-sdkwork-server-request-id": true,
         "x-sdkwork-permission": "rtc.provider_applications.write",
         "x-sdkwork-auth-mode": "dual-token",
-        "x-sdkwork-rate-limit-tier": "openApiDefault",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/null"
-              }
-            }
-          }
-        }
+        "x-sdkwork-rate-limit-tier": "openApiDefault"
       }
     },
     "/backend/v3/api/rtc/provider_applications/{providerApplicationId}/credentials": {
@@ -4048,17 +4028,7 @@
         "x-sdkwork-server-request-id": true,
         "x-sdkwork-permission": "rtc.provider_profiles.write",
         "x-sdkwork-auth-mode": "dual-token",
-        "x-sdkwork-rate-limit-tier": "openApiDefault",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/null"
-              }
-            }
-          }
-        }
+        "x-sdkwork-rate-limit-tier": "openApiDefault"
       }
     },
     "/backend/v3/api/rtc/provider_profiles/{providerProfileId}/capabilities": {
@@ -5436,17 +5406,7 @@
         "x-sdkwork-server-request-id": true,
         "x-sdkwork-permission": "rtc.provider_routes.write",
         "x-sdkwork-auth-mode": "dual-token",
-        "x-sdkwork-rate-limit-tier": "openApiDefault",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/null"
-              }
-            }
-          }
-        }
+        "x-sdkwork-rate-limit-tier": "openApiDefault"
       }
     },
     "/backend/v3/api/rtc/provider_routes/{providerRouteId}/disable": {

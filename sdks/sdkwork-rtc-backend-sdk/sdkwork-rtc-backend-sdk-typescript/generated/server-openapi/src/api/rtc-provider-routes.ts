@@ -72,8 +72,8 @@ export class RtcProviderRoutesRtcProviderRoutesApi {
   }
 
 /** Rtc provider Routes activate. */
-  async activate(providerRouteId: string, body: unknown, requestOptions?: ApiRequestOptions): Promise<RtcProviderRoute> {
-    return this.client.request<RtcProviderRoute>(backendApiPath(`/rtc/provider_routes/${serializePathParameter(providerRouteId, { name: 'providerRouteId', style: 'simple', explode: false })}/activate`), { ...(requestOptions?.signal !== undefined ? { signal: requestOptions.signal } : {}), ...(requestOptions?.timeout !== undefined ? { timeout: requestOptions.timeout } : {}), method: 'POST' as any, body, contentType: 'application/json', sdkworkUnwrapKind: 'item' });
+  async activate(providerRouteId: string, requestOptions?: ApiRequestOptions): Promise<RtcProviderRoute> {
+    return this.client.request<RtcProviderRoute>(backendApiPath(`/rtc/provider_routes/${serializePathParameter(providerRouteId, { name: 'providerRouteId', style: 'simple', explode: false })}/activate`), { ...(requestOptions?.signal !== undefined ? { signal: requestOptions.signal } : {}), ...(requestOptions?.timeout !== undefined ? { timeout: requestOptions.timeout } : {}), method: 'POST' as any, sdkworkUnwrapKind: 'item' });
   }
 
 /** Rtc provider Routes disable. */

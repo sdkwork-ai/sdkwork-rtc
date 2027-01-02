@@ -16,7 +16,7 @@
     },
     {
       "path": "bin/publish-core.mjs",
-      "sha256": "98ad0918a78bfbe22bf8f12fec709b0bed545b9e01edd40f5e4abf31a23378a5"
+      "sha256": "6c2553df857f332f1a19e552f24b3320632d898eea5bd7a75fa5dc13a84b141b"
     },
     {
       "path": "bin/publish.ps1",
@@ -32,7 +32,7 @@
     },
     {
       "path": "lib/backend_client.dart",
-      "sha256": "2326be6a76da7f1dac08c6ca289b59dc5d7ec72262e1bf6f7b84ab46288ae833"
+      "sha256": "a6c27c98c7dd1fb973dd53eae2dd2af16d5e3d09d8bdb8ae8f44c203d5a79a6d"
     },
     {
       "path": "lib/sdkwork_rtc_backend_sdk_generated_dart.dart",
@@ -40,7 +40,7 @@
     },
     {
       "path": "lib/src/api/api.dart",
-      "sha256": "3edd2c5dc2bd212eedd6617fcc519535e738f39821e26d860ad19c71f35499f7"
+      "sha256": "caed29b0c2c2b7888b20b0223328524b22880885632cee26c1816e25948a78ad"
     },
     {
       "path": "lib/src/api/paths.dart",
@@ -52,23 +52,27 @@
     },
     {
       "path": "lib/src/api/rtc_media_artifacts.dart",
-      "sha256": "e04fa33f6fe6c4257ff51c5c4aa59a32b932f2f69b13effa6afb89288a8f36b9"
+      "sha256": "99d44e0165c4da1892c80fdc8bc2025bfed0db723dcf3e20fdd8dacf3af14cb8"
     },
     {
       "path": "lib/src/api/rtc_media_sessions.dart",
-      "sha256": "03f81ef451aa91731c8e8b38cd651ebc3207ffaa496626198458cb7cea41f482"
+      "sha256": "2f6f0c6b9ffe785f5a611a4e97c584fd8180fa65b99272b0375b4c6991f52ac9"
     },
     {
       "path": "lib/src/api/rtc_provider_accounts.dart",
-      "sha256": "22ed36f154d5d38253283ba507114a2a00f9aed9ddbd12f378356eac1c68c301"
+      "sha256": "022ced43fa6f07cf2991cc70021813f0572eb8e1aa7c95b5fbc2e4f70192562e"
     },
     {
       "path": "lib/src/api/rtc_provider_applications.dart",
-      "sha256": "6744a84eff24ad5667d34b0f9e8023e6c1d19b89f05d1ef72707fd246fcb4591"
+      "sha256": "c92f2c390962671aaf9b96fc99724506687071e30ff12a310cc4b3cd12c7518b"
     },
     {
       "path": "lib/src/api/rtc_provider_credentials.dart",
-      "sha256": "1049c5a4de0ca873768451eb78d3a8ed73bbfd160d4cee32d6f07ce511db9329"
+      "sha256": "837784a2c546811c2ff83d7b50c664a3cc1ceb47ae04c5cc7806456c8ccc1c17"
+    },
+    {
+      "path": "lib/src/api/rtc_provider_defaults.dart",
+      "sha256": "9949dedad948980f79b580e67330ea9608cea3371f889c2eee0f98ed8717356f"
     },
     {
       "path": "lib/src/api/rtc_provider_plugins.dart",
@@ -76,15 +80,15 @@
     },
     {
       "path": "lib/src/api/rtc_provider_profiles.dart",
-      "sha256": "6281b1922e2d32274f03d46d0e2d5fbf47574f8b03c960bdbc75640a8560f76e"
+      "sha256": "4f26ba65ffbdbbda915815c505c31d3592b928e1d3f504cc9f24df78188985d7"
     },
     {
       "path": "lib/src/api/rtc_provider_query_jobs.dart",
-      "sha256": "59a7e4e5cc0f1c4cc84bef5903abd5d63d3ac25ddc84485729c270c0dd635416"
+      "sha256": "f56470777059cc9c48bb1865755ffea0ceb9251ca082bb49cdf0829216dcb61f"
     },
     {
       "path": "lib/src/api/rtc_provider_routes.dart",
-      "sha256": "3a818cde2ff5615740b03cd603cb53be503e9d41a78d6540a86cfd7ad84aaf9a"
+      "sha256": "ec8da5cebc01c192d54781b97b62f0ed6ab3d4259c6804cc8928489e888d68a1"
     },
     {
       "path": "lib/src/api/rtc_provider_schemas.dart",
@@ -92,15 +96,15 @@
     },
     {
       "path": "lib/src/api/rtc_provider_webhooks.dart",
-      "sha256": "c2a023f83c5ecd4e0bc654eb299f0d54619552a84b05fb6040da91b210daed8e"
+      "sha256": "ba715ed4da29aacdf55b10349e747746ebcfd08e69853e5dd4b444fbf073ebab"
     },
     {
       "path": "lib/src/api/rtc_quality_samples.dart",
-      "sha256": "6bae8b09e2a47857900e0a9b40acd731b4a415064237348ebd828315dd8c8bf3"
+      "sha256": "cf24d3c237d8dec314cc8166db409ad2353e0f99ba58ddac937c9c1a103b0fbc"
     },
     {
       "path": "lib/src/api/rtc_rooms.dart",
-      "sha256": "22d3473bb9964def47118a63e263b1bcee5eab9aa720b632aff274083a088f93"
+      "sha256": "97bd07fc85d2c3ed54aac6c59543fe142849cc98d91d59c4be24261ffba35417"
     },
     {
       "path": "lib/src/http/client.dart",
@@ -112,7 +116,7 @@
     },
     {
       "path": "lib/src/models.dart",
-      "sha256": "83da731f1e6dc7696c93c91d81682cd21602ef399c4fc8fe85dc9df73c208ac3"
+      "sha256": "c0c6c514edd804167dfc675e0fe1de969587db80a3bb37e5f2ad1f7f5107aafa"
     },
     {
       "path": "LICENSE",
@@ -120,11 +124,11 @@
     },
     {
       "path": "pubspec.yaml",
-      "sha256": "e05e6a9a4824d3241052e5d8266e50edf6a0e4b5d0286ace95c4f105c1190de2"
+      "sha256": "783fe9c810fb673976ba9c1870e8bf9927f751afaaaf07b09c65f85c46c7b55a"
     },
     {
       "path": "README.md",
-      "sha256": "d4b75b45c5c2b5186fd9444f4a8f4f9af8c8fa9a808817c107d9d871e7de394d"
+      "sha256": "0b2592be3b158408ccb7b303ecbc1f7afbd9255d97aefc268e1c76284addf3c2"
     },
     {
       "path": "sdkwork-sdk.json",

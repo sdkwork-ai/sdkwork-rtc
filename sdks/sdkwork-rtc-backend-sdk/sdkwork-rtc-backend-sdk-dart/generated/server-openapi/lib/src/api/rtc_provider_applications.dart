@@ -28,7 +28,7 @@ class RtcProviderApplicationsApi {
   }
 
   /// Rtc provider Accounts applications create.
-  Future<RtcProviderApplicationResponse?> rtcProviderAccountsApplicationsCreate(String providerAccountId, RtcProviderApplicationCommand body, [String? idempotencyKey]) async {
+  Future<RtcProviderApplicationResponse?> rtcProviderAccountsApplicationsCreate(String providerAccountId, RtcProviderApplicationCommand body, String idempotencyKey) async {
     final requestHeaders = buildRequestHeaders(
       <String, HeaderParameterSpec>{
         'Idempotency-Key': HeaderParameterSpec(idempotencyKey, 'simple', false, null),
@@ -53,7 +53,7 @@ class RtcProviderApplicationsApi {
   }
 
   /// Rtc provider Applications update.
-  Future<RtcProviderApplicationResponse?> update(String providerApplicationId, [RtcProviderApplicationCommand? body, String? idempotencyKey]) async {
+  Future<RtcProviderApplicationResponse?> update(String providerApplicationId, String idempotencyKey, [RtcProviderApplicationCommand? body]) async {
     final requestHeaders = buildRequestHeaders(
       <String, HeaderParameterSpec>{
         'Idempotency-Key': HeaderParameterSpec(idempotencyKey, 'simple', false, null),
@@ -68,8 +68,17 @@ class RtcProviderApplicationsApi {
     })();
   }
 
+  /// Rtc provider Applications activate.
+  Future<RtcProviderApplicationResponse?> activate(String providerApplicationId) async {
+    final response = await _client.post(ApiPaths.backendPath('/rtc/provider_applications/${serializePathParameter(providerApplicationId, const PathParameterSpec('providerApplicationId', 'simple', false))}/activate'));
+    return (() {
+      final map = sdkworkResponseAsMap(response);
+      return map == null ? null : RtcProviderApplicationResponse.fromJson(map);
+    })();
+  }
+
   /// Rtc provider Applications disable.
-  Future<RtcProviderApplicationResponse?> disable(String providerApplicationId, RtcProviderApplicationDisableRequest body, [String? idempotencyKey]) async {
+  Future<RtcProviderApplicationResponse?> disable(String providerApplicationId, RtcProviderApplicationDisableRequest body, String idempotencyKey) async {
     final requestHeaders = buildRequestHeaders(
       <String, HeaderParameterSpec>{
         'Idempotency-Key': HeaderParameterSpec(idempotencyKey, 'simple', false, null),

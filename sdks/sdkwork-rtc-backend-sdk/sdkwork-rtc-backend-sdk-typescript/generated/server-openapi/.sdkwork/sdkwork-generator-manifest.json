@@ -12,7 +12,7 @@
   "generatedFiles": [
     {
       "path": "bin/publish-core.mjs",
-      "sha256": "a47e95119bf3eafcbcb2102f7024c147f967924e4e3f343d1a29effb4b6765df"
+      "sha256": "6c2553df857f332f1a19e552f24b3320632d898eea5bd7a75fa5dc13a84b141b"
     },
     {
       "path": "bin/publish.ps1",
@@ -72,11 +72,11 @@
     },
     {
       "path": "src/api/rtc-provider-accounts.ts",
-      "sha256": "7bf16bc973593def7553bd602647ab86cfb71c4bca88728828f089f3a1208a39"
+      "sha256": "8927cec4393ef7591952f94757c564a21c8b0e67c3b821b2979c8a99187b0c82"
     },
     {
       "path": "src/api/rtc-provider-applications.ts",
-      "sha256": "df7edd5d82bf866122388500079384916afcbd385264e632a06a1ed0d615bab1"
+      "sha256": "826345a5876d8d9fc5eb49510296982d64f210d4dab371bded848cc197f9cfbf"
     },
     {
       "path": "src/api/rtc-provider-credentials.ts",
@@ -92,7 +92,7 @@
     },
     {
       "path": "src/api/rtc-provider-profiles.ts",
-      "sha256": "ba2f635c1f632f330f211523a7c66b19cb3c56d34c8bf752523e250289d6d270"
+      "sha256": "68ea53784b4d64b16344bc9d4ba52e05875a0fde034d22ea631f0cd725604e3d"
     },
     {
       "path": "src/api/rtc-provider-query-jobs.ts",
@@ -100,7 +100,7 @@
     },
     {
       "path": "src/api/rtc-provider-routes.ts",
-      "sha256": "f071b1573dd035e0adfc5f72022c616e08a0edfe43e3e2b7cd6434343ab8bd02"
+      "sha256": "58aca064ccb5ef9c4634017981d1e2171a873ba60261fdc02f78774c513ea4d9"
     },
     {
       "path": "src/api/rtc-provider-schemas.ts",
@@ -124,7 +124,7 @@
     },
     {
       "path": "src/http/client.ts",
-      "sha256": "f1ea217a297c06829738cc98bb177cd4427b0e5c647dab6accf2047134ce9765"
+      "sha256": "259ea49a0b3c1bc3dac8778c7e918b90b4e6b2b1cde80ba8cf9ba4b60fabd315"
     },
     {
       "path": "src/http/index.ts",

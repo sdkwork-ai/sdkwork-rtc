@@ -20,7 +20,7 @@ class RtcMediaArtifactsApi {
       QueryParameterSpec('sort', sort, 'form', true, false, null),
       QueryParameterSpec('q', q, 'form', true, false, null),
       QueryParameterSpec('status', status, 'form', true, false, null),
-      QueryParameterSpec('createdAfter', createdAfter, 'form', true, false, null)
+      QueryParameterSpec('created_after', createdAfter, 'form', true, false, null)
     ]);
     final response = await _client.get(ApiPaths.appendQueryString(ApiPaths.backendPath('/rtc/media_artifacts'), query));
     return (() {

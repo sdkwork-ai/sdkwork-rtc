@@ -12,13 +12,16 @@ class RtcProviderProfilesApi {
   RtcProviderProfilesApi(this._client);
 
   /// Rtc provider Profiles list.
-  Future<RtcProviderProfileListResponse?> list([int? page, int? pageSize, String? cursor, String? sort, String? q]) async {
+  Future<RtcProviderProfileListResponse?> list([int? page, int? pageSize, String? cursor, String? sort, String? q, String? provider, String? status, String? environment]) async {
     final query = buildQueryString([
       QueryParameterSpec('page', page, 'form', true, false, null),
       QueryParameterSpec('page_size', pageSize, 'form', true, false, null),
       QueryParameterSpec('cursor', cursor, 'form', true, false, null),
       QueryParameterSpec('sort', sort, 'form', true, false, null),
-      QueryParameterSpec('q', q, 'form', true, false, null)
+      QueryParameterSpec('q', q, 'form', true, false, null),
+      QueryParameterSpec('provider', provider, 'form', true, false, null),
+      QueryParameterSpec('status', status, 'form', true, false, null),
+      QueryParameterSpec('environment', environment, 'form', true, false, null)
     ]);
     final response = await _client.get(ApiPaths.appendQueryString(ApiPaths.backendPath('/rtc/provider_profiles'), query));
     return (() {
@@ -28,7 +31,7 @@ class RtcProviderProfilesApi {
   }
 
   /// Rtc provider Profiles create.
-  Future<RtcProviderProfileResponse?> create(RtcProviderProfileCommand body, [String? idempotencyKey]) async {
+  Future<RtcProviderProfileResponse?> create(RtcProviderProfileCommand body, String idempotencyKey) async {
     final requestHeaders = buildRequestHeaders(
       <String, HeaderParameterSpec>{
         'Idempotency-Key': HeaderParameterSpec(idempotencyKey, 'simple', false, null),
@@ -53,7 +56,7 @@ class RtcProviderProfilesApi {
   }
 
   /// Rtc provider Profiles update.
-  Future<RtcProviderProfileResponse?> update(String providerProfileId, [RtcProviderProfileCommand? body, String? idempotencyKey]) async {
+  Future<RtcProviderProfileResponse?> update(String providerProfileId, String idempotencyKey, [RtcProviderProfileCommand? body]) async {
     final requestHeaders = buildRequestHeaders(
       <String, HeaderParameterSpec>{
         'Idempotency-Key': HeaderParameterSpec(idempotencyKey, 'simple', false, null),
@@ -68,8 +71,17 @@ class RtcProviderProfilesApi {
     })();
   }
 
-  /// Rtc provider Profiles capabilities configure.
-  Future<RtcProviderProfileResponse?> capabilitiesConfigure(String providerProfileId, Map<String, dynamic> body, [String? idempotencyKey]) async {
+  /// Rtc provider Profiles activate.
+  Future<RtcProviderProfileResponse?> activate(String providerProfileId) async {
+    final response = await _client.post(ApiPaths.backendPath('/rtc/provider_profiles/${serializePathParameter(providerProfileId, const PathParameterSpec('providerProfileId', 'simple', false))}/activate'));
+    return (() {
+      final map = sdkworkResponseAsMap(response);
+      return map == null ? null : RtcProviderProfileResponse.fromJson(map);
+    })();
+  }
+
+  /// Rtc provider Profiles capabilities update.
+  Future<RtcProviderProfileResponse?> capabilitiesUpdate(String providerProfileId, Map<String, dynamic> body, String idempotencyKey) async {
     final requestHeaders = buildRequestHeaders(
       <String, HeaderParameterSpec>{
         'Idempotency-Key': HeaderParameterSpec(idempotencyKey, 'simple', false, null),
@@ -85,7 +97,7 @@ class RtcProviderProfilesApi {
   }
 
   /// Rtc provider Profiles disable.
-  Future<RtcProviderProfileResponse?> disable(String providerProfileId, RtcProviderProfileDisableRequest body, [String? idempotencyKey]) async {
+  Future<RtcProviderProfileResponse?> disable(String providerProfileId, RtcProviderProfileDisableRequest body, String idempotencyKey) async {
     final requestHeaders = buildRequestHeaders(
       <String, HeaderParameterSpec>{
         'Idempotency-Key': HeaderParameterSpec(idempotencyKey, 'simple', false, null),
@@ -101,7 +113,7 @@ class RtcProviderProfilesApi {
   }
 
   /// Rtc provider Profiles verify.
-  Future<RtcProviderProfileVerifyResultResponse?> verify(String providerProfileId, RtcProviderProfileVerifyRequest body, [String? idempotencyKey]) async {
+  Future<RtcProviderProfileVerifyResultResponse?> verify(String providerProfileId, RtcProviderProfileVerifyRequest body, String idempotencyKey) async {
     final requestHeaders = buildRequestHeaders(
       <String, HeaderParameterSpec>{
         'Idempotency-Key': HeaderParameterSpec(idempotencyKey, 'simple', false, null),

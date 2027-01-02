@@ -28,7 +28,7 @@ class RtcProviderCredentialsApi {
   }
 
   /// Rtc provider Applications credentials create.
-  Future<RtcProviderCredentialResponse?> rtcProviderApplicationsCredentialsCreate(String providerApplicationId, RtcProviderCredentialCommand body, [String? idempotencyKey]) async {
+  Future<RtcProviderCredentialResponse?> rtcProviderApplicationsCredentialsCreate(String providerApplicationId, RtcProviderCredentialCommand body, String idempotencyKey) async {
     final requestHeaders = buildRequestHeaders(
       <String, HeaderParameterSpec>{
         'Idempotency-Key': HeaderParameterSpec(idempotencyKey, 'simple', false, null),
@@ -53,7 +53,7 @@ class RtcProviderCredentialsApi {
   }
 
   /// Rtc provider Credentials update.
-  Future<RtcProviderCredentialResponse?> update(String providerCredentialId, [RtcProviderCredentialCommand? body, String? idempotencyKey]) async {
+  Future<RtcProviderCredentialResponse?> update(String providerCredentialId, String idempotencyKey, [RtcProviderCredentialCommand? body]) async {
     final requestHeaders = buildRequestHeaders(
       <String, HeaderParameterSpec>{
         'Idempotency-Key': HeaderParameterSpec(idempotencyKey, 'simple', false, null),
@@ -69,7 +69,7 @@ class RtcProviderCredentialsApi {
   }
 
   /// Rtc provider Credentials revoke.
-  Future<RtcProviderCredentialResponse?> revoke(String providerCredentialId, RtcProviderCredentialRevokeRequest body, [String? idempotencyKey]) async {
+  Future<RtcProviderCredentialResponse?> revoke(String providerCredentialId, RtcProviderCredentialRevokeRequest body, String idempotencyKey) async {
     final requestHeaders = buildRequestHeaders(
       <String, HeaderParameterSpec>{
         'Idempotency-Key': HeaderParameterSpec(idempotencyKey, 'simple', false, null),

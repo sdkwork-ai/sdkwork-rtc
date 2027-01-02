@@ -37,8 +37,8 @@ export class RtcProviderApplicationsRtcProviderApplicationsApi {
   }
 
 /** Rtc provider Applications activate. */
-  async activate(providerApplicationId: string, body: unknown, requestOptions?: ApiRequestOptions): Promise<RtcProviderApplication> {
-    return this.client.request<RtcProviderApplication>(backendApiPath(`/rtc/provider_applications/${serializePathParameter(providerApplicationId, { name: 'providerApplicationId', style: 'simple', explode: false })}/activate`), { ...(requestOptions?.signal !== undefined ? { signal: requestOptions.signal } : {}), ...(requestOptions?.timeout !== undefined ? { timeout: requestOptions.timeout } : {}), method: 'POST' as any, body, contentType: 'application/json', sdkworkUnwrapKind: 'item' });
+  async activate(providerApplicationId: string, requestOptions?: ApiRequestOptions): Promise<RtcProviderApplication> {
+    return this.client.request<RtcProviderApplication>(backendApiPath(`/rtc/provider_applications/${serializePathParameter(providerApplicationId, { name: 'providerApplicationId', style: 'simple', explode: false })}/activate`), { ...(requestOptions?.signal !== undefined ? { signal: requestOptions.signal } : {}), ...(requestOptions?.timeout !== undefined ? { timeout: requestOptions.timeout } : {}), method: 'POST' as any, sdkworkUnwrapKind: 'item' });
   }
 
 /** Rtc provider Applications disable. */

@@ -20,8 +20,8 @@ class RtcRoomsApi {
       QueryParameterSpec('sort', sort, 'form', true, false, null),
       QueryParameterSpec('q', q, 'form', true, false, null),
       QueryParameterSpec('status', status, 'form', true, false, null),
-      QueryParameterSpec('ownerUserId', ownerUserId, 'form', true, false, null),
-      QueryParameterSpec('createdAfter', createdAfter, 'form', true, false, null)
+      QueryParameterSpec('owner_user_id', ownerUserId, 'form', true, false, null),
+      QueryParameterSpec('created_after', createdAfter, 'form', true, false, null)
     ]);
     final response = await _client.get(ApiPaths.appendQueryString(ApiPaths.backendPath('/rtc/rooms'), query));
     return (() {
@@ -31,7 +31,7 @@ class RtcRoomsApi {
   }
 
   /// Rtc rooms create.
-  Future<RtcRoomResponse?> create(RtcCreateRoomRequest body, [String? idempotencyKey]) async {
+  Future<RtcRoomResponse?> create(RtcCreateRoomRequest body, String idempotencyKey) async {
     final requestHeaders = buildRequestHeaders(
       <String, HeaderParameterSpec>{
         'Idempotency-Key': HeaderParameterSpec(idempotencyKey, 'simple', false, null),

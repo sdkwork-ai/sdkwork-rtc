@@ -40,6 +40,26 @@ class SdkWorkApiResponse {
   }
 }
 
+class SdkWorkResourceData {
+  final Map<String, dynamic>? item;
+
+  SdkWorkResourceData({
+    this.item
+  });
+
+  factory SdkWorkResourceData.fromJson(Map<String, dynamic> json) {
+    return SdkWorkResourceData(
+      item: _sdkworkAsMap(json['item'])
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'item': item,
+    };
+  }
+}
+
 class PageInfo {
   final String? mode;
   final int? page;
@@ -197,6 +217,34 @@ class FieldError {
       'code': code,
       'i18nKey': i18nKey,
       'params': params?.map((key, item) => MapEntry(key, item)),
+    };
+  }
+}
+
+class SdkWorkResourceResponse {
+  final int? code;
+  final dynamic data;
+  final String? traceId;
+
+  SdkWorkResourceResponse({
+    this.code,
+    this.data,
+    this.traceId
+  });
+
+  factory SdkWorkResourceResponse.fromJson(Map<String, dynamic> json) {
+    return SdkWorkResourceResponse(
+      code: json['code'] is int ? json['code'] : null,
+      data: json['data'],
+      traceId: json['traceId']?.toString()
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'code': code,
+      'data': data,
+      'traceId': traceId,
     };
   }
 }
@@ -1923,6 +1971,9 @@ class RtcProviderCredential {
   final String? credentialRole;
   final String? credentialLabel;
   final String? credentialRef;
+  final String? credentialKind;
+  final bool? secretConfigured;
+  final String? secretMaskedLabel;
   final String? credentialFingerprint;
   final String? secretVersion;
   final String? status;
@@ -1949,6 +2000,9 @@ class RtcProviderCredential {
     this.credentialRole,
     this.credentialLabel,
     this.credentialRef,
+    this.credentialKind,
+    this.secretConfigured,
+    this.secretMaskedLabel,
     this.credentialFingerprint,
     this.secretVersion,
     this.status,
@@ -1977,6 +2031,9 @@ class RtcProviderCredential {
       credentialRole: json['credentialRole']?.toString(),
       credentialLabel: json['credentialLabel']?.toString(),
       credentialRef: json['credentialRef']?.toString(),
+      credentialKind: json['credentialKind']?.toString(),
+      secretConfigured: json['secretConfigured'] is bool ? json['secretConfigured'] : null,
+      secretMaskedLabel: json['secretMaskedLabel']?.toString(),
       credentialFingerprint: json['credentialFingerprint']?.toString(),
       secretVersion: json['secretVersion']?.toString(),
       status: json['status']?.toString(),
@@ -2006,6 +2063,9 @@ class RtcProviderCredential {
       'credentialRole': credentialRole,
       'credentialLabel': credentialLabel,
       'credentialRef': credentialRef,
+      'credentialKind': credentialKind,
+      'secretConfigured': secretConfigured,
+      'secretMaskedLabel': secretMaskedLabel,
       'credentialFingerprint': credentialFingerprint,
       'secretVersion': secretVersion,
       'status': status,
@@ -2029,6 +2089,8 @@ class RtcProviderCredentialCommand {
   final String? credentialRole;
   final String? credentialLabel;
   final String? credentialRef;
+  final String? credentialKind;
+  final String? credentialSecret;
   final String? credentialFingerprint;
   final String? secretVersion;
   final String? status;
@@ -2040,6 +2102,8 @@ class RtcProviderCredentialCommand {
     this.credentialRole,
     this.credentialLabel,
     this.credentialRef,
+    this.credentialKind,
+    this.credentialSecret,
     this.credentialFingerprint,
     this.secretVersion,
     this.status,
@@ -2053,6 +2117,8 @@ class RtcProviderCredentialCommand {
       credentialRole: json['credentialRole']?.toString(),
       credentialLabel: json['credentialLabel']?.toString(),
       credentialRef: json['credentialRef']?.toString(),
+      credentialKind: json['credentialKind']?.toString(),
+      credentialSecret: json['credentialSecret']?.toString(),
       credentialFingerprint: json['credentialFingerprint']?.toString(),
       secretVersion: json['secretVersion']?.toString(),
       status: json['status']?.toString(),
@@ -2067,6 +2133,8 @@ class RtcProviderCredentialCommand {
       'credentialRole': credentialRole,
       'credentialLabel': credentialLabel,
       'credentialRef': credentialRef,
+      'credentialKind': credentialKind,
+      'credentialSecret': credentialSecret,
       'credentialFingerprint': credentialFingerprint,
       'secretVersion': secretVersion,
       'status': status,
@@ -2165,6 +2233,7 @@ class RtcProviderProfile {
   final int? priority;
   final String? environment;
   final String? region;
+  final String? providerApplicationId;
   final String? providerAppId;
   final String? endpoint;
   final String? credentialRef;
@@ -2193,6 +2262,7 @@ class RtcProviderProfile {
     this.priority,
     this.environment,
     this.region,
+    this.providerApplicationId,
     this.providerAppId,
     this.endpoint,
     this.credentialRef,
@@ -2223,6 +2293,7 @@ class RtcProviderProfile {
       priority: json['priority'] is int ? json['priority'] : null,
       environment: json['environment']?.toString(),
       region: json['region']?.toString(),
+      providerApplicationId: json['providerApplicationId']?.toString(),
       providerAppId: json['providerAppId']?.toString(),
       endpoint: json['endpoint']?.toString(),
       credentialRef: json['credentialRef']?.toString(),
@@ -2257,6 +2328,7 @@ class RtcProviderProfile {
       'priority': priority,
       'environment': environment,
       'region': region,
+      'providerApplicationId': providerApplicationId,
       'providerAppId': providerAppId,
       'endpoint': endpoint,
       'credentialRef': credentialRef,
@@ -2362,6 +2434,7 @@ class RtcProviderProfileCommand {
   final int? priority;
   final String? environment;
   final String? region;
+  final String? providerApplicationId;
   final String? providerAppId;
   final String? endpoint;
   final String? credentialRef;
@@ -2378,6 +2451,7 @@ class RtcProviderProfileCommand {
     this.priority,
     this.environment,
     this.region,
+    this.providerApplicationId,
     this.providerAppId,
     this.endpoint,
     this.credentialRef,
@@ -2396,6 +2470,7 @@ class RtcProviderProfileCommand {
       priority: json['priority'] is int ? json['priority'] : null,
       environment: json['environment']?.toString(),
       region: json['region']?.toString(),
+      providerApplicationId: json['providerApplicationId']?.toString(),
       providerAppId: json['providerAppId']?.toString(),
       endpoint: json['endpoint']?.toString(),
       credentialRef: json['credentialRef']?.toString(),
@@ -2418,6 +2493,7 @@ class RtcProviderProfileCommand {
       'priority': priority,
       'environment': environment,
       'region': region,
+      'providerApplicationId': providerApplicationId,
       'providerAppId': providerAppId,
       'endpoint': endpoint,
       'credentialRef': credentialRef,
@@ -3065,6 +3141,7 @@ class RtcProviderConfigSchema {
   final String? provider;
   final String? displayName;
   final String? description;
+  final String? adapterStatus;
   final List<RtcProviderConfigFieldSchema>? accountFields;
   final List<RtcProviderConfigFieldSchema>? applicationFields;
   final List<RtcProviderCredentialRoleSchema>? credentialRoles;
@@ -3076,6 +3153,7 @@ class RtcProviderConfigSchema {
     this.provider,
     this.displayName,
     this.description,
+    this.adapterStatus,
     this.accountFields,
     this.applicationFields,
     this.credentialRoles,
@@ -3089,6 +3167,7 @@ class RtcProviderConfigSchema {
       provider: json['provider']?.toString(),
       displayName: json['displayName']?.toString(),
       description: json['description']?.toString(),
+      adapterStatus: json['adapterStatus']?.toString(),
       accountFields: (() {
         final list = _sdkworkAsList(json['accountFields']);
         if (list == null) {
@@ -3169,6 +3248,7 @@ class RtcProviderConfigSchema {
       'provider': provider,
       'displayName': displayName,
       'description': description,
+      'adapterStatus': adapterStatus,
       'accountFields': accountFields?.map((item) => item.toJson()).toList(),
       'applicationFields': applicationFields?.map((item) => item.toJson()).toList(),
       'credentialRoles': credentialRoles?.map((item) => item.toJson()).toList(),

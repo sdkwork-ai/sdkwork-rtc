@@ -48,6 +48,7 @@ client.setHeader('X-Custom-Header', 'value');
 - `client.rtcProviderAccounts` - rtc_provider_accounts API
 - `client.rtcProviderApplications` - rtc_provider_applications API
 - `client.rtcProviderCredentials` - rtc_provider_credentials API
+- `client.rtcProviderDefaults` - rtc_provider_defaults API
 - `client.rtcProviderPlugins` - rtc_provider_plugins API
 - `client.rtcProviderProfiles` - rtc_provider_profiles API
 - `client.rtcProviderQueryJobs` - rtc_provider_query_jobs API
@@ -70,7 +71,7 @@ final params = <String, dynamic>{
   'sort': 'sort',
   'q': 'q',
   'status': 'pending',
-  'createdAfter': '2026-04-10T00:00:00Z',
+  'created_after': '2026-04-10T00:00:00Z',
 };
 final result = await client.rtcMediaArtifacts.list(params);
 print(result);
@@ -87,8 +88,8 @@ final params = <String, dynamic>{
   'sort': 'sort',
   'q': 'q',
   'status': 'preparing',
-  'ownerUserId': '1',
-  'createdAfter': '2026-04-10T00:00:00Z',
+  'owner_user_id': '1',
+  'created_after': '2026-04-10T00:00:00Z',
 };
 final result = await client.rtcMediaSessions.list(params);
 print(result);
@@ -104,6 +105,9 @@ final params = <String, dynamic>{
   'cursor': 'cursor',
   'sort': 'sort',
   'q': 'q',
+  'provider': 'provider',
+  'status': 'active',
+  'environment': 'development',
 };
 final result = await client.rtcProviderAccounts.list(params);
 print(result);
@@ -127,6 +131,17 @@ final result = await client.rtcProviderCredentials.retrieve(providerCredentialId
 print(result);
 ```
 
+### rtc_provider_defaults
+
+```dart
+// Rtc provider Defaults create.
+final body = <String, dynamic>{
+};
+final idempotencyKey = 'Idempotency-Key';
+final result = await client.rtcProviderDefaults.create(body, idempotencyKey);
+print(result);
+```
+
 ### rtc_provider_plugins
 
 ```dart
@@ -145,6 +160,9 @@ final params = <String, dynamic>{
   'cursor': 'cursor',
   'sort': 'sort',
   'q': 'q',
+  'provider': 'provider',
+  'status': 'active',
+  'environment': 'development',
 };
 final result = await client.rtcProviderProfiles.list(params);
 print(result);
@@ -207,7 +225,7 @@ final params = <String, dynamic>{
   'cursor': 'cursor',
   'sort': 'sort',
   'q': 'q',
-  'createdAfter': '2026-04-10T00:00:00Z',
+  'created_after': '2026-04-10T00:00:00Z',
 };
 final result = await client.rtcQualitySamples.list(params);
 print(result);
@@ -224,8 +242,8 @@ final params = <String, dynamic>{
   'sort': 'sort',
   'q': 'q',
   'status': 'active',
-  'ownerUserId': '1',
-  'createdAfter': '2026-04-10T00:00:00Z',
+  'owner_user_id': '1',
+  'created_after': '2026-04-10T00:00:00Z',
 };
 final result = await client.rtcRooms.list(params);
 print(result);
