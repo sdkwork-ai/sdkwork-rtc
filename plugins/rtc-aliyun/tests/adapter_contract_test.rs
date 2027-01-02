@@ -421,11 +421,14 @@ fn test_aliyun_active_query_uses_profile_credential_context() {
         credential_ttl_seconds: None,
         api_credential_id: Some("AKID_PROFILE".into()),
         api_credential_secret: Some("SECRET_PROFILE".into()),
+        api_endpoint: Some("https://profile.aliyun.example/openapi".into()),
+        ..RtcParticipantCredentialContext::default()
     };
     provider
         .query_provider_state_with_context(aliyun_room_state_query(), Some(&context))
         .expect("profile credential context should sign the aliyun active query");
     let sent = executor.last_request().expect("captured provider request");
+    assert_eq!(sent.endpoint, "https://profile.aliyun.example/openapi");
     assert!(
         sent.query
             .iter()

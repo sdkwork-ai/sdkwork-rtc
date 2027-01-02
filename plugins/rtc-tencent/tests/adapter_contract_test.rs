@@ -726,6 +726,11 @@ fn test_tencent_active_query_uses_profile_credential_context() {
         credential_ttl_seconds: None,
         api_credential_id: Some("AKID_PROFILE".into()),
         api_credential_secret: Some("SECRET_PROFILE".into()),
+        api_endpoint: Some("https://profile.tencent.example".into()),
+        api_host: Some("profile.tencent.example".into()),
+        api_version: Some("2099-01-01".into()),
+        region: Some("ap-profile".into()),
+        ..RtcParticipantCredentialContext::default()
     };
 
     let query = provider
@@ -759,5 +764,18 @@ fn test_tencent_active_query_uses_profile_credential_context() {
     assert!(
         authorization.contains("Credential=AKID_PROFILE/"),
         "active query must sign with the profile secret id: {authorization}"
+    );
+    assert_eq!(sent.endpoint, "https://profile.tencent.example");
+    assert_eq!(sent.host, "profile.tencent.example");
+    assert!(
+        sent.headers
+            .iter()
+            .any(|(key, value)| key == "X-TC-Version" && value == "2099-01-01"),
+        "active query must use the profile application API version: {:?}",
+        sent.headers
+    );
+    assert!(
+        authorization.contains("/ap-profile/tc3_request"),
+        "active query must sign with the profile region: {authorization}"
     );
 }

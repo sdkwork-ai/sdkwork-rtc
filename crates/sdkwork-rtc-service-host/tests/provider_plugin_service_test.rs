@@ -440,6 +440,133 @@ async fn product_service_media_call_flow_persists_session_token_grants_on_creden
 }
 
 #[tokio::test]
+async fn product_service_propagates_profile_application_runtime_overrides() {
+    let credential_context = Arc::new(Mutex::new(None));
+    let query_context = Arc::new(Mutex::new(None));
+    let provider = ContextRecordingProvider::new("acme", Arc::new(Mutex::new(None)))
+        .with_credential_context_capture(credential_context.clone())
+        .with_query_context_capture(query_context.clone());
+    let registry = RtcProviderPluginRegistry::new()
+        .with_provider(Arc::new(provider))
+        .expect("acme provider should register");
+    let service = test_rtc_service(registry).seed_default_room("985", "986", "987");
+    let account = service
+        .create_provider_account(
+            "985".into(),
+            Some("986".into()),
+            "987".into(),
+            provider_account_command("acme"),
+        )
+        .await
+        .expect("provider account should create");
+    let application = service
+        .create_provider_application(
+            "985".into(),
+            Some("986".into()),
+            "987".into(),
+            account.id,
+            provider_application_command("acme", "acme_app_id"),
+        )
+        .await
+        .expect("provider application should create");
+    let mut profile_command = provider_profile_command("acme", "default", true, 0);
+    profile_command.provider_application_id = Some(application.id.clone());
+    profile_command.provider_app_id = Some(application.provider_application_id.clone());
+    profile_command.endpoint = Some("wss://profile.acme.example/session".into());
+    profile_command.region = Some("cn-profile".into());
+    let profile = service
+        .create_provider_profile(
+            "985".into(),
+            Some("986".into()),
+            "987".into(),
+            profile_command,
+        )
+        .await
+        .expect("provider profile should create");
+    let session = service
+        .create_media_session(
+            "985".into(),
+            Some("986".into()),
+            "987".into(),
+            RtcCreateAppMediaSessionRequest {
+                room_id: "room-default".into(),
+                media_mode: RtcMediaSessionMode::Video,
+                provider_profile_id: Some(profile.id.clone()),
+                provider: None,
+                region: None,
+                recording_requested: false,
+                metadata: serde_json::json!({}),
+                idempotency_key: None,
+            },
+        )
+        .await
+        .expect("media session should create");
+    service
+        .issue_participant_credential(
+            "985".into(),
+            Some("986".into()),
+            "987".into(),
+            RtcIssueParticipantCredentialRequest {
+                media_session_id: session.id.clone(),
+                participant_id: "participant-runtime-overrides".into(),
+                idempotency_key: None,
+            },
+        )
+        .await
+        .expect("participant credential should issue");
+    let captured = credential_context
+        .lock()
+        .expect("credential context lock")
+        .clone()
+        .expect("credential context should be captured");
+    assert_eq!(
+        captured.access_endpoint.as_deref(),
+        Some("wss://profile.acme.example/session")
+    );
+    assert_eq!(
+        captured.api_endpoint.as_deref(),
+        Some("https://api.acme.example")
+    );
+    assert_eq!(captured.api_host.as_deref(), Some("api.acme.example"));
+    assert_eq!(captured.api_version.as_deref(), Some("2024-01-01"));
+    assert_eq!(captured.region.as_deref(), Some("cn-profile"));
+
+    service
+        .create_provider_query_job(
+            "985".into(),
+            Some("986".into()),
+            "987".into(),
+            RtcProviderQueryJobCreateRequest {
+                provider: "acme".into(),
+                provider_profile_id: Some(profile.id),
+                query_kind: RtcProviderQueryKind::RoomState,
+                room_id: Some("room-default".into()),
+                media_session_id: Some(session.id),
+                provider_session_id: session.provider_session_id.clone(),
+                cursor: None,
+            },
+        )
+        .await
+        .expect("provider query should execute");
+    let captured_query = query_context
+        .lock()
+        .expect("query context lock")
+        .clone()
+        .expect("query context should be captured");
+    assert_eq!(
+        captured_query.access_endpoint.as_deref(),
+        Some("wss://profile.acme.example/session")
+    );
+    assert_eq!(
+        captured_query.api_endpoint.as_deref(),
+        Some("https://api.acme.example")
+    );
+    assert_eq!(captured_query.api_host.as_deref(), Some("api.acme.example"));
+    assert_eq!(captured_query.api_version.as_deref(), Some("2024-01-01"));
+    assert_eq!(captured_query.region.as_deref(), Some("cn-profile"));
+}
+
+#[tokio::test]
 async fn product_service_exports_recordings_with_drive_import_context() {
     let export_request = Arc::new(Mutex::new(None));
     let provider = ContextRecordingProvider::new("acme", export_request.clone());

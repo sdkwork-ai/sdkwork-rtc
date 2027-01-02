@@ -963,14 +963,36 @@ impl RtcProductService {
             .map_err(app_error_from_product)?;
         }
 
+        let (profile_region, profile_access_endpoint) = {
+            let state = self.state.lock().expect("rtc product state lock");
+            state
+                .provider_profiles
+                .get(provider_profile_id.as_str())
+                .map(|profile| {
+                    let overrides = provider_runtime_overrides(&state, profile);
+                    (overrides.region, overrides.access_endpoint)
+                })
+                .unwrap_or((None, None))
+        };
+        let resolved_region = normalized_optional_filter(request.region.as_deref())
+            .map(str::to_owned)
+            .or(profile_region);
         let handle = match provider.create_session(RtcCreateMediaSessionRequest {
             tenant_id: tenant_id.clone(),
             rtc_session_id: session_id.clone(),
             media_mode: request.media_mode.clone(),
             room_id: Some(request.room_id.clone()),
-            region: request.region.clone(),
+            region: resolved_region.clone(),
         }) {
-            Ok(handle) => handle,
+            Ok(mut handle) => {
+                if profile_access_endpoint.is_some() {
+                    handle.access_endpoint = profile_access_endpoint;
+                }
+                if resolved_region.is_some() {
+                    handle.region = resolved_region;
+                }
+                handle
+            }
             Err(error) => {
                 let failed_at = utc_now_rfc3339_millis();
                 let failed_session = {
@@ -1277,9 +1299,12 @@ impl RtcProductService {
                 .provider_profile_id
                 .as_deref()
                 .and_then(|profile_id| state.provider_profiles.get(profile_id));
-            let mut context =
-                build_participant_credential_context(profile, self.secret_resolver.as_ref())
-                    .map_err(app_error_from_product)?;
+            let mut context = build_participant_credential_context(
+                &state,
+                profile,
+                self.secret_resolver.as_ref(),
+            )
+            .map_err(app_error_from_product)?;
             if let Some(context) = context.as_mut() {
                 context.room_id = Some(session.room_id.clone());
             }
@@ -9493,7 +9518,37 @@ fn credential_ttl_from_config_snapshot(config_snapshot: &serde_json::Value) -> O
         .filter(|seconds| *seconds > 0)
 }
 
+fn provider_runtime_overrides(
+    state: &RtcProductState,
+    profile: &RtcProviderProfile,
+) -> RtcParticipantCredentialContext {
+    let application = profile
+        .provider_application_id
+        .as_deref()
+        .and_then(|application_id| state.provider_applications.get(application_id))
+        .filter(|application| application.deleted_at.is_none());
+    let access_endpoint = non_empty_optional(profile.endpoint.as_deref()).or_else(|| {
+        application
+            .and_then(|application| non_empty_optional(application.access_endpoint.as_deref()))
+    });
+    let region = non_empty_optional(profile.region.as_deref()).or_else(|| {
+        application.and_then(|application| non_empty_optional(application.region.as_deref()))
+    });
+    RtcParticipantCredentialContext {
+        access_endpoint,
+        api_endpoint: application
+            .and_then(|application| non_empty_optional(application.api_endpoint.as_deref())),
+        api_host: application
+            .and_then(|application| non_empty_optional(application.api_host.as_deref())),
+        api_version: application
+            .and_then(|application| non_empty_optional(application.api_version.as_deref())),
+        region,
+        ..RtcParticipantCredentialContext::default()
+    }
+}
+
 fn build_participant_credential_context(
+    state: &RtcProductState,
     profile: Option<&RtcProviderProfile>,
     secret_resolver: &dyn crate::secret_resolver::RtcSecretResolver,
 ) -> Result<Option<RtcParticipantCredentialContext>, RtcProductError> {
@@ -9521,6 +9576,7 @@ fn build_participant_credential_context(
         })
         .transpose()?;
 
+    let overrides = provider_runtime_overrides(state, profile);
     let context = RtcParticipantCredentialContext {
         provider_app_id: profile.provider_app_id.clone(),
         room_id: None,
@@ -9528,11 +9584,21 @@ fn build_participant_credential_context(
         credential_ttl_seconds: credential_ttl_from_config_snapshot(&profile.config_snapshot),
         api_credential_id: None,
         api_credential_secret: None,
+        access_endpoint: overrides.access_endpoint,
+        api_endpoint: overrides.api_endpoint,
+        api_host: overrides.api_host,
+        api_version: overrides.api_version,
+        region: overrides.region,
     };
 
     if context.provider_app_id.is_none()
         && context.signing_secret.is_none()
         && context.credential_ttl_seconds.is_none()
+        && context.access_endpoint.is_none()
+        && context.api_endpoint.is_none()
+        && context.api_host.is_none()
+        && context.api_version.is_none()
+        && context.region.is_none()
     {
         Ok(None)
     } else {
@@ -9566,6 +9632,7 @@ fn build_provider_query_credential_context(
     let Some(profile) = profile else {
         return Ok(None);
     };
+    let overrides = provider_runtime_overrides(state, profile);
     let mut context = Some(RtcParticipantCredentialContext {
         provider_app_id: profile.provider_app_id.clone(),
         room_id: None,
@@ -9586,6 +9653,11 @@ fn build_provider_query_credential_context(
         credential_ttl_seconds: credential_ttl_from_config_snapshot(&profile.config_snapshot),
         api_credential_id: None,
         api_credential_secret: None,
+        access_endpoint: overrides.access_endpoint,
+        api_endpoint: overrides.api_endpoint,
+        api_host: overrides.api_host,
+        api_version: overrides.api_version,
+        region: overrides.region,
     });
 
     let api_role = match profile.provider.as_str() {

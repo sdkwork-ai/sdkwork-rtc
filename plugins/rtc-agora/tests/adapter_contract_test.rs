@@ -427,6 +427,8 @@ fn test_agora_active_query_uses_profile_credential_context() {
         credential_ttl_seconds: None,
         api_credential_id: Some("agora-profile-customer".into()),
         api_credential_secret: Some("agora-profile-secret".into()),
+        api_endpoint: Some("https://profile.agora.example/openapi".into()),
+        ..RtcParticipantCredentialContext::default()
     };
     provider
         .query_provider_state_with_context(
@@ -448,6 +450,7 @@ fn test_agora_active_query_uses_profile_credential_context() {
             .any(|(key, value)| key == "Authorization" && value.starts_with("Basic ")),
         "profile customer credentials must authenticate the agora active query"
     );
+    assert_eq!(sent.endpoint, "https://profile.agora.example/openapi");
 }
 
 fn provider_query(query_kind: RtcProviderQueryKind) -> RtcProviderQueryRequest {

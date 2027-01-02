@@ -418,11 +418,14 @@ fn test_livekit_active_query_uses_profile_credential_context() {
         credential_ttl_seconds: None,
         api_credential_id: None,
         api_credential_secret: None,
+        api_endpoint: Some("https://profile.livekit.example".into()),
+        ..RtcParticipantCredentialContext::default()
     };
     provider
         .query_provider_state_with_context(livekit_room_state_query(), Some(&context))
         .expect("profile credential context should sign the livekit active query");
     let sent = executor.last_request().expect("captured provider request");
+    assert_eq!(sent.endpoint, "https://profile.livekit.example");
     let authorization = sent
         .headers
         .iter()

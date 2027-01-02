@@ -610,6 +610,11 @@ fn test_volcengine_active_query_uses_profile_credential_context() {
         credential_ttl_seconds: None,
         api_credential_id: Some("AKID_PROFILE".into()),
         api_credential_secret: Some("SECRET_PROFILE".into()),
+        api_endpoint: Some("https://profile.volcengine.example".into()),
+        api_host: Some("profile.volcengine.example".into()),
+        api_version: Some("2099-01-01".into()),
+        region: Some("cn-profile".into()),
+        ..RtcParticipantCredentialContext::default()
     };
 
     let query = provider
@@ -645,5 +650,18 @@ fn test_volcengine_active_query_uses_profile_credential_context() {
     assert!(
         authorization.contains("Credential=AKID_PROFILE/"),
         "active query must sign with the profile access key id: {authorization}"
+    );
+    assert_eq!(sent.endpoint, "https://profile.volcengine.example");
+    assert_eq!(sent.host, "profile.volcengine.example");
+    assert!(
+        sent.query
+            .iter()
+            .any(|(key, value)| key == "Version" && value == "2099-01-01"),
+        "active query must use the profile application API version: {:?}",
+        sent.query
+    );
+    assert!(
+        authorization.contains("/cn-profile/rtc/request"),
+        "active query must sign with the profile region: {authorization}"
     );
 }

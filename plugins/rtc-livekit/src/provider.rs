@@ -78,7 +78,9 @@ impl LivekitRtcProvider {
             api_key: context.merge_app_id(&self.config.api_key),
             api_secret: context.merge_signing_secret(&self.config.api_secret),
             credential_ttl_seconds: context.merge_ttl(self.config.credential_ttl_seconds),
-            ..self.config.clone()
+            access_endpoint: context.merge_access_endpoint(&self.config.access_endpoint),
+            region: context.merge_region(&self.config.region),
+            api_endpoint: context.merge_api_endpoint(&self.config.api_endpoint),
         }
     }
 

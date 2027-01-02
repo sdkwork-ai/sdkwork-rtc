@@ -88,6 +88,17 @@ pub struct RtcParticipantCredentialContext {
     /// Provider cloud API credential secret (Secret Access Key / SecretKey)
     /// resolved from the active OpenAPI signing credential role.
     pub api_credential_secret: Option<String>,
+    /// Provider application/profile access endpoint override used for session
+    /// handles and provider runtime configuration.
+    pub access_endpoint: Option<String>,
+    /// Provider application OpenAPI endpoint override.
+    pub api_endpoint: Option<String>,
+    /// Provider application signed-host override.
+    pub api_host: Option<String>,
+    /// Provider application API version override.
+    pub api_version: Option<String>,
+    /// Provider profile/application region override.
+    pub region: Option<String>,
 }
 
 impl RtcParticipantCredentialContext {
@@ -133,6 +144,34 @@ impl RtcParticipantCredentialContext {
                 .as_deref()
                 .is_some_and(|value| !value.trim().is_empty())
     }
+
+    pub fn merge_access_endpoint(&self, current: &str) -> String {
+        merge_runtime_override(self.access_endpoint.as_deref(), current)
+    }
+
+    pub fn merge_api_endpoint(&self, current: &str) -> String {
+        merge_runtime_override(self.api_endpoint.as_deref(), current)
+    }
+
+    pub fn merge_api_host(&self, current: &str) -> String {
+        merge_runtime_override(self.api_host.as_deref(), current)
+    }
+
+    pub fn merge_api_version(&self, current: &str) -> String {
+        merge_runtime_override(self.api_version.as_deref(), current)
+    }
+
+    pub fn merge_region(&self, current: &str) -> String {
+        merge_runtime_override(self.region.as_deref(), current)
+    }
+}
+
+fn merge_runtime_override(value: Option<&str>, current: &str) -> String {
+    value
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(str::to_owned)
+        .unwrap_or_else(|| current.to_string())
 }
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]

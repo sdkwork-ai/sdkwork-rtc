@@ -75,7 +75,9 @@ impl AgoraRtcProvider {
             customer_id: context.merge_api_credential_id(&self.config.customer_id),
             customer_secret: context.merge_api_credential_secret(&self.config.customer_secret),
             credential_ttl_seconds: context.merge_ttl(self.config.credential_ttl_seconds),
-            ..self.config.clone()
+            access_endpoint: context.merge_access_endpoint(&self.config.access_endpoint),
+            region: context.merge_region(&self.config.region),
+            api_endpoint: context.merge_api_endpoint(&self.config.api_endpoint),
         }
     }
 
