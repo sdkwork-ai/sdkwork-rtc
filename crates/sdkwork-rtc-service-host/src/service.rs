@@ -9624,6 +9624,9 @@ fn non_empty_optional(value: Option<&str>) -> bool {
     value.map(str::trim).is_some_and(|value| !value.is_empty())
 }
 
+const MIN_PROVIDER_CREDENTIAL_TTL_SECONDS: u32 = 300;
+const MAX_PROVIDER_CREDENTIAL_TTL_SECONDS: u32 = 86_400;
+
 fn credential_ttl_from_config_snapshot(config_snapshot: &serde_json::Value) -> Option<u32> {
     config_snapshot
         .get("credentialTtlSeconds")
@@ -9637,6 +9640,12 @@ fn credential_ttl_from_config_snapshot(config_snapshot: &serde_json::Value) -> O
         })
         .and_then(|seconds| u32::try_from(seconds).ok())
         .filter(|seconds| *seconds > 0)
+        .map(|seconds| {
+            seconds.clamp(
+                MIN_PROVIDER_CREDENTIAL_TTL_SECONDS,
+                MAX_PROVIDER_CREDENTIAL_TTL_SECONDS,
+            )
+        })
 }
 
 fn provider_runtime_overrides(

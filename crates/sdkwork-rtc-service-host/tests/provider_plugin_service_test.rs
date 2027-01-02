@@ -2904,12 +2904,14 @@ async fn product_service_issues_participant_credentials_with_session_room_id() {
         .with_provider(Arc::new(provider))
         .expect("volcengine provider should register");
     let service = test_rtc_service(registry).seed_default_room("963", "964", "965");
+    let mut profile_command = provider_profile_command("volcengine", "default", true, 0);
+    profile_command.config_snapshot["credentialTtlSeconds"] = serde_json::json!(999_999);
     let profile = service
         .create_provider_profile(
             "963".into(),
             Some("964".into()),
             "965".into(),
-            provider_profile_command("volcengine", "default", true, 0),
+            profile_command,
         )
         .await
         .expect("volcengine profile should create");
@@ -2953,6 +2955,11 @@ async fn product_service_issues_participant_credentials_with_session_room_id() {
         context.room_id.as_deref(),
         Some(session.room_id.as_str()),
         "provider token signing must use the media session room id, not the session id"
+    );
+    assert_eq!(
+        context.credential_ttl_seconds,
+        Some(86_400),
+        "provider credential TTL must be clamped to the documented maximum"
     );
 }
 
