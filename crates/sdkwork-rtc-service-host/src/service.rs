@@ -1174,7 +1174,10 @@ impl RtcProductService {
             let context =
                 build_participant_credential_context(profile, self.secret_resolver.as_ref())
                     .map_err(app_error_from_product)?;
-            let ready = profile.is_some_and(|profile| self.provider_profile_signing_ready(profile));
+            let ready = profile.is_some_and(|profile| {
+                self.provider_profile_signing_ready(profile)
+                    && provider_profile_scope_is_active(&state, profile)
+            });
             (context, ready)
         };
         if !profile_signing_ready {
@@ -2380,14 +2383,19 @@ impl RtcProductService {
             .await?;
         application.status = RtcProviderApplicationStatus::Active;
         application.updated_by = Some(actor_id);
-        application.updated_at = Some(now);
-        application.last_verification_error = None;
+        application.updated_at = Some(now.clone());
         application.version = next_version(Some(application.version.as_str()));
-        self.state
-            .lock()
-            .expect("rtc product state lock")
-            .provider_applications
-            .insert(provider_application_id, application.clone());
+        {
+            let mut state = self.state.lock().expect("rtc product state lock");
+            update_application_credential_health(
+                &mut application,
+                state.provider_credentials.values(),
+                &now,
+            );
+            state
+                .provider_applications
+                .insert(provider_application_id, application.clone());
+        }
         self.persist_changes(RtcPersistenceChangeSet {
             provider_applications: vec![application.clone()],
             ..RtcPersistenceChangeSet::default()
@@ -2968,7 +2976,7 @@ impl RtcProductService {
                 request.code.as_str(),
             )
         });
-        let profile = {
+        let (profile, cleared_default_profiles) = {
             let mut state = self.state.lock().expect("rtc product state lock");
             if is_update
                 && !state
@@ -3101,19 +3109,24 @@ impl RtcProductService {
                 deleted_at: None,
                 deleted_by: None,
             };
-            if profile.is_default && profile.status == RtcProviderProfileStatus::Active {
-                clear_scoped_default_provider_profiles(
-                    &mut state,
-                    profile.tenant_id.as_str(),
-                    profile.organization_id.as_str(),
-                    profile.id.as_str(),
-                );
-            }
+            let cleared_default_profiles =
+                if profile.is_default && profile.status == RtcProviderProfileStatus::Active {
+                    clear_scoped_default_provider_profiles(
+                        &mut state,
+                        profile.tenant_id.as_str(),
+                        profile.organization_id.as_str(),
+                        profile.id.as_str(),
+                    )
+                } else {
+                    Vec::new()
+                };
             state.provider_profiles.insert(id, profile.clone());
-            profile
+            (profile, cleared_default_profiles)
         };
+        let mut persisted_profiles = cleared_default_profiles;
+        persisted_profiles.push(profile.clone());
         self.persist_changes(RtcPersistenceChangeSet {
-            provider_profiles: vec![profile.clone()],
+            provider_profiles: persisted_profiles,
             ..RtcPersistenceChangeSet::default()
         })
         .await
@@ -4135,7 +4148,7 @@ impl RtcProductService {
             }
             let profile = profile_from_descriptor(tenant_id, organization_id, descriptor);
             if profile.is_default && profile.status == RtcProviderProfileStatus::Active {
-                clear_scoped_default_provider_profiles(
+                let _ = clear_scoped_default_provider_profiles(
                     &mut state,
                     profile.tenant_id.as_str(),
                     profile.organization_id.as_str(),
@@ -4196,6 +4209,12 @@ impl RtcProductService {
                 provider,
                 Some(self.provider_profile_signing_ready(profile)),
             )?;
+            if !provider_profile_scope_is_active(&state, profile) {
+                return Err(RtcProductError::Unavailable(format!(
+                    "RTC provider profile {} is linked to an inactive provider application or account",
+                    profile.id
+                )));
+            }
             return Ok((profile.provider.clone(), profile.id.clone()));
         }
 
@@ -4747,6 +4766,12 @@ impl RtcProductService {
                 Some(self.provider_profile_signing_ready(profile)),
             )
             .map_err(backend_error_from_product)?;
+            if !provider_profile_scope_is_active(&state, profile) {
+                return Err(RtcBackendApiError::Unavailable(format!(
+                    "RTC provider profile {} is linked to an inactive provider application or account",
+                    profile.id
+                )));
+            }
         }
 
         if let Some(media_session_id) = rtc_session_id.as_deref() {
@@ -4776,6 +4801,12 @@ impl RtcProductService {
                 Some(self.provider_profile_signing_ready(profile)),
             )
             .map_err(backend_error_from_product)?;
+            if !provider_profile_scope_is_active(&state, profile) {
+                return Err(RtcBackendApiError::Unavailable(format!(
+                    "RTC provider profile {} is linked to an inactive provider application or account",
+                    profile.id
+                )));
+            }
 
             if let Some(request_room_id) = room_id.as_deref()
                 && request_room_id != session.room_id
@@ -4825,6 +4856,12 @@ impl RtcProductService {
                 Some(self.provider_profile_signing_ready(profile)),
             )
             .map_err(backend_error_from_product)?;
+            if !provider_profile_scope_is_active(&state, profile) {
+                return Err(RtcBackendApiError::Unavailable(format!(
+                    "RTC provider profile {} is linked to an inactive provider application or account",
+                    profile.id
+                )));
+            }
 
             if session.tenant_id != tenant_id || session.organization_id != organization_id {
                 return Err(RtcBackendApiError::NotFound(format!(
@@ -5680,6 +5717,13 @@ impl RtcProductService {
             })
             .await?;
         let mut state = self.state.lock().expect("rtc product state lock");
+        if let Some(session) = state.sessions.get(rtc_session_id)
+            && session.organization_id != organization_id
+        {
+            return Err(RtcProductError::Forbidden(
+                "RTC artifact organization mismatch".to_string(),
+            ));
+        }
         for recording in artifacts {
             let drive_uri = recording.drive.drive_uri.clone();
             if let Some(existing) = state.artifacts.values_mut().find(|artifact| {
@@ -5715,13 +5759,6 @@ impl RtcProductService {
             artifact.source_provider_query_job_id = provider_query_job_id.clone();
             artifact.rtc_session_id = rtc_session_id.to_string();
             artifact.tenant_id = tenant_id.to_string();
-            if let Some(session) = state.sessions.get(rtc_session_id)
-                && session.organization_id != organization_id
-            {
-                return Err(RtcProductError::Forbidden(
-                    "RTC artifact organization mismatch".to_string(),
-                ));
-            }
             state.artifacts.insert(id, artifact);
         }
         Ok(())
@@ -5858,6 +5895,26 @@ impl RtcProductService {
                 return Err(RtcBackendApiError::Unavailable(format!(
                     "RTC provider profile is not active: {}",
                     profile.id
+                )));
+            }
+            if !provider_profile_scope_is_active(&state, profile) {
+                return Err(RtcBackendApiError::Unavailable(format!(
+                    "RTC provider profile {} is linked to an inactive provider application or account",
+                    profile.id
+                )));
+            }
+            let normalized_region = region.as_deref().unwrap_or_default();
+            if state.provider_routes.values().any(|route| {
+                route.id != existing.id
+                    && route.tenant_id == tenant_id
+                    && route.organization_id == organization_id
+                    && route.provider_profile_id == request.provider_profile_id
+                    && route.route_type == route_type
+                    && route.region.as_deref().unwrap_or_default() == normalized_region
+            }) {
+                return Err(RtcBackendApiError::Conflict(format!(
+                    "RTC provider route already exists for region {normalized_region} on profile {}",
+                    request.provider_profile_id
                 )));
             }
             let route = RtcProviderRoute {
@@ -6653,20 +6710,32 @@ impl RtcBackendApiService for RtcProductService {
                         profile.id
                     )));
                 }
+                if !provider_profile_scope_is_active(&state, profile) {
+                    return Err(RtcBackendApiError::Unavailable(format!(
+                        "RTC provider profile {} is linked to an inactive provider application or account",
+                        profile.id
+                    )));
+                }
+                let normalized_region = region.as_deref().unwrap_or_default();
+                if state.provider_routes.values().any(|route| {
+                    route.tenant_id == tenant_id
+                        && route.organization_id == organization_id
+                        && route.provider_profile_id == request.provider_profile_id
+                        && route.route_type == route_type
+                        && route.region.as_deref().unwrap_or_default() == normalized_region
+                }) {
+                    return Err(RtcBackendApiError::Conflict(format!(
+                        "RTC provider route already exists for region {normalized_region} on profile {}",
+                        request.provider_profile_id
+                    )));
+                }
                 let id = provider_route_id_for(
                     tenant_id.as_str(),
                     organization_id.as_str(),
                     request.provider_profile_id.as_str(),
                     route_type.as_str(),
-                    region.as_deref().unwrap_or_default(),
+                    normalized_region,
                 );
-                if state.provider_routes.contains_key(id.as_str()) {
-                    return Err(RtcBackendApiError::Conflict(format!(
-                        "RTC provider route already exists for region {} on profile {}",
-                        region.as_deref().unwrap_or_default(),
-                        request.provider_profile_id
-                    )));
-                }
                 let route = RtcProviderRoute {
                     id: id.clone(),
                     tenant_id,
@@ -7950,6 +8019,27 @@ fn provider_profile_is_selectable(profile: &RtcProviderProfile) -> bool {
     profile.status == RtcProviderProfileStatus::Active && profile.deleted_at.is_none()
 }
 
+fn provider_profile_scope_is_active(state: &RtcProductState, profile: &RtcProviderProfile) -> bool {
+    let Some(application_id) = profile.provider_application_id.as_deref() else {
+        return true;
+    };
+    let Some(application) = state.provider_applications.get(application_id) else {
+        return true;
+    };
+    if application.deleted_at.is_some()
+        || application.status != RtcProviderApplicationStatus::Active
+    {
+        return false;
+    }
+    let Some(account) = state
+        .provider_accounts
+        .get(application.provider_account_id.as_str())
+    else {
+        return true;
+    };
+    account.deleted_at.is_none() && account.status == RtcProviderAccountStatus::Active
+}
+
 fn ensure_selectable_provider_profile(
     profile: &RtcProviderProfile,
     tenant_id: &str,
@@ -8239,6 +8329,7 @@ where
         .values()
         .filter(|profile| provider_profile_matches_scope(profile, tenant_id, organization_id))
         .filter(|profile| provider_profile_is_selectable(profile))
+        .filter(|profile| provider_profile_scope_is_active(state, profile))
         .filter(|profile| signing_ready(profile))
         .filter(|profile| provider.map_or(true, |provider| profile.provider == provider))
         .collect::<Vec<_>>();
@@ -8306,6 +8397,7 @@ where
         .filter(|(_, profile)| {
             provider_profile_matches_scope(profile, tenant_id, organization_id)
                 && provider_profile_is_selectable(profile)
+                && provider_profile_scope_is_active(state, profile)
                 && signing_ready(profile)
         })
         .filter(|(_, profile)| provider.map_or(true, |provider| profile.provider == provider))
@@ -8337,8 +8429,9 @@ fn clear_scoped_default_provider_profiles(
     tenant_id: &str,
     organization_id: &str,
     selected_profile_id: &str,
-) {
+) -> Vec<RtcProviderProfile> {
     let now = utc_now_rfc3339_millis();
+    let mut cleared = Vec::new();
     for profile in state.provider_profiles.values_mut() {
         if profile.id != selected_profile_id
             && profile.tenant_id == tenant_id
@@ -8347,8 +8440,10 @@ fn clear_scoped_default_provider_profiles(
         {
             profile.is_default = false;
             profile.updated_at = Some(now.clone());
+            cleared.push(profile.clone());
         }
     }
+    cleared
 }
 
 fn parse_media_session_status_filter(

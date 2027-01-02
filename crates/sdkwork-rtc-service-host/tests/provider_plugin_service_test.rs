@@ -2122,6 +2122,223 @@ async fn product_service_preserves_provider_profile_audit_and_versions() {
 }
 
 #[tokio::test]
+async fn product_service_persists_cleared_default_provider_profile_flags() {
+    let registry = RtcProviderPluginRegistry::new()
+        .with_provider(Arc::new(FakeProvider::new("acme", true)))
+        .expect("acme provider should register");
+    let persistence = Arc::new(RecordingPersistence::default());
+    let service = test_rtc_service(registry).with_persistence(persistence.clone());
+
+    let first = service
+        .create_provider_profile(
+            "938".into(),
+            Some("939".into()),
+            "940".into(),
+            provider_profile_command("acme", "default", true, 10),
+        )
+        .await
+        .expect("first default profile should create");
+    let second = service
+        .create_provider_profile(
+            "938".into(),
+            Some("939".into()),
+            "940".into(),
+            provider_profile_command("acme", "backup", true, 0),
+        )
+        .await
+        .expect("second default profile should create");
+
+    let batches = persistence.batches();
+    let batch = batches
+        .iter()
+        .rev()
+        .find(|batch| {
+            batch
+                .provider_profiles
+                .iter()
+                .any(|profile| profile.id == second.id)
+        })
+        .expect("second profile creation should persist");
+    assert!(
+        batch
+            .provider_profiles
+            .iter()
+            .any(|profile| profile.id == first.id && !profile.is_default),
+        "clearing the previous default profile must be persisted with the new default"
+    );
+    assert!(
+        batch
+            .provider_profiles
+            .iter()
+            .any(|profile| profile.id == second.id && profile.is_default),
+        "the new default profile must be persisted as default"
+    );
+}
+
+#[tokio::test]
+async fn product_service_blocks_inactive_provider_application_and_account_for_sessions() {
+    let registry = RtcProviderPluginRegistry::new()
+        .with_provider(Arc::new(FakeProvider::new("agora", true)))
+        .expect("agora provider should register");
+    let service = test_rtc_service(registry).seed_default_room("945", "946", "947");
+    let account = service
+        .create_provider_account(
+            "945".into(),
+            Some("946".into()),
+            "947".into(),
+            provider_account_command("agora"),
+        )
+        .await
+        .expect("agora account should create");
+    let application = service
+        .create_provider_application(
+            "945".into(),
+            Some("946".into()),
+            "947".into(),
+            account.id.clone(),
+            provider_application_command("agora", "app_id"),
+        )
+        .await
+        .expect("agora application should create");
+    let mut profile_command = provider_profile_command("agora", "default", true, 0);
+    profile_command.provider_application_id = Some(application.id.clone());
+    profile_command.provider_app_id = Some("agora-app-id".into());
+    let profile = service
+        .create_provider_profile(
+            "945".into(),
+            Some("946".into()),
+            "947".into(),
+            profile_command,
+        )
+        .await
+        .expect("agora profile should create");
+
+    let create_request = || RtcCreateAppMediaSessionRequest {
+        room_id: "room-default".into(),
+        media_mode: RtcMediaSessionMode::Video,
+        provider_profile_id: Some(profile.id.clone()),
+        provider: Some("agora".into()),
+        region: None,
+        recording_requested: false,
+        metadata: serde_json::json!({}),
+        idempotency_key: None,
+    };
+    let active_session = service
+        .create_media_session(
+            "945".into(),
+            Some("946".into()),
+            "947".into(),
+            create_request(),
+        )
+        .await
+        .expect("active application should create a media session");
+
+    let disabled_application = service
+        .disable_provider_application(
+            "945".into(),
+            Some("946".into()),
+            "947".into(),
+            application.id.clone(),
+            sdkwork_routes_rtc_backend_api::service::RtcProviderApplicationDisableRequest {
+                reason: Some("maintenance".into()),
+            },
+        )
+        .await
+        .expect("application should disable");
+    assert_eq!(
+        disabled_application.status,
+        sdkwork_communication_rtc_service::RtcProviderApplicationStatus::Disabled
+    );
+    assert!(
+        matches!(
+            service
+                .create_media_session(
+                    "945".into(),
+                    Some("946".into()),
+                    "947".into(),
+                    create_request(),
+                )
+                .await,
+            Err(RtcAppApiError::Unavailable(_))
+        ),
+        "disabled provider application must block session creation"
+    );
+    assert!(
+        matches!(
+            service
+                .issue_participant_credential(
+                    "945".into(),
+                    Some("946".into()),
+                    "947".into(),
+                    RtcIssueParticipantCredentialRequest {
+                        media_session_id: active_session.id.clone(),
+                        participant_id: "participant-active".into(),
+                        idempotency_key: None,
+                    },
+                )
+                .await,
+            Err(RtcAppApiError::Unavailable(_))
+        ),
+        "disabled provider application must block participant credential issuance"
+    );
+
+    let reactivated = service
+        .activate_provider_application(
+            "945".into(),
+            Some("946".into()),
+            "947".into(),
+            application.id.clone(),
+        )
+        .await
+        .expect("application should reactivate");
+    assert!(
+        reactivated
+            .last_verification_error
+            .as_deref()
+            .is_some_and(|error| {
+                error.contains("rtc_token_signing") && error.contains("cloud_api_signing")
+            }),
+        "reactivation must recompute missing credential role diagnostics"
+    );
+    service
+        .create_media_session(
+            "945".into(),
+            Some("946".into()),
+            "947".into(),
+            create_request(),
+        )
+        .await
+        .expect("reactivated application should allow session creation");
+
+    service
+        .disable_provider_account(
+            "945".into(),
+            Some("946".into()),
+            "947".into(),
+            account.id,
+            sdkwork_routes_rtc_backend_api::service::RtcProviderAccountDisableRequest {
+                reason: Some("account suspended".into()),
+            },
+        )
+        .await
+        .expect("account should disable");
+    assert!(
+        matches!(
+            service
+                .create_media_session(
+                    "945".into(),
+                    Some("946".into()),
+                    "947".into(),
+                    create_request(),
+                )
+                .await,
+            Err(RtcAppApiError::Unavailable(_))
+        ),
+        "disabled provider account must block session creation"
+    );
+}
+
+#[tokio::test]
 async fn product_service_rejects_provider_profile_identity_changes() {
     let registry = RtcProviderPluginRegistry::new()
         .with_provider(Arc::new(FakeProvider::new("acme", true)))
