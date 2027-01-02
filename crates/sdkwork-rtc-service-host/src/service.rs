@@ -4236,16 +4236,21 @@ impl RtcProductService {
             organization_id.as_deref(),
             &query_result,
         )?;
-        self.export_recording_artifacts_from_provider(
-            &tenant_id,
-            organization_id.as_deref(),
-            &actor_id,
-            &query_result,
-            None,
-            Some(query_job.id.clone()),
-        )
-        .await
-        .map_err(backend_error_from_product)?;
+        if let Err(error) = self
+            .export_recording_artifacts_from_provider(
+                &tenant_id,
+                organization_id.as_deref(),
+                &actor_id,
+                &query_result,
+                None,
+                Some(query_job.id.clone()),
+            )
+            .await
+        {
+            if !recording_export_skipped_importer_unconfigured(&error) {
+                return Err(backend_error_from_product(error));
+            }
+        }
         let completion = self
             .build_completion_record(&media_session_id, now.clone())
             .map_err(backend_error_from_product)?;
@@ -5356,31 +5361,37 @@ impl RtcProductService {
             return Ok(());
         }
 
-        self.export_recording_artifacts_from_provider(
-            &record.tenant_id,
-            Some(record.organization_id.as_str()),
-            owner_user_id.as_str(),
-            &RtcProviderQueryResult {
-                provider: record.provider.clone(),
-                provider_profile_id: record.provider_profile_id.clone(),
-                query_kind: RtcProviderQueryKind::RecordingArtifacts,
-                room_id: record.room_id.clone().or(Some(room_id)),
-                rtc_session_id: Some(media_session_id.to_string()),
-                provider_session_id,
-                status: "webhook_room_ended".to_string(),
-                raw_provider_action: "ProviderWebhookRoomEndedExportArtifacts".to_string(),
-                result_snapshot_json: serde_json::json!({
-                    "sourceWebhookEventId": record.id,
-                    "recordingId": record.recording_id,
-                })
-                .to_string(),
-                next_cursor: None,
-                queried_at: record.received_at.clone(),
-            },
-            Some(record.id.clone()),
-            None,
-        )
-        .await?;
+        if let Err(error) = self
+            .export_recording_artifacts_from_provider(
+                &record.tenant_id,
+                Some(record.organization_id.as_str()),
+                owner_user_id.as_str(),
+                &RtcProviderQueryResult {
+                    provider: record.provider.clone(),
+                    provider_profile_id: record.provider_profile_id.clone(),
+                    query_kind: RtcProviderQueryKind::RecordingArtifacts,
+                    room_id: record.room_id.clone().or(Some(room_id)),
+                    rtc_session_id: Some(media_session_id.to_string()),
+                    provider_session_id,
+                    status: "webhook_room_ended".to_string(),
+                    raw_provider_action: "ProviderWebhookRoomEndedExportArtifacts".to_string(),
+                    result_snapshot_json: serde_json::json!({
+                        "sourceWebhookEventId": record.id,
+                        "recordingId": record.recording_id,
+                    })
+                    .to_string(),
+                    next_cursor: None,
+                    queried_at: record.received_at.clone(),
+                },
+                Some(record.id.clone()),
+                None,
+            )
+            .await
+        {
+            if !recording_export_skipped_importer_unconfigured(&error) {
+                return Err(error);
+            }
+        }
 
         {
             let mut state = self.state.lock().expect("rtc product state lock");
@@ -5773,32 +5784,38 @@ impl RtcProductService {
                     session.provider_session_id.clone(),
                 )
             };
-            self.export_recording_artifacts_from_provider(
-                &record.tenant_id,
-                Some(record.organization_id.as_str()),
-                owner_user_id.as_str(),
-                &RtcProviderQueryResult {
-                    provider: record.provider.clone(),
-                    provider_profile_id: record.provider_profile_id.clone(),
-                    query_kind: RtcProviderQueryKind::RecordingArtifacts,
-                    room_id: record.room_id.clone().or(Some(room_id)),
-                    rtc_session_id: Some(media_session_id.to_string()),
-                    provider_session_id,
-                    status: "webhook_recording_completed".to_string(),
-                    raw_provider_action: "ProviderWebhookRecordingCompletedExportArtifacts"
+            if let Err(error) = self
+                .export_recording_artifacts_from_provider(
+                    &record.tenant_id,
+                    Some(record.organization_id.as_str()),
+                    owner_user_id.as_str(),
+                    &RtcProviderQueryResult {
+                        provider: record.provider.clone(),
+                        provider_profile_id: record.provider_profile_id.clone(),
+                        query_kind: RtcProviderQueryKind::RecordingArtifacts,
+                        room_id: record.room_id.clone().or(Some(room_id)),
+                        rtc_session_id: Some(media_session_id.to_string()),
+                        provider_session_id,
+                        status: "webhook_recording_completed".to_string(),
+                        raw_provider_action: "ProviderWebhookRecordingCompletedExportArtifacts"
+                            .to_string(),
+                        result_snapshot_json: serde_json::json!({
+                            "sourceWebhookEventId": record.id,
+                            "recordingId": record.recording_id,
+                        })
                         .to_string(),
-                    result_snapshot_json: serde_json::json!({
-                        "sourceWebhookEventId": record.id,
-                        "recordingId": record.recording_id,
-                    })
-                    .to_string(),
-                    next_cursor: None,
-                    queried_at: record.received_at.clone(),
-                },
-                Some(record.id.clone()),
-                None,
-            )
-            .await?;
+                        next_cursor: None,
+                        queried_at: record.received_at.clone(),
+                    },
+                    Some(record.id.clone()),
+                    None,
+                )
+                .await
+            {
+                if !recording_export_skipped_importer_unconfigured(&error) {
+                    return Err(error);
+                }
+            }
             let changes = {
                 let mut state = self.state.lock().expect("rtc product state lock");
                 if let Some(session) = state.sessions.get_mut(media_session_id) {
@@ -8168,6 +8185,14 @@ fn normalize_provider_capability_key(capability: &str) -> Option<&'static str> {
         "active-query" | "provider.active-query" => Some("active-query"),
         _ => None,
     }
+}
+
+fn recording_export_skipped_importer_unconfigured(error: &RtcProductError) -> bool {
+    matches!(
+        error,
+        RtcProductError::Unavailable(message)
+            if message.contains("requires a configured Drive recording importer")
+    )
 }
 
 fn provider_credential_role_key(role: &RtcProviderCredentialRole) -> &'static str {

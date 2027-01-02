@@ -3176,6 +3176,56 @@ async fn product_service_preserves_provider_payload_envelope_for_webhook_parsing
 }
 
 #[tokio::test]
+async fn product_service_closes_sessions_when_drive_recording_importer_is_unconfigured() {
+    let provider = ContextRecordingProvider::new("volcengine", Arc::new(Mutex::new(None)))
+        .with_unconfigured_recording_export();
+    let registry = RtcProviderPluginRegistry::new()
+        .with_provider(Arc::new(provider))
+        .expect("volcengine provider should register");
+    let service = test_rtc_service(registry).seed_default_room("980", "981", "982");
+    let session = service
+        .create_media_session(
+            "980".into(),
+            Some("981".into()),
+            "982".into(),
+            RtcCreateAppMediaSessionRequest {
+                room_id: "room-default".into(),
+                media_mode: RtcMediaSessionMode::Video,
+                provider_profile_id: None,
+                provider: Some("volcengine".into()),
+                region: None,
+                recording_requested: false,
+                metadata: serde_json::json!({}),
+                idempotency_key: None,
+            },
+        )
+        .await
+        .expect("media session should create");
+    let closed = service
+        .close_media_session(
+            "980".into(),
+            Some("981".into()),
+            "982".into(),
+            session.id.clone(),
+            sdkwork_routes_rtc_backend_api::service::RtcCloseMediaSessionRequest {
+                reason: Some("recording-importer-not-configured".into()),
+            },
+        )
+        .await
+        .expect("session close must not fail when recording export is not configured");
+    assert_eq!(closed.status, RtcMediaSessionStatus::Ended);
+    let completion = RtcAppApiService::retrieve_media_session_completion_record(
+        &service,
+        "980".into(),
+        Some("981".into()),
+        session.id,
+    )
+    .await
+    .expect("completion record should exist after close");
+    assert!(completion.artifacts.is_empty());
+}
+
+#[tokio::test]
 async fn product_service_rejects_provider_profile_identity_changes() {
     let registry = RtcProviderPluginRegistry::new()
         .with_provider(Arc::new(FakeProvider::new("acme", true)))
@@ -5307,6 +5357,7 @@ struct ContextRecordingProvider {
     export_request: Arc<Mutex<Option<RtcRecordingArtifactExportRequest>>>,
     credential_context: Arc<Mutex<Option<RtcParticipantCredentialContext>>>,
     query_context: Arc<Mutex<Option<RtcParticipantCredentialContext>>>,
+    unconfigured_recording_export: bool,
 }
 
 struct FakeProviderFactory {
@@ -5919,7 +5970,13 @@ impl ContextRecordingProvider {
             export_request,
             credential_context: Arc::new(Mutex::new(None)),
             query_context: Arc::new(Mutex::new(None)),
+            unconfigured_recording_export: false,
         }
+    }
+
+    fn with_unconfigured_recording_export(mut self) -> Self {
+        self.unconfigured_recording_export = true;
+        self
     }
 
     fn with_credential_context_capture(
@@ -6038,6 +6095,14 @@ impl RtcProviderPort for ContextRecordingProvider {
         &'a self,
         request: RtcRecordingArtifactExportRequest,
     ) -> RtcRecordingArtifactsFuture<'a> {
+        if self.unconfigured_recording_export {
+            return Box::pin(async {
+                Err(RtcContractError::Unavailable(format!(
+                    "{} recording export requires a configured Drive recording importer",
+                    request.provider
+                )))
+            });
+        }
         Box::pin(async move {
             self.export_request
                 .lock()
