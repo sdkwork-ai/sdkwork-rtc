@@ -29,6 +29,7 @@ class _MediaSessionRoomPageState extends State<MediaSessionRoomPage> {
   MediaSessionRoomViewState _state = const MediaSessionRoomViewState();
   RtcMediaRuntimePort? _runtime;
   String _providerKey = 'volcengine';
+  String? _actionError;
 
   @override
   void initState() {
@@ -37,7 +38,10 @@ class _MediaSessionRoomPageState extends State<MediaSessionRoomPage> {
   }
 
   Future<void> _loadSession() async {
-    setState(() => _state = _state.copyWith(loading: true, clearError: true));
+    setState(() {
+      _actionError = null;
+      _state = _state.copyWith(loading: true, clearError: true);
+    });
     try {
       final loadedSession =
           await widget.services.mediaSessions.get(widget.sessionId);
@@ -53,17 +57,25 @@ class _MediaSessionRoomPageState extends State<MediaSessionRoomPage> {
         );
       }
       final runtime = await createRtcMediaRuntime();
+      if (!mounted) {
+        return;
+      }
       _providerKey = profile.provider;
+      _runtime = runtime;
       setState(
         () => _state = _state.copyWith(
           session: loadedSession,
           providerAppId: providerAppId,
           loading: false,
           runtimeMessage: runtime.getStatus().message,
+          clearError: true,
         ),
       );
-      _runtime = runtime;
     } catch (error) {
+      if (!mounted) {
+        return;
+      }
+      _runtime = null;
       setState(
         () => _state = _state.copyWith(
           loading: false,
@@ -78,7 +90,10 @@ class _MediaSessionRoomPageState extends State<MediaSessionRoomPage> {
     final runtime = _runtime;
     if (session == null || runtime == null) return;
 
-    setState(() => _state = _state.copyWith(joining: true, clearError: true));
+    setState(() {
+      _actionError = null;
+      _state = _state.copyWith(joining: true, clearError: true);
+    });
     try {
       final token = await widget.services.participantCredentials.issue(
         session.id,
@@ -101,32 +116,49 @@ class _MediaSessionRoomPageState extends State<MediaSessionRoomPage> {
           providerKey: _providerKey,
         ),
       );
-      setState(
-        () => _state = _state.copyWith(
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _state = _state.copyWith(
           joining: false,
           runtimeMessage: status.message,
-          error: status.connected
-              ? null
-              : (status.message ?? 'Failed to join media session.'),
-          clearError: status.connected,
-        ),
-      );
+          clearError: true,
+        );
+        _actionError = status.connected
+            ? null
+            : (status.message ?? 'Failed to join media session.');
+      });
     } catch (error) {
-      setState(
-        () => _state = _state.copyWith(
-          joining: false,
-          error: error.toString(),
-        ),
-      );
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _state = _state.copyWith(joining: false, clearError: true);
+        _actionError = error.toString();
+      });
     }
   }
 
   Future<void> _handleLeave() async {
     final runtime = _runtime;
     if (runtime == null) return;
-    await runtime.leave();
-    setState(() =>
-        _state = _state.copyWith(runtimeMessage: runtime.getStatus().message));
+    setState(() => _actionError = null);
+    try {
+      await runtime.leave();
+      if (!mounted) {
+        return;
+      }
+      setState(
+        () => _state =
+            _state.copyWith(runtimeMessage: runtime.getStatus().message),
+      );
+    } catch (error) {
+      if (!mounted) {
+        return;
+      }
+      setState(() => _actionError = error.toString());
+    }
   }
 
   @override
@@ -137,8 +169,18 @@ class _MediaSessionRoomPageState extends State<MediaSessionRoomPage> {
 
     if (_state.error != null) {
       return Center(
-          child:
-              Text(_state.error!, style: const TextStyle(color: Colors.red)));
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(_state.error!, style: const TextStyle(color: Colors.red)),
+            const SizedBox(height: 12),
+            ElevatedButton(
+              onPressed: _loadSession,
+              child: const Text('Retry'),
+            ),
+          ],
+        ),
+      );
     }
 
     final session = _state.session;
@@ -146,15 +188,30 @@ class _MediaSessionRoomPageState extends State<MediaSessionRoomPage> {
       return const Center(child: Text('Media session not found.'));
     }
 
-    return MediaSessionJoinPanel(
-      session: session,
-      participantId: widget.participantId,
-      providerAppId: _state.providerAppId,
-      joining: _state.joining,
-      runtimeMessage: _state.runtimeMessage,
-      onParticipantIdChange: widget.onParticipantIdChange,
-      onJoin: () => _handleJoin(),
-      onLeave: () => _handleLeave(),
+    return SingleChildScrollView(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (_actionError != null)
+            Padding(
+              padding: const EdgeInsets.all(8),
+              child: Text(
+                _actionError!,
+                style: const TextStyle(color: Colors.red),
+              ),
+            ),
+          MediaSessionJoinPanel(
+            session: session,
+            participantId: widget.participantId,
+            providerAppId: _state.providerAppId,
+            joining: _state.joining,
+            runtimeMessage: _state.runtimeMessage,
+            onParticipantIdChange: widget.onParticipantIdChange,
+            onJoin: () => _handleJoin(),
+            onLeave: () => _handleLeave(),
+          ),
+        ],
+      ),
     );
   }
 }
