@@ -3884,7 +3884,7 @@ async fn product_service_fails_closed_when_profile_linked_application_is_missing
             RtcCreateAppMediaSessionRequest {
                 room_id: "room-default".into(),
                 media_mode: RtcMediaSessionMode::Video,
-                provider_profile_id: Some(profile.id),
+                provider_profile_id: Some(profile.id.clone()),
                 provider: Some("acme".into()),
                 region: None,
                 recording_requested: false,
