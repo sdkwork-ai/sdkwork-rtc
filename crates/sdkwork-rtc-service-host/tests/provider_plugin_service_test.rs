@@ -6096,10 +6096,10 @@ impl RtcProviderPort for ContextRecordingProvider {
         request: RtcRecordingArtifactExportRequest,
     ) -> RtcRecordingArtifactsFuture<'a> {
         if self.unconfigured_recording_export {
-            return Box::pin(async {
+            let provider = self.inner.provider.clone();
+            return Box::pin(async move {
                 Err(RtcContractError::Unavailable(format!(
-                    "{} recording export requires a configured Drive recording importer",
-                    request.provider
+                    "{provider} recording export requires a configured Drive recording importer"
                 )))
             });
         }
