@@ -2738,8 +2738,17 @@ impl RtcProductService {
                     "RTC provider credential role requires both credentialSecret and the paired secret field".to_string(),
                 ));
             }
+            let existing_has_sealed_secret =
+                existing_credential.as_ref().is_some_and(|credential| {
+                    credential.secret_configured
+                        || credential
+                            .secret_ciphertext
+                            .as_deref()
+                            .is_some_and(|value| !value.trim().is_empty())
+                });
             if secondary_ref.is_some()
                 && credential_secret.is_none()
+                && existing_has_sealed_secret
                 && secondary_secret_input
                     .as_deref()
                     .is_some_and(|value| ensure_secret_reference("fingerprint", value).is_err())
