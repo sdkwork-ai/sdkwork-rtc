@@ -5662,7 +5662,8 @@ impl RtcPersistencePort for RecordingPersistence {
     fn find_provider_profile_by_id<'a>(
         &'a self,
         provider_profile_id: &'a str,
-    ) -> RtcPersistenceFuture<'a, Option<RtcProviderProfile>> {
+    ) -> RtcPersistenceFuture<'a, Option<sdkwork_communication_rtc_service::RtcProviderProfile>>
+    {
         Box::pin(async move {
             Ok(self
                 .batches()
