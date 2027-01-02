@@ -993,9 +993,18 @@ impl RtcProductService {
         tenant_id: String,
         organization_id: Option<String>,
         media_session_id: String,
-    ) -> Result<RtcMediaSession, RtcAppApiError> {
-        self.get_session(&tenant_id, organization_id.as_deref(), &media_session_id)
-            .map_err(app_error_from_product)
+    ) -> impl std::future::Future<Output = Result<RtcMediaSession, RtcAppApiError>> + Send {
+        let service = self.clone();
+        async move {
+            service
+                .get_or_load_session(
+                    &tenant_id,
+                    organization_id.as_deref(),
+                    &media_session_id,
+                )
+                .await
+                .map_err(app_error_from_product)
+        }
     }
 
     fn retrieve_completion_record_impl(
@@ -1003,21 +1012,52 @@ impl RtcProductService {
         tenant_id: String,
         organization_id: Option<String>,
         media_session_id: String,
-    ) -> Result<RtcMediaSessionCompletionRecord, RtcAppApiError> {
-        let state = self.state.lock().expect("rtc product state lock");
-        state
-            .completion_records
-            .get(media_session_id.as_str())
-            .filter(|record| {
-                record.tenant_id == tenant_id
-                    && organization_matches(&record.organization_id, organization_id.as_deref())
-            })
-            .cloned()
-            .ok_or_else(|| {
-                RtcAppApiError::NotFound(format!(
-                    "RTC media session completion record not found: {media_session_id}"
-                ))
-            })
+    ) -> impl std::future::Future<
+        Output = Result<RtcMediaSessionCompletionRecord, RtcAppApiError>,
+    > + Send {
+        let service = self.clone();
+        async move {
+            let cached = {
+                let state = service.state.lock().expect("rtc product state lock");
+                state
+                    .completion_records
+                    .get(media_session_id.as_str())
+                    .filter(|record| {
+                        record.tenant_id == tenant_id
+                            && organization_matches(
+                                &record.organization_id,
+                                organization_id.as_deref(),
+                            )
+                    })
+                    .cloned()
+            };
+            if let Some(record) = cached {
+                return Ok(record);
+            }
+            if service.persistence_enabled {
+                let record = service
+                    .persistence
+                    .load_completion_record(
+                        tenant_id.as_str(),
+                        organization_id.as_deref().unwrap_or("0"),
+                        media_session_id.as_str(),
+                    )
+                    .await
+                    .map_err(app_error_from_persistence)?;
+                if let Some(record) = record {
+                    service
+                        .state
+                        .lock()
+                        .expect("rtc product state lock")
+                        .completion_records
+                        .insert(record.id.clone(), record.clone());
+                    return Ok(record);
+                }
+            }
+            Err(RtcAppApiError::NotFound(format!(
+                "RTC media session completion record not found: {media_session_id}"
+            )))
+        }
     }
 
     async fn issue_participant_credential_impl(
@@ -3332,20 +3372,7 @@ impl RtcProductService {
         let record = self.build_webhook_event_record(parsed)?;
         let dedupe_key = webhook_record_dedupe_key(&record);
         if let Some(existing) = self.existing_webhook_event_by_dedupe_key(dedupe_key.as_str()) {
-            if existing.status == "processed" {
-                return Ok(existing);
-            }
-            if existing.status == "received" {
-                self.process_provider_webhook_record(&existing)
-                    .await
-                    .map_err(backend_error_from_product)?;
-                return Ok(self
-                    .stored_webhook_event_by_id(existing.id.as_str())
-                    .unwrap_or(existing));
-            }
-            return Err(RtcBackendApiError::Conflict(
-                "RTC provider webhook event is not retryable".to_string(),
-            ));
+            return self.handle_existing_webhook_event(existing).await;
         }
         let reserved = {
             let mut state = self.state.lock().expect("rtc product state lock");
@@ -3373,6 +3400,22 @@ impl RtcProductService {
                 .expect("rtc product state lock")
                 .webhook_dedupe_keys
                 .remove(dedupe_key.as_str());
+            let existing = self
+                .persistence
+                .get_webhook_event_by_dedupe(
+                    record.tenant_id.as_str(),
+                    record.organization_id.as_str(),
+                    record.provider.as_str(),
+                    record.provider_profile_id.as_deref(),
+                    record.external_event_id.as_deref(),
+                    record.payload_hash.as_str(),
+                )
+                .await
+                .map_err(RtcProductError::from)
+                .map_err(backend_error_from_product)?;
+            if let Some(existing) = existing {
+                return self.handle_existing_webhook_event(existing).await;
+            }
             return Err(RtcBackendApiError::Conflict(
                 "RTC provider webhook event already processed".to_string(),
             ));
@@ -3397,8 +3440,9 @@ impl RtcProductService {
     ) -> Result<RtcProviderQueryJobRecord, RtcBackendApiError> {
         let organization_id = organization_id.unwrap_or_else(|| "0".to_string());
         self.ensure_runtime_profiles(&tenant_id, Some(organization_id.as_str()));
-        let query_request =
-            self.resolve_provider_query_request(&tenant_id, &organization_id, request)?;
+        let query_request = self
+            .resolve_provider_query_request(&tenant_id, &organization_id, request)
+            .await?;
         let provider = self
             .registry
             .provider(query_request.provider.as_str())
@@ -3739,7 +3783,8 @@ impl RtcProductService {
         media_session_id: &str,
     ) -> Result<bool, String> {
         let session = self
-            .get_session(tenant_id, Some(organization_id), media_session_id)
+            .get_or_load_session(tenant_id, Some(organization_id), media_session_id)
+            .await
             .map_err(|error| product_error_message(error))?;
         if !matches!(
             session.status,
@@ -3843,7 +3888,8 @@ impl RtcProductService {
         end_source: RtcMediaSessionEndSource,
     ) -> Result<RtcMediaSession, RtcBackendApiError> {
         let mut session = self
-            .get_session(&tenant_id, organization_id.as_deref(), &media_session_id)
+            .get_or_load_session(&tenant_id, organization_id.as_deref(), &media_session_id)
+            .await
             .map_err(backend_error_from_product)?;
         let already_ended = session.status == RtcMediaSessionStatus::Ended;
         if already_ended {
@@ -4324,6 +4370,32 @@ impl RtcProductService {
                 let mut state = self.state.lock().expect("rtc product state lock");
                 state.session_versions.insert(session.id.clone(), version);
             }
+            let details = self
+                .persistence
+                .load_media_session_details(tenant_id, organization_id, media_session_id)
+                .await
+                .map_err(RtcProductError::from)?;
+            let mut state = self.state.lock().expect("rtc product state lock");
+            for track in details.media_tracks {
+                state.tracks.insert(track.id.clone(), track);
+            }
+            for artifact in details.media_artifacts {
+                if artifact.tenant_id == tenant_id {
+                    state.artifacts.insert(artifact.id.clone(), artifact);
+                }
+            }
+            for sample in details.quality_samples {
+                state.quality_samples.insert(sample.id.clone(), sample);
+            }
+            for completion in details.completion_records {
+                if completion.tenant_id == tenant_id
+                    && completion.organization_id == organization_id
+                {
+                    state
+                        .completion_records
+                        .insert(completion.id.clone(), completion);
+                }
+            }
         }
         Ok(session)
     }
@@ -4624,12 +4696,52 @@ impl RtcProductService {
             })
     }
 
-    fn resolve_provider_query_request(
+    async fn resolve_provider_query_request(
         &self,
         tenant_id: &str,
         organization_id: &str,
         request: RtcProviderQueryJobCreateRequest,
     ) -> Result<RtcProviderQueryRequest, RtcBackendApiError> {
+        if let Some(provider_profile_id) = request.provider_profile_id.as_deref() {
+            let loaded = {
+                let state = self.state.lock().expect("rtc product state lock");
+                state.provider_profiles.contains_key(provider_profile_id)
+            };
+            if !loaded {
+                self.get_or_load_provider_profile(
+                    tenant_id,
+                    Some(organization_id),
+                    provider_profile_id,
+                )
+                .await
+                .map_err(backend_error_from_product)?;
+            }
+        }
+        if let Some(media_session_id) = request.media_session_id.as_deref() {
+            let session = self
+                .get_or_load_session(
+                    tenant_id,
+                    Some(organization_id),
+                    media_session_id,
+                )
+                .await
+                .map_err(backend_error_from_product)?;
+            if let Some(profile_id) = session.provider_profile_id.as_deref() {
+                let loaded = {
+                    let state = self.state.lock().expect("rtc product state lock");
+                    state.provider_profiles.contains_key(profile_id)
+                };
+                if !loaded {
+                    self.get_or_load_provider_profile(
+                        tenant_id,
+                        Some(organization_id),
+                        profile_id,
+                    )
+                    .await
+                    .map_err(backend_error_from_product)?;
+                }
+            }
+        }
         let state = self.state.lock().expect("rtc product state lock");
         let mut provider_profile_id = request.provider_profile_id;
         let mut room_id = request.room_id;
@@ -4863,6 +4975,34 @@ impl RtcProductService {
             .webhook_events
             .get(event_id)
             .cloned()
+    }
+
+    async fn handle_existing_webhook_event(
+        &self,
+        existing: RtcProviderWebhookEventRecord,
+    ) -> Result<RtcProviderWebhookEventRecord, RtcBackendApiError> {
+        if existing.status == "processed" {
+            return Ok(existing);
+        }
+        if existing.status == "received" {
+            let dedupe_key = webhook_record_dedupe_key(&existing);
+            {
+                let mut state = self.state.lock().expect("rtc product state lock");
+                state.webhook_dedupe_keys.insert(dedupe_key);
+                state
+                    .webhook_events
+                    .insert(existing.id.clone(), existing.clone());
+            }
+            self.process_provider_webhook_record(&existing)
+                .await
+                .map_err(backend_error_from_product)?;
+            return Ok(self
+                .stored_webhook_event_by_id(existing.id.as_str())
+                .unwrap_or(existing));
+        }
+        Err(RtcBackendApiError::Conflict(
+            "RTC provider webhook event is not retryable".to_string(),
+        ))
     }
 
     async fn process_provider_webhook_record(
@@ -5831,7 +5971,9 @@ impl RtcAppApiService for RtcProductService {
     ) -> RtcAppApiFuture<RtcMediaSession> {
         let service = self.clone();
         Box::pin(async move {
-            service.retrieve_media_session_impl(tenant_id, organization_id, media_session_id)
+            service
+                .retrieve_media_session_impl(tenant_id, organization_id, media_session_id)
+                .await
         })
     }
 
@@ -5843,7 +5985,9 @@ impl RtcAppApiService for RtcProductService {
     ) -> RtcAppApiFuture<RtcMediaSessionCompletionRecord> {
         let service = self.clone();
         Box::pin(async move {
-            service.retrieve_completion_record_impl(tenant_id, organization_id, media_session_id)
+            service
+                .retrieve_completion_record_impl(tenant_id, organization_id, media_session_id)
+                .await
         })
     }
 
@@ -6644,6 +6788,7 @@ impl RtcBackendApiService for RtcProductService {
         Box::pin(async move {
             service
                 .retrieve_media_session_impl(tenant_id, organization_id, media_session_id)
+                .await
                 .map_err(backend_error_from_app)
         })
     }
@@ -6658,6 +6803,7 @@ impl RtcBackendApiService for RtcProductService {
         Box::pin(async move {
             service
                 .retrieve_completion_record_impl(tenant_id, organization_id, media_session_id)
+                .await
                 .map_err(backend_error_from_app)
         })
     }
@@ -6743,24 +6889,47 @@ impl RtcBackendApiService for RtcProductService {
     ) -> RtcBackendApiFuture<RtcMediaArtifact> {
         let service = self.clone();
         Box::pin(async move {
-            let state = service.state.lock().expect("rtc product state lock");
-            state
-                .artifacts
-                .get(media_artifact_id.as_str())
-                .filter(|artifact| {
-                    media_artifact_matches_scope(
-                        &state,
-                        artifact,
-                        &tenant_id,
-                        organization_id.as_deref(),
+            let cached = {
+                let state = service.state.lock().expect("rtc product state lock");
+                state
+                    .artifacts
+                    .get(media_artifact_id.as_str())
+                    .filter(|artifact| {
+                        media_artifact_matches_scope(
+                            &state,
+                            artifact,
+                            &tenant_id,
+                            organization_id.as_deref(),
+                        )
+                    })
+                    .cloned()
+            };
+            if let Some(artifact) = cached {
+                return Ok(artifact);
+            }
+            if service.persistence_enabled {
+                let artifact = service
+                    .persistence
+                    .load_media_artifact(
+                        tenant_id.as_str(),
+                        organization_id.as_deref().unwrap_or("0"),
+                        media_artifact_id.as_str(),
                     )
-                })
-                .cloned()
-                .ok_or_else(|| {
-                    RtcBackendApiError::NotFound(format!(
-                        "RTC media artifact not found: {media_artifact_id}"
-                    ))
-                })
+                    .await
+                    .map_err(backend_error_from_persistence)?;
+                if let Some(artifact) = artifact {
+                    service
+                        .state
+                        .lock()
+                        .expect("rtc product state lock")
+                        .artifacts
+                        .insert(artifact.id.clone(), artifact.clone());
+                    return Ok(artifact);
+                }
+            }
+            Err(RtcBackendApiError::NotFound(format!(
+                "RTC media artifact not found: {media_artifact_id}"
+            )))
         })
     }
 

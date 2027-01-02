@@ -561,12 +561,112 @@ impl RtcPersistencePort for RtcPostgresPersistencePort {
         })
     }
 
+    fn load_media_session_details<'a>(
+        &'a self,
+        tenant_id: &'a str,
+        organization_id: &'a str,
+        media_session_id: &'a str,
+    ) -> RtcPersistenceFuture<'a, RtcPersistenceChangeSet> {
+        Box::pin(async move {
+            let media_tracks = self
+                .media_sessions
+                .list_media_tracks(media_session_id)
+                .await
+                .map_err(storage_to_persistence_error)?;
+            let media_artifacts = self
+                .media_sessions
+                .list_media_artifacts(media_session_id)
+                .await
+                .map_err(storage_to_persistence_error)?
+                .into_iter()
+                .filter(|artifact| artifact.tenant_id == tenant_id)
+                .collect();
+            let quality_samples = self
+                .media_sessions
+                .list_quality_samples(media_session_id)
+                .await
+                .map_err(storage_to_persistence_error)?;
+            let completion_records = self
+                .completion_records
+                .get_completion_record_for_scope(tenant_id, organization_id, media_session_id)
+                .await
+                .map_err(storage_to_persistence_error)?
+                .into_iter()
+                .collect();
+            Ok(RtcPersistenceChangeSet {
+                media_tracks,
+                media_artifacts,
+                quality_samples,
+                completion_records,
+                ..RtcPersistenceChangeSet::default()
+            })
+        })
+    }
+
+    fn load_completion_record<'a>(
+        &'a self,
+        tenant_id: &'a str,
+        organization_id: &'a str,
+        media_session_id: &'a str,
+    ) -> RtcPersistenceFuture<'a, Option<RtcMediaSessionCompletionRecord>> {
+        Box::pin(async move {
+            self.completion_records
+                .get_completion_record_for_scope(tenant_id, organization_id, media_session_id)
+                .await
+                .map_err(storage_to_persistence_error)
+        })
+    }
+
+    fn load_media_artifact<'a>(
+        &'a self,
+        tenant_id: &'a str,
+        organization_id: &'a str,
+        media_artifact_id: &'a str,
+    ) -> RtcPersistenceFuture<'a, Option<RtcMediaArtifact>> {
+        Box::pin(async move {
+            self.media_sessions
+                .get_media_artifact_for_scope(tenant_id, organization_id, media_artifact_id)
+                .await
+                .map_err(storage_to_persistence_error)
+        })
+    }
+
     fn try_insert_webhook_event<'a>(
         &'a self,
         event: &'a RtcProviderWebhookEventRecord,
     ) -> RtcPersistenceFuture<'a, bool> {
         Box::pin(async move {
             try_insert_postgres_provider_webhook_event(&self.pool, event)
+                .await
+                .map_err(storage_to_persistence_error)
+        })
+    }
+
+    fn get_webhook_event_by_dedupe<'a>(
+        &'a self,
+        tenant_id: &'a str,
+        organization_id: &'a str,
+        provider: &'a str,
+        provider_profile_id: Option<&'a str>,
+        external_event_id: Option<&'a str>,
+        payload_hash: &'a str,
+    ) -> RtcPersistenceFuture<'a, Option<RtcProviderWebhookEventRecord>> {
+        Box::pin(async move {
+            let provider_profile_dedupe_key = provider_profile_id
+                .filter(|value| !value.trim().is_empty())
+                .unwrap_or("__default_provider_profile__");
+            let external_event_dedupe_key = external_event_id
+                .filter(|value| !value.trim().is_empty())
+                .unwrap_or(payload_hash);
+            RtcPostgresProviderEventRepository::new(self.pool.clone())
+                .get_webhook_event_by_dedupe(
+                    tenant_id,
+                    organization_id,
+                    provider,
+                    provider_profile_dedupe_key,
+                    external_event_dedupe_key,
+                    payload_hash,
+                )
                 .await
                 .map_err(storage_to_persistence_error)
         })

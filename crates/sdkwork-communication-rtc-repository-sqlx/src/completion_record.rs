@@ -352,6 +352,20 @@ impl RtcPostgresCompletionRecordRepository {
         row.map(postgres_row_to_completion_record).transpose()
     }
 
+    pub async fn get_completion_record_for_scope(
+        &self,
+        tenant_id: &str,
+        organization_id: &str,
+        media_session_id: &str,
+    ) -> RtcStorageResult<Option<RtcMediaSessionCompletionRecord>> {
+        Ok(self
+            .get_completion_record_by_session_id(media_session_id)
+            .await?
+            .filter(|record| {
+                record.tenant_id == tenant_id && record.organization_id == organization_id
+            }))
+    }
+
     pub async fn list_completion_records_for_sessions(
         &self,
         session_ids: &[String],

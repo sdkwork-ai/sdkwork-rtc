@@ -201,11 +201,52 @@ pub trait RtcPersistencePort: Send + Sync {
         media_session_id: &'a str,
     ) -> RtcPersistenceFuture<'a, Option<i64>>;
 
+    /// Loads tracks, artifacts, quality samples, and the completion record for
+    /// one persisted media session when it is fetched on demand.
+    fn load_media_session_details<'a>(
+        &'a self,
+        _tenant_id: &'a str,
+        _organization_id: &'a str,
+        _media_session_id: &'a str,
+    ) -> RtcPersistenceFuture<'a, RtcPersistenceChangeSet> {
+        Box::pin(async { Ok(RtcPersistenceChangeSet::default()) })
+    }
+
+    fn load_completion_record<'a>(
+        &'a self,
+        _tenant_id: &'a str,
+        _organization_id: &'a str,
+        _media_session_id: &'a str,
+    ) -> RtcPersistenceFuture<'a, Option<RtcMediaSessionCompletionRecord>> {
+        Box::pin(async { Ok(None) })
+    }
+
+    fn load_media_artifact<'a>(
+        &'a self,
+        _tenant_id: &'a str,
+        _organization_id: &'a str,
+        _media_artifact_id: &'a str,
+    ) -> RtcPersistenceFuture<'a, Option<RtcMediaArtifact>> {
+        Box::pin(async { Ok(None) })
+    }
+
     /// Returns `true` when the event row was inserted, `false` when it was a duplicate.
     fn try_insert_webhook_event<'a>(
         &'a self,
         event: &'a RtcProviderWebhookEventRecord,
     ) -> RtcPersistenceFuture<'a, bool>;
+
+    fn get_webhook_event_by_dedupe<'a>(
+        &'a self,
+        _tenant_id: &'a str,
+        _organization_id: &'a str,
+        _provider: &'a str,
+        _provider_profile_id: Option<&'a str>,
+        _external_event_id: Option<&'a str>,
+        _payload_hash: &'a str,
+    ) -> RtcPersistenceFuture<'a, Option<RtcProviderWebhookEventRecord>> {
+        Box::pin(async { Ok(None) })
+    }
 
     /// Distinct tenant scopes with media sessions that may require reconciliation.
     fn list_active_reconcile_scopes<'a>(

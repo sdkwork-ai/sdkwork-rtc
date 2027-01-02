@@ -454,7 +454,7 @@ impl RtcPostgresProviderEventRepository {
             .collect()
     }
 
-    async fn get_webhook_event_by_dedupe(
+    pub async fn get_webhook_event_by_dedupe(
         &self,
         tenant_id: &str,
         organization_id: &str,

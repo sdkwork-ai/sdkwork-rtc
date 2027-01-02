@@ -500,6 +500,25 @@ impl RtcPostgresMediaSessionRepository {
         rows.into_iter().map(postgres_row_to_media_track).collect()
     }
 
+    pub async fn get_media_artifact_for_scope(
+        &self,
+        tenant_id: &str,
+        organization_id: &str,
+        media_artifact_id: &str,
+    ) -> RtcStorageResult<Option<RtcMediaArtifact>> {
+        let sql = postgres_media_artifact_select_sql(
+            "WHERE uuid = $1 AND tenant_id = $2 AND organization_id = $3",
+            "",
+        );
+        let row = sqlx::query(sqlx::AssertSqlSafe(sql.as_str()))
+            .bind(media_artifact_id)
+            .bind(parse_i64_field("tenant_id", tenant_id)?)
+            .bind(parse_i64_field("organization_id", organization_id)?)
+            .fetch_optional(&self.pool)
+            .await?;
+        row.map(postgres_row_to_media_artifact).transpose()
+    }
+
     pub async fn list_media_artifacts(
         &self,
         media_session_id: &str,

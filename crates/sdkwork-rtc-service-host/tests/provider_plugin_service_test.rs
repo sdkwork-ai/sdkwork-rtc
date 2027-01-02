@@ -14,7 +14,8 @@ use sdkwork_communication_rtc_service::{
     ProviderDomain, ProviderHealthSnapshot, ProviderPluginDescriptor,
     RtcActiveProviderProfileListPage, RtcContractError, RtcCreateMediaSessionRequest, RtcListPage,
     RtcListWindowError, RtcListWindowParams, RtcMediaArtifact, RtcMediaArtifactListPage,
-    RtcMediaSession, RtcMediaSessionEndSource, RtcMediaSessionIdempotencyClaim,
+    RtcMediaSession, RtcMediaSessionCompletionRecord, RtcMediaSessionEndSource,
+    RtcMediaSessionIdempotencyClaim,
     RtcMediaSessionIdempotencyRecord, RtcMediaSessionListPage, RtcMediaSessionMode,
     RtcMediaSessionStatus, RtcParticipantCredential, RtcParticipantCredentialContext,
     RtcPersistenceChangeSet, RtcPersistenceFuture,
@@ -2654,6 +2655,131 @@ async fn product_service_records_completion_from_provider_room_ended_webhook() {
 }
 
 #[tokio::test]
+async fn product_service_retrieves_persisted_session_completion_artifact_and_query_after_restart()
+{
+    let persistence = Arc::new(RecordingPersistence::default());
+    let registry = || {
+        RtcProviderPluginRegistry::new()
+            .with_provider(Arc::new(FakeProvider::new("acme", true)))
+            .expect("acme provider should register")
+    };
+    let first_service = test_rtc_service(registry())
+        .with_persistence(persistence.clone())
+        .seed_default_room("750", "751", "752");
+    let session = first_service
+        .create_media_session(
+            "750".into(),
+            Some("751".into()),
+            "752".into(),
+            RtcCreateAppMediaSessionRequest {
+                room_id: "room-default".into(),
+                media_mode: RtcMediaSessionMode::Video,
+                provider_profile_id: None,
+                provider: None,
+                region: Some("cn-test".into()),
+                recording_requested: true,
+                metadata: serde_json::json!({ "purpose": "persistence-restart" }),
+                idempotency_key: None,
+            },
+        )
+        .await
+        .expect("media session should be created");
+    let query_job = first_service
+        .create_provider_query_job(
+            "750".into(),
+            Some("751".into()),
+            "752".into(),
+            RtcProviderQueryJobCreateRequest {
+                provider: "acme".into(),
+                provider_profile_id: session.provider_profile_id.clone(),
+                query_kind: RtcProviderQueryKind::RecordingArtifacts,
+                room_id: Some("room-default".into()),
+                media_session_id: Some(session.id.clone()),
+                provider_session_id: session.provider_session_id.clone(),
+                cursor: None,
+            },
+        )
+        .await
+        .expect("recording query should create an artifact");
+    assert_eq!(query_job.provider, "acme");
+    let closed = first_service
+        .close_media_session(
+            "750".into(),
+            Some("751".into()),
+            "752".into(),
+            session.id.clone(),
+            sdkwork_routes_rtc_backend_api::service::RtcCloseMediaSessionRequest {
+                reason: Some("test_complete".into()),
+            },
+        )
+        .await
+        .expect("session should close and persist completion");
+    assert_eq!(closed.id, session.id);
+    let completion = RtcAppApiService::retrieve_media_session_completion_record(
+        &first_service,
+        "750".into(),
+        Some("751".into()),
+        session.id.clone(),
+    )
+    .await
+    .expect("completion record should exist before restart");
+    let artifact_id = completion.artifacts[0].artifact_id.clone();
+
+    let second_service = test_rtc_service(registry()).with_persistence(persistence.clone());
+    let reloaded = RtcAppApiService::retrieve_media_session(
+        &second_service,
+        "750".into(),
+        Some("751".into()),
+        session.id.clone(),
+    )
+    .await
+    .expect("persisted media session should load on a fresh service instance");
+    assert_eq!(reloaded.id, session.id);
+    assert_eq!(reloaded.status, RtcMediaSessionStatus::Ended);
+
+    let reloaded_completion = RtcAppApiService::retrieve_media_session_completion_record(
+        &second_service,
+        "750".into(),
+        Some("751".into()),
+        session.id.clone(),
+    )
+    .await
+    .expect("persisted completion record should load on a fresh service instance");
+    assert_eq!(reloaded_completion.source_webhook_event_id, None);
+    assert_eq!(reloaded_completion.artifacts.len(), 1);
+    assert_eq!(reloaded_completion.artifacts[0].artifact_id, artifact_id);
+
+    let reloaded_artifact = RtcBackendApiService::retrieve_media_artifact(
+        &second_service,
+        "750".into(),
+        Some("751".into()),
+        artifact_id.clone(),
+    )
+    .await
+    .expect("persisted media artifact should load on a fresh service instance");
+    assert_eq!(reloaded_artifact.id, artifact_id);
+
+    let reloaded_query = second_service
+        .create_provider_query_job(
+            "750".into(),
+            Some("751".into()),
+            "752".into(),
+            RtcProviderQueryJobCreateRequest {
+                provider: "acme".into(),
+                provider_profile_id: session.provider_profile_id.clone(),
+                query_kind: RtcProviderQueryKind::MediaSessionState,
+                room_id: Some("room-default".into()),
+                media_session_id: Some(session.id.clone()),
+                provider_session_id: session.provider_session_id.clone(),
+                cursor: None,
+            },
+        )
+        .await
+        .expect("provider query should load the persisted session and profile");
+    assert_eq!(reloaded_query.media_session_id.as_deref(), Some(session.id.as_str()));
+}
+
+#[tokio::test]
 async fn product_service_builds_provider_query_credential_context_for_agora() {
     let query_context = Arc::new(Mutex::new(None));
     let provider = ContextRecordingProvider::new("agora", Arc::new(Mutex::new(None)))
@@ -3963,11 +4089,22 @@ impl RtcPersistencePort for RecordingPersistence {
 
     fn load_media_session<'a>(
         &'a self,
-        _tenant_id: &'a str,
-        _organization_id: &'a str,
-        _media_session_id: &'a str,
+        tenant_id: &'a str,
+        organization_id: &'a str,
+        media_session_id: &'a str,
     ) -> RtcPersistenceFuture<'a, Option<sdkwork_communication_rtc_service::RtcMediaSession>> {
-        Box::pin(async { Ok(None) })
+        Box::pin(async move {
+            Ok(self
+                .batches()
+                .into_iter()
+                .flat_map(|batch| batch.media_sessions)
+                .filter(|session| {
+                    session.id == media_session_id
+                        && session.tenant_id == tenant_id
+                        && session.organization_id == organization_id
+                })
+                .last())
+        })
     }
 
     fn get_media_session_persist_version<'a>(
@@ -3976,7 +4113,97 @@ impl RtcPersistencePort for RecordingPersistence {
         _organization_id: &'a str,
         _media_session_id: &'a str,
     ) -> RtcPersistenceFuture<'a, Option<i64>> {
-        Box::pin(async { Ok(None) })
+        Box::pin(async { Ok(Some(0)) })
+    }
+
+    fn load_media_session_details<'a>(
+        &'a self,
+        tenant_id: &'a str,
+        organization_id: &'a str,
+        media_session_id: &'a str,
+    ) -> RtcPersistenceFuture<'a, RtcPersistenceChangeSet> {
+        Box::pin(async move {
+            let batches = self.batches();
+            let media_tracks = batches
+                .iter()
+                .flat_map(|batch| batch.media_tracks.iter().cloned())
+                .filter(|track| track.session_id == media_session_id)
+                .collect();
+            let media_artifacts = batches
+                .iter()
+                .flat_map(|batch| batch.media_artifacts.iter().cloned())
+                .filter(|artifact| {
+                    artifact.rtc_session_id == media_session_id
+                        && artifact.tenant_id == tenant_id
+                })
+                .collect();
+            let quality_samples = batches
+                .iter()
+                .flat_map(|batch| batch.quality_samples.iter().cloned())
+                .filter(|sample| sample.session_id == media_session_id)
+                .collect();
+            let completion_records = batches
+                .iter()
+                .flat_map(|batch| batch.completion_records.iter().cloned())
+                .filter(|record| {
+                    record.media_session_id == media_session_id
+                        && record.tenant_id == tenant_id
+                        && record.organization_id == organization_id
+                })
+                .collect();
+            Ok(RtcPersistenceChangeSet {
+                media_tracks,
+                media_artifacts,
+                quality_samples,
+                completion_records,
+                ..RtcPersistenceChangeSet::default()
+            })
+        })
+    }
+
+    fn load_completion_record<'a>(
+        &'a self,
+        tenant_id: &'a str,
+        organization_id: &'a str,
+        media_session_id: &'a str,
+    ) -> RtcPersistenceFuture<'a, Option<RtcMediaSessionCompletionRecord>> {
+        Box::pin(async move {
+            Ok(self
+                .batches()
+                .into_iter()
+                .flat_map(|batch| batch.completion_records)
+                .filter(|record| {
+                    record.media_session_id == media_session_id
+                        && record.tenant_id == tenant_id
+                        && record.organization_id == organization_id
+                })
+                .last())
+        })
+    }
+
+    fn load_media_artifact<'a>(
+        &'a self,
+        tenant_id: &'a str,
+        organization_id: &'a str,
+        media_artifact_id: &'a str,
+    ) -> RtcPersistenceFuture<'a, Option<RtcMediaArtifact>> {
+        Box::pin(async move {
+            let batches = self.batches();
+            Ok(batches
+                .iter()
+                .flat_map(|batch| batch.media_artifacts.iter().cloned())
+                .filter(|artifact| {
+                    artifact.id == media_artifact_id
+                        && artifact.tenant_id == tenant_id
+                        && batches.iter().any(|batch| {
+                            batch.media_sessions.iter().any(|session| {
+                                session.id == artifact.rtc_session_id
+                                    && session.organization_id == organization_id
+                            })
+                        })
+                })
+                .last())
+        })
     }
 
     fn try_insert_webhook_event<'a>(
@@ -4007,6 +4234,33 @@ impl RtcPersistencePort for RecordingPersistence {
                     ..RtcPersistenceChangeSet::default()
                 });
             Ok(true)
+        })
+    }
+
+    fn get_webhook_event_by_dedupe<'a>(
+        &'a self,
+        tenant_id: &'a str,
+        organization_id: &'a str,
+        provider: &'a str,
+        provider_profile_id: Option<&'a str>,
+        external_event_id: Option<&'a str>,
+        payload_hash: &'a str,
+    ) -> RtcPersistenceFuture<'a, Option<RtcProviderWebhookEventRecord>> {
+        Box::pin(async move {
+            Ok(self
+                .webhook_events
+                .lock()
+                .expect("recording persistence lock")
+                .iter()
+                .find(|event| {
+                    event.tenant_id == tenant_id
+                        && event.organization_id == organization_id
+                        && event.provider == provider
+                        && event.provider_profile_id.as_deref() == provider_profile_id
+                        && event.external_event_id.as_deref() == external_event_id
+                        && event.payload_hash == payload_hash
+                })
+                .cloned())
         })
     }
 
@@ -4071,12 +4325,23 @@ impl RtcPersistencePort for RecordingPersistence {
 
     fn get_provider_profile<'a>(
         &'a self,
-        _tenant_id: &'a str,
-        _organization_id: &'a str,
-        _provider_profile_id: &'a str,
+        tenant_id: &'a str,
+        organization_id: &'a str,
+        provider_profile_id: &'a str,
     ) -> RtcPersistenceFuture<'a, Option<sdkwork_communication_rtc_service::RtcProviderProfile>>
     {
-        Box::pin(async { Ok(None) })
+        Box::pin(async move {
+            Ok(self
+                .batches()
+                .into_iter()
+                .flat_map(|batch| batch.provider_profiles)
+                .filter(|profile| {
+                    profile.id == provider_profile_id
+                        && profile.tenant_id == tenant_id
+                        && profile.organization_id == organization_id
+                })
+                .last())
+        })
     }
 
     fn get_provider_route<'a>(
