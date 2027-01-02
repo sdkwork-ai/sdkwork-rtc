@@ -243,7 +243,7 @@ async fn product_service_credential_idempotency_rejects_payload_mismatch() {
         .await
         .expect_err("credential idempotency key must not be reused with another participant");
     assert!(
-        matches!(mismatched, RtcAppApiError::Conflict(message) if message.contains("different request payload")),
+        matches!(mismatched, RtcAppApiError::Conflict(ref message) if message.contains("different request payload")),
         "expected payload mismatch conflict, got {mismatched:?}"
     );
 }
@@ -320,7 +320,7 @@ async fn product_service_credential_idempotency_rejects_in_progress_and_mismatch
         .await
         .expect_err("in-progress persisted credential claim must conflict");
     assert!(
-        matches!(in_progress, RtcAppApiError::Conflict(message) if message.contains("already in progress")),
+        matches!(in_progress, RtcAppApiError::Conflict(ref message) if message.contains("already in progress")),
         "expected in-progress conflict, got {in_progress:?}"
     );
 
@@ -356,7 +356,7 @@ async fn product_service_credential_idempotency_rejects_in_progress_and_mismatch
         .await
         .expect_err("persisted credential claim must reject payload mismatch");
     assert!(
-        matches!(mismatched, RtcAppApiError::Conflict(message) if message.contains("different request payload")),
+        matches!(mismatched, RtcAppApiError::Conflict(ref message) if message.contains("different request payload")),
         "expected payload mismatch conflict, got {mismatched:?}"
     );
 }
