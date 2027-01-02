@@ -187,7 +187,12 @@ impl RtcProductService {
         for credential in snapshot.provider_credentials {
             if let Some(secret_ciphertext) = credential.secret_ciphertext.clone() {
                 if !secret_ciphertext.trim().is_empty() {
-                    sealed_credentials.push((credential.credential_ref.clone(), secret_ciphertext));
+                    sealed_credentials.push((
+                        credential.tenant_id.clone(),
+                        credential.organization_id.clone(),
+                        credential.credential_ref.clone(),
+                        secret_ciphertext,
+                    ));
                 }
             }
             state
@@ -228,9 +233,18 @@ impl RtcProductService {
             );
         }
         drop(state);
-        for (secret_ref, secret_ciphertext) in sealed_credentials {
+        for (tenant_id, organization_id, secret_ref, secret_ciphertext) in sealed_credentials {
             if let Ok(plaintext) = secret_envelope::open(&secret_ciphertext) {
-                self.secret_store.insert(&secret_ref, &plaintext);
+                for (field_ref, field_secret) in
+                    decode_credential_secret_fields(secret_ref.as_str(), plaintext.as_str())
+                {
+                    self.secret_store.insert_scoped(
+                        tenant_id.as_str(),
+                        organization_id.as_str(),
+                        field_ref.as_str(),
+                        field_secret.as_str(),
+                    );
+                }
             }
         }
         for (tenant_id, session_id) in active_sessions {
@@ -2485,14 +2499,13 @@ impl RtcProductService {
                 "RTC provider credential secret must not be blank".to_string(),
             ));
         }
-        let sealed_secret = match credential_secret.as_deref() {
-            Some(secret) => Some(secret_envelope::seal(secret).map_err(|error| {
-                RtcBackendApiError::Unavailable(format!(
-                    "RTC provider credential secret cannot be stored: {error}"
-                ))
-            })?),
-            None => None,
-        };
+        let credential_fingerprint_input =
+            normalized_optional_string(request.credential_fingerprint.as_deref());
+        let secondary_secret_input = credential_fingerprint_input
+            .as_deref()
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+            .map(str::to_owned);
         if matches!(
             request.status.as_ref(),
             Some(RtcProviderCredentialStatus::Revoked)
@@ -2503,7 +2516,7 @@ impl RtcProductService {
             ));
         }
         let now = utc_now_rfc3339_millis();
-        let (credential, application) = {
+        let (credential, application, secret_fields) = {
             let mut state = self.state.lock().expect("rtc product state lock");
             let organization_id = organization_id.unwrap_or_else(|| "0".to_string());
             let (application_id, is_update) =
@@ -2583,10 +2596,35 @@ impl RtcProductService {
                     conflicting_credential.id
                 )));
             }
+            let secondary_ref =
+                provider_credential_secondary_ref(&application.provider, &request.credential_role);
+            let secondary_secret = if secondary_ref.is_some() && credential_secret.is_some() {
+                secondary_secret_input.clone()
+            } else {
+                None
+            };
+            if secondary_ref.is_some() && credential_secret.is_some() && secondary_secret.is_none()
+            {
+                return Err(RtcBackendApiError::BadRequest(
+                    "RTC provider credential role requires both credentialSecret and the paired secret field".to_string(),
+                ));
+            }
+            let sealed_secret = seal_provider_credential_material(
+                credential_ref.as_str(),
+                secondary_ref.as_deref(),
+                credential_secret.as_deref(),
+                secondary_secret.as_deref(),
+            )
+            .map_err(|error| {
+                RtcBackendApiError::Unavailable(format!(
+                    "RTC provider credential secret cannot be stored: {error}"
+                ))
+            })?;
+            let secret_fields = sealed_secret.fields.clone();
             let credential_fingerprint = sealed_secret
-                .as_ref()
-                .map(|secret| secret.fingerprint.clone())
-                .or_else(|| normalized_optional_string(request.credential_fingerprint.as_deref()));
+                .fingerprint
+                .clone()
+                .or_else(|| credential_fingerprint_input.clone());
             let credential_kind = normalized_optional_string(request.credential_kind.as_deref());
             let secret_version = normalized_optional_string(request.secret_version.as_deref());
             let existing_credential = state.provider_credentials.get(id.as_str()).cloned();
@@ -2633,38 +2671,26 @@ impl RtcProductService {
             } else {
                 None
             };
-            let secret_ciphertext = sealed_secret
-                .as_ref()
-                .map(|secret| secret.ciphertext.clone())
-                .or_else(|| {
-                    existing_credential
-                        .as_ref()
-                        .and_then(|credential| credential.secret_ciphertext.clone())
-                });
-            let secret_key_id = sealed_secret
-                .as_ref()
-                .map(|secret| secret.key_id.clone())
-                .or_else(|| {
-                    existing_credential
-                        .as_ref()
-                        .and_then(|credential| credential.secret_key_id.clone())
-                });
-            let secret_algorithm = sealed_secret
-                .as_ref()
-                .map(|secret| secret.algorithm.clone())
-                .or_else(|| {
-                    existing_credential
-                        .as_ref()
-                        .and_then(|credential| credential.secret_algorithm.clone())
-                });
-            let secret_masked_label = sealed_secret
-                .as_ref()
-                .map(|secret| secret.masked_label.clone())
-                .or_else(|| {
-                    existing_credential
-                        .as_ref()
-                        .and_then(|credential| credential.secret_masked_label.clone())
-                });
+            let secret_ciphertext = sealed_secret.ciphertext.clone().or_else(|| {
+                existing_credential
+                    .as_ref()
+                    .and_then(|credential| credential.secret_ciphertext.clone())
+            });
+            let secret_key_id = sealed_secret.key_id.clone().or_else(|| {
+                existing_credential
+                    .as_ref()
+                    .and_then(|credential| credential.secret_key_id.clone())
+            });
+            let secret_algorithm = sealed_secret.algorithm.clone().or_else(|| {
+                existing_credential
+                    .as_ref()
+                    .and_then(|credential| credential.secret_algorithm.clone())
+            });
+            let secret_masked_label = sealed_secret.masked_label.clone().or_else(|| {
+                existing_credential
+                    .as_ref()
+                    .and_then(|credential| credential.secret_masked_label.clone())
+            });
             let credential = RtcProviderCredential {
                 id: id.clone(),
                 tenant_id,
@@ -2721,7 +2747,7 @@ impl RtcProductService {
                 refreshed_application.id.clone(),
                 refreshed_application.clone(),
             );
-            (credential, refreshed_application)
+            (credential, refreshed_application, secret_fields)
         };
         self.persist_changes(RtcPersistenceChangeSet {
             provider_applications: vec![application],
@@ -2730,9 +2756,13 @@ impl RtcProductService {
         })
         .await
         .map_err(backend_error_from_product)?;
-        if let Some(secret) = credential_secret.as_deref() {
-            self.secret_store
-                .insert(credential.credential_ref.as_str(), secret);
+        for (secret_ref, secret) in secret_fields {
+            self.secret_store.insert_scoped(
+                credential.tenant_id.as_str(),
+                credential.organization_id.as_str(),
+                secret_ref.as_str(),
+                secret.as_str(),
+            );
         }
         Ok(credential)
     }
@@ -2815,14 +2845,45 @@ impl RtcProductService {
         })
         .await
         .map_err(backend_error_from_product)?;
-        let ref_still_active = {
+        let mut revoked_refs = vec![credential.credential_ref.clone()];
+        if let Some(secondary_ref) =
+            provider_credential_secondary_ref(&credential.provider, &credential.credential_role)
+        {
+            revoked_refs.push(secondary_ref);
+        }
+        let still_active_refs = {
             let state = self.state.lock().expect("rtc product state lock");
-            state.provider_credentials.values().any(|candidate| {
-                candidate.credential_ref == credential.credential_ref && candidate.is_active()
-            })
+            revoked_refs
+                .iter()
+                .map(|secret_ref| {
+                    state.provider_credentials.values().any(|candidate| {
+                        if !candidate.is_active()
+                            || candidate.tenant_id != credential.tenant_id
+                            || candidate.organization_id != credential.organization_id
+                        {
+                            return false;
+                        }
+                        if candidate.credential_ref == *secret_ref {
+                            return true;
+                        }
+                        provider_credential_secondary_ref(
+                            &candidate.provider,
+                            &candidate.credential_role,
+                        )
+                        .as_deref()
+                            == Some(secret_ref.as_str())
+                    })
+                })
+                .collect::<Vec<_>>()
         };
-        if !ref_still_active {
-            self.secret_store.remove(credential.credential_ref.as_str());
+        for (secret_ref, still_active) in revoked_refs.iter().zip(still_active_refs) {
+            if !still_active {
+                self.secret_store.remove_scoped(
+                    credential.tenant_id.as_str(),
+                    credential.organization_id.as_str(),
+                    secret_ref.as_str(),
+                );
+            }
         }
         Ok(credential)
     }
@@ -3212,7 +3273,7 @@ impl RtcProductService {
                 "RTC provider webhook provider mismatch".to_string(),
             ));
         }
-        let (webhook_secret_ref, signature_header) = {
+        let (webhook_secret_ref, signature_header, secret_tenant_id, secret_organization_id) = {
             let state = self.state.lock().expect("rtc product state lock");
             let media_session_id = resolve_webhook_media_session_id(&state, &parsed);
             let provider_profile_id = validate_provider_webhook_event_binding(
@@ -3241,11 +3302,20 @@ impl RtcProductService {
                 })?
                 .to_owned();
             let signature_header = parsed.signature_header.clone();
-            (webhook_secret_ref, signature_header)
+            (
+                webhook_secret_ref,
+                signature_header,
+                profile.tenant_id.clone(),
+                profile.organization_id.clone(),
+            )
         };
         let webhook_secret = self
             .secret_resolver
-            .resolve_secret(webhook_secret_ref.as_str())
+            .resolve_secret_scoped(
+                secret_tenant_id.as_str(),
+                secret_organization_id.as_str(),
+                webhook_secret_ref.as_str(),
+            )
             .map_err(|_| {
                 RtcBackendApiError::BadRequest(
                     "RTC provider webhook secret could not be resolved".to_string(),
@@ -3292,8 +3362,18 @@ impl RtcProductService {
             .registry
             .provider(query_request.provider.as_str())
             .map_err(backend_error_from_registry)?;
+        let query_context = {
+            let state = self.state.lock().expect("rtc product state lock");
+            build_provider_query_credential_context(
+                &state,
+                tenant_id.as_str(),
+                organization_id.as_str(),
+                query_request.provider_profile_id.as_deref(),
+                self.secret_resolver.as_ref(),
+            )?
+        };
         let mut result = provider
-            .query_provider_state(query_request.clone())
+            .query_provider_state_with_context(query_request.clone(), query_context.as_ref())
             .map_err(backend_error_from_contract)?;
         normalize_provider_query_result(&mut result, &query_request)?;
         self.validate_provider_query_result(&tenant_id, &organization_id, &result)
@@ -3643,8 +3723,19 @@ impl RtcProductService {
             provider_session_id: session.provider_session_id.clone(),
             cursor: None,
         };
+        let query_context = {
+            let state = self.state.lock().expect("rtc product state lock");
+            build_provider_query_credential_context(
+                &state,
+                tenant_id,
+                organization_id,
+                query_request.provider_profile_id.as_deref(),
+                self.secret_resolver.as_ref(),
+            )
+            .map_err(|error| backend_api_error_message(error))?
+        };
         let mut result = provider
-            .query_provider_state(query_request.clone())
+            .query_provider_state_with_context(query_request.clone(), query_context.as_ref())
             .map_err(|error| contract_error_message(&error))?;
         normalize_provider_query_result(&mut result, &query_request)
             .map_err(|error| backend_api_error_message(error))?;
@@ -3986,7 +4077,11 @@ impl RtcProductService {
             return false;
         };
         self.secret_resolver
-            .resolve_secret(credential_ref)
+            .resolve_secret_scoped(
+                profile.tenant_id.as_str(),
+                profile.organization_id.as_str(),
+                credential_ref,
+            )
             .map(|secret| !secret.trim().is_empty())
             .unwrap_or(false)
     }
@@ -8377,7 +8472,15 @@ fn build_provider_profile_verify_checks(
         let credential_configured =
             credential_ref.is_some() && non_empty_optional(profile.provider_app_id.as_deref());
         let credential_resolved = credential_ref
-            .and_then(|credential_ref| secret_resolver.resolve_secret(credential_ref).ok())
+            .and_then(|credential_ref| {
+                secret_resolver
+                    .resolve_secret_scoped(
+                        profile.tenant_id.as_str(),
+                        profile.organization_id.as_str(),
+                        credential_ref,
+                    )
+                    .ok()
+            })
             .is_some_and(|secret| !secret.trim().is_empty());
         let credential_ready = credential_configured && credential_resolved;
         checks.push(provider_profile_verify_check(
@@ -8404,8 +8507,24 @@ fn build_provider_profile_verify_checks(
         query_kind,
         RtcProviderProfileVerifyKind::Webhook | RtcProviderProfileVerifyKind::Full
     ) {
-        let webhook_ready = profile.capabilities.webhook
-            && non_empty_optional(profile.webhook_secret_ref.as_deref());
+        let webhook_secret_ref = profile
+            .webhook_secret_ref
+            .as_deref()
+            .map(str::trim)
+            .filter(|value| !value.is_empty());
+        let webhook_secret_resolved = webhook_secret_ref
+            .and_then(|secret_ref| {
+                secret_resolver
+                    .resolve_secret_scoped(
+                        profile.tenant_id.as_str(),
+                        profile.organization_id.as_str(),
+                        secret_ref,
+                    )
+                    .ok()
+            })
+            .is_some_and(|secret| !secret.trim().is_empty());
+        let webhook_ready =
+            profile.capabilities.webhook && webhook_secret_ref.is_some() && webhook_secret_resolved;
         checks.push(provider_profile_verify_check(
             "webhook_secret",
             if webhook_ready {
@@ -8414,7 +8533,11 @@ fn build_provider_profile_verify_checks(
                 RtcProviderProfileVerifyCheckStatus::Failed
             },
             Some(if webhook_ready {
-                "webhookSecretRef is configured and webhook capability is enabled".to_string()
+                "webhookSecretRef is configured, the webhook secret is available and webhook capability is enabled"
+                    .to_string()
+            } else if profile.capabilities.webhook && webhook_secret_ref.is_some() {
+                "webhookSecretRef is configured but the webhook secret is not available; enter the webhook secret in the admin console"
+                    .to_string()
             } else {
                 "webhookSecretRef and webhook capability are required for provider callbacks"
                     .to_string()
@@ -8590,7 +8713,11 @@ fn build_participant_credential_context(
         .filter(|value| !value.trim().is_empty())
         .map(|credential_ref| {
             secret_resolver
-                .resolve_secret(credential_ref)
+                .resolve_secret_scoped(
+                    profile.tenant_id.as_str(),
+                    profile.organization_id.as_str(),
+                    credential_ref,
+                )
                 .map_err(|error| {
                     RtcProductError::Unavailable(format!(
                         "unable to resolve provider credential ref: {}",
@@ -8604,6 +8731,8 @@ fn build_participant_credential_context(
         provider_app_id: profile.provider_app_id.clone(),
         signing_secret,
         credential_ttl_seconds: credential_ttl_from_config_snapshot(&profile.config_snapshot),
+        api_credential_id: None,
+        api_credential_secret: None,
     };
 
     if context.provider_app_id.is_none()
@@ -8613,6 +8742,106 @@ fn build_participant_credential_context(
         Ok(None)
     } else {
         Ok(Some(context))
+    }
+}
+
+/// Loads the runtime credential context for an active provider query: the
+/// profile-bound participant token credentials plus the cloud OpenAPI
+/// credential role (`open_api_signing` for Volcengine, `cloud_api_signing` for
+/// Tencent). Both secret fields of the role are resolved from the runtime scope.
+fn build_provider_query_credential_context(
+    state: &RtcProductState,
+    tenant_id: &str,
+    organization_id: &str,
+    provider_profile_id: Option<&str>,
+    secret_resolver: &dyn crate::secret_resolver::RtcSecretResolver,
+) -> Result<Option<RtcParticipantCredentialContext>, RtcBackendApiError> {
+    let Some(provider_profile_id) = provider_profile_id else {
+        return Ok(None);
+    };
+    let profile = state
+        .provider_profiles
+        .get(provider_profile_id)
+        .filter(|profile| {
+            profile.tenant_id == tenant_id
+                && organization_id_matches(profile.organization_id.as_str(), Some(organization_id))
+                && profile.deleted_at.is_none()
+        });
+    let Some(profile) = profile else {
+        return Ok(None);
+    };
+    let mut context = Some(RtcParticipantCredentialContext {
+        provider_app_id: profile.provider_app_id.clone(),
+        signing_secret: profile
+            .credential_ref
+            .as_deref()
+            .filter(|value| !value.trim().is_empty())
+            .and_then(|credential_ref| {
+                secret_resolver
+                    .resolve_secret_scoped(
+                        profile.tenant_id.as_str(),
+                        profile.organization_id.as_str(),
+                        credential_ref,
+                    )
+                    .ok()
+            })
+            .filter(|value| !value.trim().is_empty()),
+        credential_ttl_seconds: credential_ttl_from_config_snapshot(&profile.config_snapshot),
+        api_credential_id: None,
+        api_credential_secret: None,
+    });
+
+    let api_role = match profile.provider.as_str() {
+        "volcengine" => Some(RtcProviderCredentialRole::OpenApiSigning),
+        "tencent" => Some(RtcProviderCredentialRole::CloudApiSigning),
+        _ => None,
+    };
+    if let (Some(api_role), Some(application_id)) =
+        (api_role, profile.provider_application_id.as_deref())
+    {
+        let credential = state.provider_credentials.values().find(|credential| {
+            credential.provider_application_id == application_id
+                && credential.provider == profile.provider
+                && credential.credential_role == api_role
+                && credential.is_active()
+        });
+        if let Some(credential) = credential {
+            let api_credential_id = secret_resolver
+                .resolve_secret_scoped(
+                    credential.tenant_id.as_str(),
+                    credential.organization_id.as_str(),
+                    credential.credential_ref.as_str(),
+                )
+                .ok()
+                .filter(|value| !value.trim().is_empty());
+            let api_credential_secret = provider_credential_secondary_ref(
+                &credential.provider,
+                &credential.credential_role,
+            )
+            .and_then(|secondary_ref| {
+                secret_resolver
+                    .resolve_secret_scoped(
+                        credential.tenant_id.as_str(),
+                        credential.organization_id.as_str(),
+                        secondary_ref.as_str(),
+                    )
+                    .ok()
+            })
+            .filter(|value| !value.trim().is_empty());
+            if api_credential_id.is_some() && api_credential_secret.is_some() {
+                let context = context.get_or_insert_with(RtcParticipantCredentialContext::default);
+                context.api_credential_id = api_credential_id;
+                context.api_credential_secret = api_credential_secret;
+            }
+        }
+    }
+    Ok(context)
+}
+
+fn organization_id_matches(stored: &str, requested: Option<&str>) -> bool {
+    match requested.map(str::trim).filter(|value| !value.is_empty()) {
+        Some(requested) => stored == requested,
+        None => true,
     }
 }
 
@@ -9071,5 +9300,109 @@ fn query_kind_to_str(value: &RtcProviderQueryKind) -> &'static str {
         RtcProviderQueryKind::MediaSessionState => "media_session_state",
         RtcProviderQueryKind::RecordingArtifacts => "recording_artifacts",
         RtcProviderQueryKind::QualitySamples => "quality_samples",
+    }
+}
+
+const SEALED_CREDENTIAL_FIELDS_VERSION: u8 = 1;
+
+#[derive(Default)]
+struct SealedProviderCredentialMaterial {
+    ciphertext: Option<String>,
+    key_id: Option<String>,
+    algorithm: Option<String>,
+    fingerprint: Option<String>,
+    masked_label: Option<String>,
+    fields: Vec<(String, String)>,
+}
+
+/// Returns the secret reference of the secondary (paired) credential field
+/// declared by the provider schema for a role, when one exists (for example
+/// `secret-key` next to `secret-id`).
+fn provider_credential_secondary_ref(
+    provider: &str,
+    role: &RtcProviderCredentialRole,
+) -> Option<String> {
+    let schema = load_provider_config_schema(provider)?;
+    let role_key = provider_credential_role_key(role);
+    let role_schema = schema
+        .credential_roles
+        .iter()
+        .find(|candidate| candidate.role == role_key)?;
+    role_schema
+        .fields
+        .iter()
+        .skip(1)
+        .find(|field| field.field_type == "secret_ref")
+        .and_then(|field| field.placeholder.clone())
+        .map(|value| value.trim().to_owned())
+        .filter(|value| !value.is_empty())
+}
+
+fn seal_provider_credential_material(
+    primary_ref: &str,
+    secondary_ref: Option<&str>,
+    primary_secret: Option<&str>,
+    secondary_secret: Option<&str>,
+) -> Result<SealedProviderCredentialMaterial, crate::secret_envelope::RtcSecretEnvelopeError> {
+    let primary_secret = primary_secret
+        .map(str::trim)
+        .filter(|value| !value.is_empty());
+    let Some(primary_secret) = primary_secret else {
+        return Ok(SealedProviderCredentialMaterial::default());
+    };
+    let mut fields = BTreeMap::new();
+    fields.insert(primary_ref.trim().to_owned(), primary_secret.to_owned());
+    let secondary_secret = secondary_secret
+        .map(str::trim)
+        .filter(|value| !value.is_empty());
+    if let (Some(secondary_ref), Some(secondary_secret)) = (secondary_ref, secondary_secret) {
+        fields.insert(secondary_ref.trim().to_owned(), secondary_secret.to_owned());
+    }
+    let payload = serde_json::json!({
+        "v": SEALED_CREDENTIAL_FIELDS_VERSION,
+        "fields": fields,
+    })
+    .to_string();
+    let sealed = secret_envelope::seal(payload.as_str())?;
+    let fingerprint = match (secondary_ref, secondary_secret) {
+        (Some(_), Some(secondary_secret)) => secret_envelope::fingerprint(
+            format!("{primary_secret}\u{0}{secondary_secret}").as_bytes(),
+        ),
+        _ => secret_envelope::fingerprint(primary_secret.as_bytes()),
+    };
+    Ok(SealedProviderCredentialMaterial {
+        ciphertext: Some(sealed.ciphertext),
+        key_id: Some(sealed.key_id),
+        algorithm: Some(sealed.algorithm),
+        fingerprint: Some(fingerprint),
+        masked_label: Some(secret_envelope::mask_secret_label(primary_secret)),
+        fields: fields.into_iter().collect(),
+    })
+}
+
+fn decode_credential_secret_fields(default_ref: &str, plaintext: &str) -> Vec<(String, String)> {
+    if let Ok(value) = serde_json::from_str::<serde_json::Value>(plaintext)
+        && value.get("v").and_then(serde_json::Value::as_u64)
+            == Some(u64::from(SEALED_CREDENTIAL_FIELDS_VERSION))
+        && let Some(fields) = value.get("fields").and_then(serde_json::Value::as_object)
+    {
+        let decoded = fields
+            .iter()
+            .filter_map(|(secret_ref, secret)| {
+                let secret_ref = secret_ref.trim();
+                let secret = secret.as_str()?.trim();
+                (!secret_ref.is_empty() && !secret.is_empty())
+                    .then(|| (secret_ref.to_owned(), secret.to_owned()))
+            })
+            .collect::<Vec<_>>();
+        if !decoded.is_empty() {
+            return decoded;
+        }
+    }
+    let trimmed = plaintext.trim();
+    if trimmed.is_empty() {
+        Vec::new()
+    } else {
+        vec![(default_ref.trim().to_owned(), trimmed.to_owned())]
     }
 }

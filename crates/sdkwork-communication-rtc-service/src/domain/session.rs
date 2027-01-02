@@ -74,8 +74,16 @@ pub struct RtcParticipantCredential {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct RtcParticipantCredentialContext {
     pub provider_app_id: Option<String>,
+    /// Primary credential used for participant token signing (App Key /
+    /// SDK Secret Key / App Certificate / API Secret).
     pub signing_secret: Option<String>,
     pub credential_ttl_seconds: Option<u32>,
+    /// Provider cloud API credential identifier (Access Key ID / SecretId)
+    /// resolved from the active OpenAPI signing credential role.
+    pub api_credential_id: Option<String>,
+    /// Provider cloud API credential secret (Secret Access Key / SecretKey)
+    /// resolved from the active OpenAPI signing credential role.
+    pub api_credential_secret: Option<String>,
 }
 
 impl RtcParticipantCredentialContext {
@@ -89,6 +97,29 @@ impl RtcParticipantCredentialContext {
 
     pub fn merge_ttl(&self, current: u32) -> u32 {
         self.credential_ttl_seconds.unwrap_or(current)
+    }
+
+    pub fn merge_api_credential_id<'a>(&'a self, current: &'a Option<String>) -> Option<String> {
+        self.api_credential_id.clone().or_else(|| current.clone())
+    }
+
+    pub fn merge_api_credential_secret<'a>(
+        &'a self,
+        current: &'a Option<String>,
+    ) -> Option<String> {
+        self.api_credential_secret
+            .clone()
+            .or_else(|| current.clone())
+    }
+
+    pub fn has_api_credentials(&self) -> bool {
+        self.api_credential_id
+            .as_deref()
+            .is_some_and(|value| !value.trim().is_empty())
+            && self
+                .api_credential_secret
+                .as_deref()
+                .is_some_and(|value| !value.trim().is_empty())
     }
 }
 

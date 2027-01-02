@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import type { ProviderCredentialCommand } from "../types/providerCredential";
-import type { CredentialRoleSchema, ConfigFieldSchema } from "../types/providerSchema";
+import type { CredentialRoleSchema } from "../types/providerSchema";
 import {
   schemaFieldLabel,
   schemaFieldPlaceholder,
@@ -16,19 +16,28 @@ interface Props {
   onCancel: () => void;
 }
 
+function credentialRefForRole(provider: string, role: CredentialRoleSchema): string {
+  const field = role.fields?.find((candidate) => candidate.key === "credentialRef");
+  const placeholder = (field as { placeholder?: string } | undefined)?.placeholder;
+  return placeholder && placeholder.trim().length > 0
+    ? placeholder
+    : `secret://rtc/${provider}/${role.role}`;
+}
+
 export function ProviderCredentialForm({ provider, roles, onSubmit, onCancel }: Props) {
   const { t } = useTranslation();
   const [selectedRole, setSelectedRole] = useState<string | null>(null);
   const [values, setValues] = useState<Record<string, string>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
 
-  const activeRole = roles.find((r) => r.role === selectedRole);
+  const activeRole = roles.find((role) => role.role === selectedRole);
 
-  const handleSubmit = () => {
+  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
     if (!activeRole) return;
     const newErrors: Record<string, string> = {};
     for (const field of activeRole.fields) {
-      if (field.required && !values[field.key]) {
+      if (field.required && !String(values[field.key] ?? "").trim()) {
         newErrors[field.key] = t("admin.rtc.credentials.fieldRequired", "{{label}} is required", {
           label: schemaFieldLabel(provider, field, t),
         });
@@ -40,8 +49,9 @@ export function ProviderCredentialForm({ provider, roles, onSubmit, onCancel }: 
     onSubmit({
       credentialRole: activeRole.role,
       credentialLabel: schemaRoleLabel(provider, activeRole, t),
-      credentialRef: values.credentialRef ?? "",
-      credentialFingerprint: values.credentialFingerprint || undefined,
+      credentialRef: credentialRefForRole(provider, activeRole),
+      credentialSecret: String(values.credentialRef ?? "").trim() || undefined,
+      credentialFingerprint: String(values.credentialFingerprint ?? "").trim() || undefined,
     });
   };
 
@@ -53,14 +63,16 @@ export function ProviderCredentialForm({ provider, roles, onSubmit, onCancel }: 
         {roles.map((role) => (
           <div key={role.role} className="credential-role-card">
             <button
+              type="button"
               className="credential-role-select"
               onClick={() => {
                 setSelectedRole(role.role);
                 const initial: Record<string, string> = {};
-                for (const field of role.fields) {
+                for (const field of role.fields ?? []) {
                   initial[field.key] = "";
                 }
                 setValues(initial);
+                setErrors({});
               }}
             >
               <strong>{schemaRoleLabel(provider, role, t)}</strong>
@@ -69,46 +81,71 @@ export function ProviderCredentialForm({ provider, roles, onSubmit, onCancel }: 
           </div>
         ))}
         <div className="form-actions">
-          <button onClick={onCancel}>{t("admin.rtc.cancel", "Cancel")}</button>
+          <button type="button" onClick={onCancel}>
+            {t("admin.rtc.cancel", "Cancel")}
+          </button>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="provider-credential-form">
+    <form className="provider-credential-form" onSubmit={handleSubmit} noValidate>
       <h3>
         {t("admin.rtc.credentials.configureTitle", "Configure {{label}}", {
-          label: schemaRoleLabel(provider, activeRole!, t),
+          label: schemaRoleLabel(provider, activeRole, t),
         })}
       </h3>
-      <p>{schemaRoleDescription(provider, activeRole!, t)}</p>
-      {activeRole!.fields.map((field: ConfigFieldSchema) => (
-        <div key={field.key} className="form-field">
-          <label htmlFor={`cred-${field.key}`}>
+      <p>{schemaRoleDescription(provider, activeRole, t)}</p>
+      {activeRole.fields.map((field) => (
+        <div className="form-field" key={field.key}>
+          <label htmlFor={`credential-${field.key}`}>
             {schemaFieldLabel(provider, field, t)}
-            {field.required && <span className="required">*</span>}
+            {field.required && <span className="required"> *</span>}
           </label>
           <input
-            id={`cred-${field.key}`}
+            id={`credential-${field.key}`}
             type={field.type === "secret_ref" ? "password" : "text"}
+            autoComplete="new-password"
             value={values[field.key] ?? ""}
-            onChange={(e) => setValues({ ...values, [field.key]: e.target.value })}
+            onChange={(event) => {
+              setValues((current) => ({ ...current, [field.key]: event.target.value }));
+              setErrors((current) => {
+                if (!current[field.key]) return current;
+                const next = { ...current };
+                delete next[field.key];
+                return next;
+              });
+            }}
             placeholder={schemaFieldPlaceholder(provider, field, t)}
             className={errors[field.key] ? "field-error" : ""}
+            aria-invalid={Boolean(errors[field.key])}
           />
           {errors[field.key] && (
-            <span className="field-error-message">{errors[field.key]}</span>
+            <span className="field-error-message" role="alert">
+              {errors[field.key]}
+            </span>
           )}
         </div>
       ))}
       <div className="form-actions">
-        <button onClick={() => setSelectedRole(null)}>{t("admin.rtc.back", "Back")}</button>
-        <button onClick={onCancel}>{t("admin.rtc.cancel", "Cancel")}</button>
-        <button onClick={handleSubmit} className="primary">
+        <button
+          type="button"
+          onClick={() => {
+            setSelectedRole(null);
+            setValues({});
+            setErrors({});
+          }}
+        >
+          {t("admin.rtc.back", "Back")}
+        </button>
+        <button type="button" onClick={onCancel}>
+          {t("admin.rtc.cancel", "Cancel")}
+        </button>
+        <button type="submit" className="primary">
           {t("admin.rtc.credentials.saveCredential", "Save Credential")}
         </button>
       </div>
-    </div>
+    </form>
   );
 }

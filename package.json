@@ -35,6 +35,7 @@
     "topology:validate": "node ../sdkwork-app-topology/scripts/sdkwork-topology.mjs validate --root . --spec specs/topology.spec.json",
     "test:topology-contract": "node --test tests/rtc-topology-contract.test.mjs",
     "test:topology-baggage": "node --test tests/rtc-topology-baggage.test.mjs",
+    "test:topology-packaging": "node --test tests/rtc-topology-packaging.test.mjs",
     "release:package:server": "node scripts/package-server.mjs package",
     "release:validate:server": "node scripts/package-server.mjs validate",
     "gateway:matrix": "node ../sdkwork-app-topology/scripts/sdkwork-topology.mjs print-matrix --root . --spec specs/topology.spec.json --profile all",

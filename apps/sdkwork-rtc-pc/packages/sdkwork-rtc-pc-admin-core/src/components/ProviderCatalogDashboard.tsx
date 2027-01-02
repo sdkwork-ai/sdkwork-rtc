@@ -18,7 +18,7 @@ import type {
   ProviderPluginDescriptor,
 } from "../types/providerSchema";
 import { formatSdkWorkError } from "../sdk/index.js";
-import { schemaFieldPlaceholder, schemaRoleLabel } from "../utils/schemaI18n";
+import { schemaFieldLabel, schemaFieldPlaceholder, schemaRoleLabel } from "../utils/schemaI18n";
 import { RtcProviderBrandTile } from "./RtcProviderBrandTile";
 
 export interface ProviderCatalogDashboardProps {
@@ -105,6 +105,10 @@ function credentialRef(role: CredentialRoleSchema, provider: string): string {
   return placeholder && placeholder.trim().length > 0
     ? placeholder
     : `secret://rtc/${provider}/${role.role}`;
+}
+
+function credentialSecretInputKey(roleKey: string, fieldKey: string): string {
+  return `${roleKey}.${fieldKey}`;
 }
 
 function capabilitiesFromSchema(
@@ -229,12 +233,12 @@ export function ProviderCatalogDashboard({
             continue;
           }
           const credentials = await services.credentials.list(application.id, { limit: 200 });
-          const primaryRoles = (schema.credentialRoles ?? []).filter(
-            (role) => role.role === "rtc_token_signing" || role.role === "usersig_signing",
+          const requiredRoles = (schema.credentialRoles ?? []).filter(
+            (role) => role.role !== "webhook_signing",
           );
           next[schema.provider] =
-            primaryRoles.length === 0 ||
-            primaryRoles.every((role) =>
+            requiredRoles.length === 0 ||
+            requiredRoles.every((role) =>
               credentials.items.some(
                 (credential) =>
                   credential.credentialRole === role.role && credential.secretConfigured,
@@ -360,9 +364,63 @@ export function ProviderCatalogDashboard({
       });
       return;
     }
+    const schema = editor.schema;
+    const primaryRole =
+      schema.credentialRoles?.find((role) => role.role === "rtc_token_signing") ??
+      schema.credentialRoles?.find((role) => role.role === "usersig_signing") ??
+      schema.credentialRoles?.[0];
+    const webhookRole = schema.credentialRoles?.find(
+      (role) => role.role === "webhook_signing",
+    );
+    const secretDrafts: Array<{
+      role: CredentialRoleSchema;
+      secondaryField?: ConfigFieldSchema;
+      primarySecret: string;
+      secondarySecret: string;
+    }> = [];
+    let secretValidationError: string | null = null;
+    for (const role of schema.credentialRoles ?? []) {
+      const fields = role.fields ?? [];
+      const primaryField =
+        fields.find((candidate) => candidate.key === "credentialRef") ?? fields[0];
+      const secondaryField = fields.find((candidate) => candidate.key === "credentialFingerprint");
+      const primarySecret = primaryField
+        ? (editor.secrets[credentialSecretInputKey(role.role, primaryField.key)] ?? "").trim()
+        : "";
+      const secondarySecret = secondaryField
+        ? (editor.secrets[credentialSecretInputKey(role.role, secondaryField.key)] ?? "").trim()
+        : "";
+      if (!primarySecret && !secondarySecret) continue;
+      if (!primarySecret) {
+        secretValidationError = t(
+          "admin.rtc.providerCatalog.primarySecretRequired",
+          "Enter {{field}} for {{role}}.",
+          {
+            field: primaryField ? schemaFieldLabel(schema.provider, primaryField, t) : role.role,
+            role: schemaRoleLabel(schema.provider, role, t),
+          },
+        );
+        break;
+      }
+      if (secondaryField?.required && !secondarySecret) {
+        secretValidationError = t(
+          "admin.rtc.providerCatalog.secondarySecretRequired",
+          "Enter {{field}} for {{role}}.",
+          {
+            field: schemaFieldLabel(schema.provider, secondaryField, t),
+            role: schemaRoleLabel(schema.provider, role, t),
+          },
+        );
+        break;
+      }
+      secretDrafts.push({ role, secondaryField, primarySecret, secondarySecret });
+    }
+    if (secretValidationError) {
+      updateEditor({ error: secretValidationError });
+      return;
+    }
     updateEditor({ saving: true, error: null });
     try {
-      const schema = editor.schema;
       let account = editor.bundle.account;
       if (!account) {
         account = await services.accounts.create({
@@ -394,21 +452,20 @@ export function ProviderCatalogDashboard({
 
       const credentials = [...editor.bundle.credentials];
       let enteredSecret = false;
-      for (const role of schema.credentialRoles ?? []) {
-        const secret = editor.secrets[role.role]?.trim();
-        if (!secret) {
-          continue;
-        }
+      for (const draft of secretDrafts) {
         enteredSecret = true;
         const existing = credentials.find(
-          (credential) => credential.credentialRole === role.role,
+          (credential) => credential.credentialRole === draft.role.role,
         );
         const command = {
-          credentialRole: role.role,
-          credentialKind: existing?.credentialKind ?? "secret_text",
-          credentialLabel: existing?.credentialLabel ?? role.label ?? role.role,
-          credentialRef: existing?.credentialRef ?? credentialRef(role, schema.provider),
-          credentialSecret: secret,
+          credentialRole: draft.role.role,
+          credentialKind:
+            existing?.credentialKind ??
+            (draft.secondaryField ? "access_key_pair" : "secret_text"),
+          credentialLabel: existing?.credentialLabel ?? draft.role.label ?? draft.role.role,
+          credentialRef: existing?.credentialRef ?? credentialRef(draft.role, schema.provider),
+          credentialSecret: draft.primarySecret,
+          credentialFingerprint: draft.secondarySecret || undefined,
           status: "active" as const,
         };
         if (existing) {
@@ -422,13 +479,6 @@ export function ProviderCatalogDashboard({
         }
       }
 
-      const primaryRole =
-        schema.credentialRoles?.find((role) => role.role === "rtc_token_signing") ??
-        schema.credentialRoles?.find((role) => role.role === "usersig_signing") ??
-        schema.credentialRoles?.[0];
-      const webhookRole = schema.credentialRoles?.find(
-        (role) => role.role === "webhook_signing",
-      );
       const otherDefaultReady = profiles.some(
         (candidate) =>
           candidate.isDefault &&
@@ -488,7 +538,20 @@ export function ProviderCatalogDashboard({
           : current,
       );
       if (enteredSecret) {
-        setSecretReady((current) => ({ ...current, [schema.provider]: true }));
+        const requiredRoles = (schema.credentialRoles ?? []).filter(
+          (role) => role.role !== "webhook_signing",
+        );
+        const allRequiredEntered = requiredRoles.every((role) =>
+          secretDrafts.some(
+            (draft) =>
+              draft.role.role === role.role &&
+              draft.primarySecret.length > 0 &&
+              (!draft.secondaryField?.required || draft.secondarySecret.length > 0),
+          ),
+        );
+        if (allRequiredEntered || secretReady[schema.provider] === true) {
+          setSecretReady((current) => ({ ...current, [schema.provider]: true }));
+        }
       }
       await onChanged();
     } catch (error) {
@@ -741,34 +804,37 @@ export function ProviderCatalogDashboard({
               const existing = editor.bundle.credentials.find(
                 (credential) => credential.credentialRole === primaryRole.role,
               );
-              return (
-                <div className="form-field">
-                  <label htmlFor={`provider-secret-${primaryRole.role}`}>
-                    {t("admin.rtc.providerCatalog.providerSecret", "Provider secret")}
-                    {existing?.secretConfigured && (
-                      <span className="provider-secret-configured">
-                        ✓ {existing.secretMaskedLabel ?? t("admin.rtc.providerCatalog.configured", "Configured")}
-                      </span>
-                    )}
-                  </label>
-                  <input
-                    id={`provider-secret-${primaryRole.role}`}
-                    type="password"
-                    autoComplete="new-password"
-                    value={editor.secrets[primaryRole.role] ?? ""}
-                    onChange={(event) =>
-                      updateEditor({
-                        secrets: { ...editor.secrets, [primaryRole.role]: event.target.value },
-                      })
-                    }
-                    placeholder={
-                      existing?.secretConfigured
-                        ? t("admin.rtc.providerCatalog.keepExisting", "Leave blank to keep the existing secret")
-                        : t("admin.rtc.providerCatalog.enterSecret", "Enter secret")
-                    }
-                  />
-                </div>
-              );
+              return (primaryRole.fields ?? []).map((field, index) => {
+                const inputKey = credentialSecretInputKey(primaryRole.role, field.key);
+                return (
+                  <div className="form-field" key={field.key}>
+                    <label htmlFor={`provider-secret-${primaryRole.role}-${field.key}`}>
+                      {schemaFieldLabel(editor.schema.provider, field, t)}
+                      {index === 0 && existing?.secretConfigured && (
+                        <span className="provider-secret-configured">
+                          ✓ {existing.secretMaskedLabel ?? t("admin.rtc.providerCatalog.configured", "Configured")}
+                        </span>
+                      )}
+                    </label>
+                    <input
+                      id={`provider-secret-${primaryRole.role}-${field.key}`}
+                      type="password"
+                      autoComplete="new-password"
+                      value={editor.secrets[inputKey] ?? ""}
+                      onChange={(event) =>
+                        updateEditor({
+                          secrets: { ...editor.secrets, [inputKey]: event.target.value },
+                        })
+                      }
+                      placeholder={
+                        existing?.secretConfigured
+                          ? t("admin.rtc.providerCatalog.keepExisting", "Leave blank to keep the existing secret")
+                          : schemaFieldPlaceholder(editor.schema.provider, field, t)
+                      }
+                    />
+                  </div>
+                );
+              });
             })()}
           </div>
           <p className="admin-muted">
@@ -852,40 +918,42 @@ export function ProviderCatalogDashboard({
                   )}
                 </p>
                 <div className="provider-editor-grid">
-                  {optionalRoles.map((role) => {
+                  {optionalRoles.flatMap((role) => {
                     const existing = editor.bundle.credentials.find(
                       (credential) => credential.credentialRole === role.role,
                     );
-                    return (
-                      <div className="form-field" key={role.role}>
-                        <label htmlFor={`provider-secret-${role.role}`}>
-                          {schemaRoleLabel(editor.schema.provider, role, t)}
-                          {existing?.secretConfigured && (
-                            <span className="provider-secret-configured">
-                              ✓ {existing.secretMaskedLabel ?? t("admin.rtc.providerCatalog.configured", "Configured")}
-                            </span>
-                          )}
-                        </label>
-                        <input
-                          id={`provider-secret-${role.role}`}
-                          type="password"
-                          autoComplete="new-password"
-                          value={editor.secrets[role.role] ?? ""}
-                          onChange={(event) =>
-                            updateEditor({
-                              secrets: { ...editor.secrets, [role.role]: event.target.value },
-                            })
-                          }
-                          placeholder={
-                            existing?.secretConfigured
-                              ? t("admin.rtc.providerCatalog.keepExisting", "Leave blank to keep the existing secret")
-                              : role.fields?.[0]
-                                ? schemaFieldPlaceholder(editor.schema.provider, role.fields[0], t)
-                                : t("admin.rtc.providerCatalog.enterSecret", "Enter secret")
-                          }
-                        />
-                      </div>
-                    );
+                    return (role.fields ?? []).map((field, index) => {
+                      const inputKey = credentialSecretInputKey(role.role, field.key);
+                      return (
+                        <div className="form-field" key={inputKey}>
+                          <label htmlFor={`provider-secret-${role.role}-${field.key}`}>
+                            {schemaRoleLabel(editor.schema.provider, role, t)} -{" "}
+                            {schemaFieldLabel(editor.schema.provider, field, t)}
+                            {index === 0 && existing?.secretConfigured && (
+                              <span className="provider-secret-configured">
+                                ✓ {existing.secretMaskedLabel ?? t("admin.rtc.providerCatalog.configured", "Configured")}
+                              </span>
+                            )}
+                          </label>
+                          <input
+                            id={`provider-secret-${role.role}-${field.key}`}
+                            type="password"
+                            autoComplete="new-password"
+                            value={editor.secrets[inputKey] ?? ""}
+                            onChange={(event) =>
+                              updateEditor({
+                                secrets: { ...editor.secrets, [inputKey]: event.target.value },
+                              })
+                            }
+                            placeholder={
+                              existing?.secretConfigured
+                                ? t("admin.rtc.providerCatalog.keepExisting", "Leave blank to keep the existing secret")
+                                : schemaFieldPlaceholder(editor.schema.provider, field, t)
+                            }
+                          />
+                        </div>
+                      );
+                    });
                   })}
                 </div>
               </>

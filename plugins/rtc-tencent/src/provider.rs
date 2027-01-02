@@ -79,6 +79,8 @@ impl TencentRtcProvider {
         TencentRtcProviderConfig {
             sdk_app_id: context.merge_app_id(&self.config.sdk_app_id),
             sdk_secret_key: context.merge_signing_secret(&self.config.sdk_secret_key),
+            secret_id: context.merge_api_credential_id(&self.config.secret_id),
+            secret_key: context.merge_api_credential_secret(&self.config.secret_key),
             credential_ttl_seconds: context.merge_ttl(self.config.credential_ttl_seconds),
             ..self.config.clone()
         }
@@ -182,6 +184,15 @@ impl RtcProviderPort for TencentRtcProvider {
         request: RtcProviderQueryRequest,
     ) -> Result<RtcProviderQueryResult, RtcContractError> {
         query::query_provider_state(&self.config, self.open_api_executor.as_deref(), request)
+    }
+
+    fn query_provider_state_with_context(
+        &self,
+        request: RtcProviderQueryRequest,
+        context: Option<&RtcParticipantCredentialContext>,
+    ) -> Result<RtcProviderQueryResult, RtcContractError> {
+        let config = self.effective_config(context);
+        query::query_provider_state(&config, self.open_api_executor.as_deref(), request)
     }
 
     fn export_recording_artifact(

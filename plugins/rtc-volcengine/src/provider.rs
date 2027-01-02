@@ -80,6 +80,8 @@ impl VolcengineRtcProvider {
         VolcengineRtcProviderConfig {
             app_id: context.merge_app_id(&self.config.app_id),
             app_key: context.merge_signing_secret(&self.config.app_key),
+            access_key_id: context.merge_api_credential_id(&self.config.access_key_id),
+            secret_access_key: context.merge_api_credential_secret(&self.config.secret_access_key),
             credential_ttl_seconds: context.merge_ttl(self.config.credential_ttl_seconds),
             ..self.config.clone()
         }
@@ -183,6 +185,15 @@ impl RtcProviderPort for VolcengineRtcProvider {
         request: RtcProviderQueryRequest,
     ) -> Result<RtcProviderQueryResult, RtcContractError> {
         query::query_provider_state(&self.config, self.open_api_executor.as_deref(), request)
+    }
+
+    fn query_provider_state_with_context(
+        &self,
+        request: RtcProviderQueryRequest,
+        context: Option<&RtcParticipantCredentialContext>,
+    ) -> Result<RtcProviderQueryResult, RtcContractError> {
+        let config = self.effective_config(context);
+        query::query_provider_state(&config, self.open_api_executor.as_deref(), request)
     }
 
     fn export_recording_artifact(

@@ -59,6 +59,18 @@ pub trait RtcProviderPort: Send + Sync {
             request.provider
         )))
     }
+
+    /// Runs an active provider query with the runtime profile credential
+    /// context resolved by the service. Implementations that support profile
+    /// credentials override this; default forwards to the context-free path so
+    /// existing plugin contracts stay intact.
+    fn query_provider_state_with_context(
+        &self,
+        request: RtcProviderQueryRequest,
+        _context: Option<&RtcParticipantCredentialContext>,
+    ) -> Result<RtcProviderQueryResult, RtcContractError> {
+        self.query_provider_state(request)
+    }
     fn export_recording_artifact(
         &self,
         tenant_id: &str,

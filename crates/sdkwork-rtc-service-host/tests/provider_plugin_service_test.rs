@@ -1047,6 +1047,142 @@ async fn product_service_seals_provider_secret_and_resolves_it_at_runtime() {
 }
 
 #[tokio::test]
+async fn product_service_seals_both_fields_of_access_key_pair_credentials() {
+    let _env_lock = reconcile_env_lock();
+    let master_env = "SDKWORK_RTC_PROVIDER_CREDENTIAL_MASTER_SECRET";
+    let previous_master = std::env::var(master_env).ok();
+    unsafe {
+        std::env::set_var(master_env, "rtc-provider-secret-test-master");
+    }
+
+    let registry = RtcProviderPluginRegistry::new()
+        .with_provider(Arc::new(FakeProvider::new("volcengine", true)))
+        .expect("volcengine provider should register");
+    let service = test_rtc_service(registry);
+
+    let result = async {
+        let account = service
+            .create_provider_account(
+                "944".into(),
+                Some("945".into()),
+                "946".into(),
+                provider_account_command("volcengine"),
+            )
+            .await
+            .expect("provider account should create");
+        let application = service
+            .create_provider_application(
+                "944".into(),
+                Some("945".into()),
+                "946".into(),
+                account.id,
+                provider_application_command("volcengine", "volcengine_app_id"),
+            )
+            .await
+            .expect("provider application should create");
+
+        let mut partial = provider_credential_command(
+            RtcProviderCredentialRole::OpenApiSigning,
+            "access-key-id",
+        );
+        partial.credential_ref = "secret://rtc/volcengine/access-key-id".into();
+        partial.credential_secret = Some("AKID-TEST-1234".into());
+        partial.credential_fingerprint = None;
+        let rejected = service
+            .create_provider_credential(
+                "944".into(),
+                Some("945".into()),
+                "946".into(),
+                application.id.clone(),
+                partial,
+            )
+            .await;
+        assert!(
+            matches!(rejected, Err(RtcBackendApiError::BadRequest(message)) if message.contains("paired secret")),
+            "access_key_pair roles must reject a single unpaired secret"
+        );
+
+        let mut command = provider_credential_command(
+            RtcProviderCredentialRole::OpenApiSigning,
+            "access-key-id",
+        );
+        command.credential_kind = Some("access_key_pair".into());
+        command.credential_ref = "secret://rtc/volcengine/access-key-id".into();
+        command.credential_secret = Some("AKID-TEST-1234".into());
+        command.credential_fingerprint = Some("SUPER-SECRET-ACCESS-KEY".into());
+        let credential = service
+            .create_provider_credential(
+                "944".into(),
+                Some("945".into()),
+                "946".into(),
+                application.id,
+                command,
+            )
+            .await
+            .expect("paired credential should create");
+
+        assert!(credential.secret_configured);
+        assert_ne!(
+            credential.credential_fingerprint.as_deref(),
+            Some("SUPER-SECRET-ACCESS-KEY"),
+            "the paired secret must never be echoed as credential metadata"
+        );
+        assert!(
+            !credential
+                .secret_ciphertext
+                .as_deref()
+                .unwrap_or_default()
+                .contains("SUPER-SECRET-ACCESS-KEY")
+        );
+        let store = service.secret_store();
+        assert_eq!(
+            store
+                .resolve_secret_scoped("944", "945", "secret://rtc/volcengine/access-key-id")
+                .expect("primary access key id should resolve"),
+            "AKID-TEST-1234"
+        );
+        assert_eq!(
+            store
+                .resolve_secret_scoped("944", "945", "secret://rtc/volcengine/secret-access-key")
+                .expect("paired secret access key should resolve"),
+            "SUPER-SECRET-ACCESS-KEY"
+        );
+
+        service
+            .revoke_provider_credential(
+                "944".into(),
+                Some("945".into()),
+                "946".into(),
+                credential.id,
+                sdkwork_communication_rtc_service::RtcProviderCredentialRevokeRequest {
+                    reason: Some("rotate".into()),
+                },
+            )
+            .await
+            .expect("credential should revoke");
+        assert!(
+            store
+                .resolve_secret_scoped("944", "945", "secret://rtc/volcengine/access-key-id")
+                .is_err(),
+            "revoking must remove the primary runtime secret"
+        );
+        assert!(
+            store
+                .resolve_secret_scoped("944", "945", "secret://rtc/volcengine/secret-access-key")
+                .is_err(),
+            "revoking must remove the paired runtime secret"
+        );
+    }
+    .await;
+
+    match previous_master {
+        Some(value) => unsafe { std::env::set_var(master_env, value) },
+        None => unsafe { std::env::remove_var(master_env) },
+    }
+    result
+}
+
+#[tokio::test]
 async fn product_service_requires_tencent_usersig_and_cloud_api_credentials() {
     let registry = RtcProviderPluginRegistry::new()
         .with_provider(Arc::new(FakeProvider::new("tencent", true)))

@@ -1,9 +1,9 @@
 use sdkwork_communication_rtc_service::{
-    RtcContractError, RtcCreateMediaSessionRequest, RtcMediaSessionMode, RtcProviderEventKind,
-    RtcProviderPluginFactory, RtcProviderPort, RtcProviderQueryKind, RtcProviderQueryRequest,
-    RtcProviderWebhookParseRequest, RtcProviderWebhookVerifyRequest, RtcRecordingArtifact,
-    RtcRecordingArtifactImportPort, RtcRecordingArtifactImportRequest,
-    sign_hmac_sha256_payload_hex,
+    RtcContractError, RtcCreateMediaSessionRequest, RtcMediaSessionMode,
+    RtcParticipantCredentialContext, RtcProviderEventKind, RtcProviderPluginFactory,
+    RtcProviderPort, RtcProviderQueryKind, RtcProviderQueryRequest, RtcProviderWebhookParseRequest,
+    RtcProviderWebhookVerifyRequest, RtcRecordingArtifact, RtcRecordingArtifactImportPort,
+    RtcRecordingArtifactImportRequest, sign_hmac_sha256_payload_hex,
 };
 use sdkwork_rtc_adapter_volcengine::{
     VOLCENGINE_RTC_PLUGIN_ID, VolcengineRtcOpenApiExecutor, VolcengineRtcOpenApiRequest,
@@ -585,4 +585,64 @@ impl RtcRecordingArtifactImportPort for FakeRecordingImporter {
             Some("1".into()),
         )))
     }
+}
+
+#[test]
+fn test_volcengine_active_query_uses_profile_credential_context() {
+    let executor = Arc::new(CapturingVolcengineExecutor::default());
+    let provider = VolcengineRtcProvider::new(VolcengineRtcProviderConfig {
+        access_endpoint: "wss://rtc.volcengine.local/session".into(),
+        region: "cn-beijing".into(),
+        api_endpoint: "https://rtc.volcengineapi.com".into(),
+        api_host: "rtc.volcengineapi.com".into(),
+        api_version: "2023-11-01".into(),
+        app_id: None,
+        app_key: None,
+        access_key_id: None,
+        secret_access_key: None,
+        credential_ttl_seconds: 3_600,
+    })
+    .with_open_api_executor(executor.clone());
+    let context = RtcParticipantCredentialContext {
+        provider_app_id: Some("volc-profile-app".into()),
+        signing_secret: None,
+        credential_ttl_seconds: None,
+        api_credential_id: Some("AKID_PROFILE".into()),
+        api_credential_secret: Some("SECRET_PROFILE".into()),
+    };
+
+    let query = provider
+        .query_provider_state_with_context(
+            RtcProviderQueryRequest {
+                provider: "volcengine".into(),
+                provider_profile_id: Some("profile-volcengine".into()),
+                query_kind: RtcProviderQueryKind::RoomState,
+                room_id: Some("room_demo".into()),
+                rtc_session_id: Some("rtc_demo".into()),
+                provider_session_id: Some("volcengine:rtc_demo".into()),
+                cursor: None,
+            },
+            Some(&context),
+        )
+        .expect("profile credential context should sign the active query");
+
+    assert_eq!(query.provider, "volcengine");
+    let sent = executor.last_request().expect("captured provider request");
+    assert!(
+        sent.query
+            .iter()
+            .any(|(key, value)| key == "AppId" && value == "volc-profile-app"),
+        "active query must use the profile AppId: {:?}",
+        sent.query
+    );
+    let authorization = sent
+        .headers
+        .iter()
+        .find(|(key, _)| key.eq_ignore_ascii_case("Authorization"))
+        .map(|(_, value)| value.clone())
+        .unwrap_or_default();
+    assert!(
+        authorization.contains("Credential=AKID_PROFILE/"),
+        "active query must sign with the profile access key id: {authorization}"
+    );
 }

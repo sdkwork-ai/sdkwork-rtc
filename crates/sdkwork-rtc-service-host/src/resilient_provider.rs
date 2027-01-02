@@ -189,6 +189,17 @@ impl RtcProviderPort for TimeoutRtcProviderPort {
         })
     }
 
+    fn query_provider_state_with_context(
+        &self,
+        request: RtcProviderQueryRequest,
+        context: Option<&RtcParticipantCredentialContext>,
+    ) -> Result<RtcProviderQueryResult, RtcContractError> {
+        let context = context.cloned();
+        self.run_with_timeout("query_provider_state", move |inner| {
+            inner.query_provider_state_with_context(request, context.as_ref())
+        })
+    }
+
     fn parse_provider_webhook(
         &self,
         request: RtcProviderWebhookParseRequest,

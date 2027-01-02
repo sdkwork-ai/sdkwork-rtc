@@ -167,12 +167,18 @@ export function ProviderConfigWizard({ schema, onComplete, onCancel }: Props) {
     required: boolean,
   ) => {
     if (!required) return;
-    const secret = String(credentialValues[role.role]?.secret ?? "").trim();
-    if (!secret) {
+    const roleValues = credentialValues[role.role] ?? {};
+    const missingField = (role.fields ?? []).find(
+      (field) => field.required && !String(roleValues[field.key] ?? "").trim(),
+    );
+    if (missingField) {
       newErrors[`credential-${role.role}`] = t(
         "admin.rtc.wizard.credentialSecretRequired",
-        "Enter the secret for {{role}}.",
-        { role: schemaRoleLabel(schema.provider, role, t) },
+        "Enter {{field}} for {{role}}.",
+        {
+          field: schemaFieldLabel(schema.provider, missingField, t),
+          role: schemaRoleLabel(schema.provider, role, t),
+        },
       );
     }
   };
@@ -291,12 +297,23 @@ export function ProviderConfigWizard({ schema, onComplete, onCancel }: Props) {
       },
       credentials: selectedCredentialRoles.map((roleKey) => {
         const role = credentialRoles.find((candidate) => candidate.role === roleKey);
-        const secret = String(credentialValues[roleKey]?.secret ?? "").trim() || undefined;
+        const roleValues = credentialValues[roleKey] ?? {};
+        const primaryField =
+          role?.fields?.find((candidate) => candidate.key === "credentialRef") ?? role?.fields?.[0];
+        const secondaryField = role?.fields?.find(
+          (candidate) => candidate.key === "credentialFingerprint",
+        );
+        const secret = String(roleValues[primaryField?.key ?? "credentialRef"] ?? "").trim();
+        const secondarySecret = String(
+          roleValues[secondaryField?.key ?? "credentialFingerprint"] ?? "",
+        ).trim();
         return {
           credentialRole: roleKey,
+          credentialKind: secondaryField ? "access_key_pair" : "secret_text",
           credentialLabel: role?.label ?? roleKey,
           credentialRef: role ? credentialRefForRole(schema, role) : `secret://rtc/${schema.provider}/${roleKey}`,
-          credentialSecret: secret,
+          credentialSecret: secret || undefined,
+          credentialFingerprint: secondarySecret || undefined,
         };
       }),
       profile: {
@@ -447,41 +464,46 @@ export function ProviderConfigWizard({ schema, onComplete, onCancel }: Props) {
                   </span>
                 )}
               </div>
-              {primaryRole && (
-                <div className="rtc-wizard-field">
-                  <label htmlFor="wizard-primary-secret">
-                    {t("admin.rtc.wizard.providerSecret", "Provider secret")}
-                    <span className="admin-required"> *</span>
-                  </label>
-                  <input
-                    id="wizard-primary-secret"
-                    type="password"
-                    autoComplete="new-password"
-                    value={String(credentialValues[primaryRole.role]?.secret ?? "")}
-                    onChange={(event) => {
-                      setCredentialValues({
-                        ...credentialValues,
-                        [primaryRole.role]: { secret: event.target.value },
-                      });
-                      clearError(`credential-${primaryRole.role}`);
-                    }}
-                    placeholder={t("admin.rtc.wizard.secretPlaceholder", "Enter provider secret")}
-                    className={primarySecretError ? "field-error" : ""}
-                  />
-                  {primarySecretError ? (
-                    <span className="field-error-message" role="alert">
-                      {primarySecretError}
-                    </span>
-                  ) : (
-                    <span className="rtc-wizard-help">
-                      {t(
-                        "admin.rtc.wizard.secretHelp",
-                        "The secret is encrypted before storage and never shown again.",
-                      )}
-                    </span>
-                  )}
-                </div>
-              )}
+              {primaryRole &&
+                (primaryRole.fields ?? []).map((field, index) => (
+                  <div className="rtc-wizard-field" key={field.key}>
+                    <label htmlFor={`wizard-primary-secret-${field.key}`}>
+                      {schemaFieldLabel(schema.provider, field, t)}
+                      {field.required && <span className="admin-required"> *</span>}
+                    </label>
+                    <input
+                      id={`wizard-primary-secret-${field.key}`}
+                      type="password"
+                      autoComplete="new-password"
+                      value={String(credentialValues[primaryRole.role]?.[field.key] ?? "")}
+                      onChange={(event) => {
+                        setCredentialValues({
+                          ...credentialValues,
+                          [primaryRole.role]: {
+                            ...(credentialValues[primaryRole.role] ?? {}),
+                            [field.key]: event.target.value,
+                          },
+                        });
+                        clearError(`credential-${primaryRole.role}`);
+                      }}
+                      placeholder={schemaFieldPlaceholder(schema.provider, field, t)}
+                      className={primarySecretError ? "field-error" : ""}
+                    />
+                    {index === 0 &&
+                      (primarySecretError ? (
+                        <span className="field-error-message" role="alert">
+                          {primarySecretError}
+                        </span>
+                      ) : (
+                        <span className="rtc-wizard-help">
+                          {t(
+                            "admin.rtc.wizard.secretHelp",
+                            "The secret is encrypted before storage and never shown again.",
+                          )}
+                        </span>
+                      ))}
+                  </div>
+                ))}
             </div>
 
             <label className="rtc-wizard-toggle">
@@ -735,35 +757,38 @@ export function ProviderConfigWizard({ schema, onComplete, onCancel }: Props) {
                             <small>{schemaRoleDescription(schema.provider, role, t)}</small>
                           </span>
                         </label>
-                        {checked && (
-                          <div className="rtc-wizard-field">
-                            <label htmlFor={`wizard-credential-${role.role}`}>
-                              {role.fields?.[0]
-                                ? schemaFieldLabel(schema.provider, role.fields[0], t)
-                                : t("admin.rtc.providerCatalog.providerSecret", "Provider secret")}
-                            </label>
-                            <input
-                              id={`wizard-credential-${role.role}`}
-                              type="password"
-                              autoComplete="new-password"
-                              value={String(credentialValues[role.role]?.secret ?? "")}
-                              onChange={(event) => {
-                                setCredentialValues({
-                                  ...credentialValues,
-                                  [role.role]: { secret: event.target.value },
-                                });
-                                clearError(`credential-${role.role}`);
-                              }}
-                              placeholder={t("admin.rtc.wizard.secretPlaceholder", "Enter provider secret")}
-                              className={roleError ? "field-error" : ""}
-                            />
-                            {roleError && (
-                              <span className="field-error-message" role="alert">
-                                {roleError}
-                              </span>
-                            )}
-                          </div>
-                        )}
+                        {checked &&
+                          (role.fields ?? []).map((field, index) => (
+                            <div className="rtc-wizard-field" key={field.key}>
+                              <label htmlFor={`wizard-credential-${role.role}-${field.key}`}>
+                                {schemaFieldLabel(schema.provider, field, t)}
+                                {field.required && <span className="admin-required"> *</span>}
+                              </label>
+                              <input
+                                id={`wizard-credential-${role.role}-${field.key}`}
+                                type="password"
+                                autoComplete="new-password"
+                                value={String(credentialValues[role.role]?.[field.key] ?? "")}
+                                onChange={(event) => {
+                                  setCredentialValues({
+                                    ...credentialValues,
+                                    [role.role]: {
+                                      ...(credentialValues[role.role] ?? {}),
+                                      [field.key]: event.target.value,
+                                    },
+                                  });
+                                  clearError(`credential-${role.role}`);
+                                }}
+                                placeholder={schemaFieldPlaceholder(schema.provider, field, t)}
+                                className={roleError ? "field-error" : ""}
+                              />
+                              {index === 0 && roleError && (
+                                <span className="field-error-message" role="alert">
+                                  {roleError}
+                                </span>
+                              )}
+                            </div>
+                          ))}
                       </div>
                     );
                   })}
