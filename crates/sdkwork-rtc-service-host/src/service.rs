@@ -129,6 +129,7 @@ impl RtcProductService {
         tenant_id: String,
         organization_id: String,
     ) -> Result<(), RtcPersistenceError> {
+        let hydrated_scope = (tenant_id.clone(), organization_id.clone());
         let snapshot = self
             .persistence
             .load_runtime_snapshot(RtcRuntimeLoadRequest {
@@ -137,10 +138,13 @@ impl RtcProductService {
             })
             .await?;
         if snapshot.is_empty() {
+            let mut state = self.state.lock().expect("rtc product state lock");
+            state.hydrated_scopes.insert(hydrated_scope);
             return Ok(());
         }
         let mut active_sessions = Vec::new();
         let mut state = self.state.lock().expect("rtc product state lock");
+        state.hydrated_scopes.insert(hydrated_scope);
         for room in snapshot.rooms {
             state.rooms.insert(room.id.clone(), room);
         }
@@ -251,6 +255,29 @@ impl RtcProductService {
             self.active_session_tracker
                 .open(tenant_id.as_str(), session_id.as_str());
         }
+        Ok(())
+    }
+
+    async fn ensure_scope_hydrated(
+        &self,
+        tenant_id: &str,
+        organization_id: &str,
+    ) -> Result<(), RtcProductError> {
+        if !self.persistence_enabled {
+            return Ok(());
+        }
+        let scope = (tenant_id.to_string(), organization_id.to_string());
+        {
+            let state = self.state.lock().expect("rtc product state lock");
+            if state.hydrated_scopes.contains(&scope) {
+                return Ok(());
+            }
+        }
+        self.hydrate_from_persistence(scope.0.clone(), scope.1.clone())
+            .await
+            .map_err(RtcProductError::from)?;
+        let mut state = self.state.lock().expect("rtc product state lock");
+        state.hydrated_scopes.insert(scope);
         Ok(())
     }
 
@@ -554,6 +581,7 @@ impl RtcProductService {
                         )
                         && profile.status == RtcProviderProfileStatus::Active
                         && profile.deleted_at.is_none()
+                        && provider_profile_scope_is_active(&state, profile)
                 })
                 .map(RtcProviderProfile::active_projection)
                 .collect::<Vec<_>>();
@@ -679,6 +707,9 @@ impl RtcProductService {
         request: RtcCreateAppMediaSessionRequest,
     ) -> Result<RtcMediaSession, RtcAppApiError> {
         let organization_id = organization_id.unwrap_or_else(|| "0".to_string());
+        self.ensure_scope_hydrated(&tenant_id, &organization_id)
+            .await
+            .map_err(app_error_from_product)?;
         if let Some(idempotency_key) = request
             .idempotency_key
             .as_deref()
@@ -1063,6 +1094,9 @@ impl RtcProductService {
         request: RtcIssueParticipantCredentialRequest,
     ) -> Result<RtcParticipantCredential, RtcAppApiError> {
         let organization_id = organization_id.unwrap_or_else(|| "0".to_string());
+        self.ensure_scope_hydrated(&tenant_id, &organization_id)
+            .await
+            .map_err(app_error_from_product)?;
         if let Some(idempotency_key) = request
             .idempotency_key
             .as_deref()
@@ -3216,6 +3250,10 @@ impl RtcProductService {
         provider_profile_id: String,
         request: RtcProviderProfileVerifyRequest,
     ) -> Result<RtcProviderProfileVerifyResult, RtcBackendApiError> {
+        let scope_organization_id = organization_id.clone().unwrap_or_else(|| "0".to_string());
+        self.ensure_scope_hydrated(&tenant_id, &scope_organization_id)
+            .await
+            .map_err(backend_error_from_product)?;
         let profile = self
             .retrieve_provider_profile_impl(tenant_id, organization_id, provider_profile_id.clone())
             .await?;
@@ -3447,6 +3485,9 @@ impl RtcProductService {
         request: RtcProviderQueryJobCreateRequest,
     ) -> Result<RtcProviderQueryJobRecord, RtcBackendApiError> {
         let organization_id = organization_id.unwrap_or_else(|| "0".to_string());
+        self.ensure_scope_hydrated(&tenant_id, &organization_id)
+            .await
+            .map_err(backend_error_from_product)?;
         self.ensure_runtime_profiles(&tenant_id, Some(organization_id.as_str()));
         let query_request = self
             .resolve_provider_query_request(&tenant_id, &organization_id, request)
@@ -3895,6 +3936,10 @@ impl RtcProductService {
         request: RtcCloseMediaSessionRequest,
         end_source: RtcMediaSessionEndSource,
     ) -> Result<RtcMediaSession, RtcBackendApiError> {
+        let scope_organization_id = organization_id.clone().unwrap_or_else(|| "0".to_string());
+        self.ensure_scope_hydrated(&tenant_id, &scope_organization_id)
+            .await
+            .map_err(backend_error_from_product)?;
         let mut session = self
             .get_or_load_session(&tenant_id, organization_id.as_deref(), &media_session_id)
             .await
@@ -7425,6 +7470,7 @@ struct RtcProductState {
     create_idempotency: BTreeMap<String, RtcMediaSessionIdempotencyCacheEntry>,
     credential_idempotency: BTreeMap<String, RtcParticipantCredential>,
     webhook_dedupe_keys: std::collections::BTreeSet<String>,
+    hydrated_scopes: std::collections::BTreeSet<(String, String)>,
     next_artifact_sequence: u64,
     next_provider_query_snapshot_sequence: u64,
 }

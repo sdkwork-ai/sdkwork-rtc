@@ -2339,6 +2339,260 @@ async fn product_service_blocks_inactive_provider_application_and_account_for_se
 }
 
 #[tokio::test]
+async fn product_service_lazily_hydrates_persisted_scope_catalog_and_secrets() {
+    let _env_lock = reconcile_env_lock();
+    let master_env = "SDKWORK_RTC_PROVIDER_CREDENTIAL_MASTER_SECRET";
+    let previous_master = std::env::var(master_env).ok();
+    unsafe {
+        std::env::set_var(master_env, "rtc-provider-secret-hydrate-master");
+    }
+
+    let result = async {
+        let persistence = Arc::new(RecordingPersistence::default());
+        let registry = || {
+            RtcProviderPluginRegistry::new()
+                .with_provider(Arc::new(FakeProvider::new("agora", true)))
+                .expect("agora provider should register")
+        };
+        let writer = test_rtc_service(registry()).with_persistence(persistence.clone());
+        let account = writer
+            .create_provider_account(
+                "950".into(),
+                Some("951".into()),
+                "952".into(),
+                provider_account_command("agora"),
+            )
+            .await
+            .expect("provider account should create");
+        let application = writer
+            .create_provider_application(
+                "950".into(),
+                Some("951".into()),
+                "952".into(),
+                account.id.clone(),
+                provider_application_command("agora", "app_id"),
+            )
+            .await
+            .expect("provider application should create");
+        let mut credential_command =
+            provider_credential_command(RtcProviderCredentialRole::RtcTokenSigning, "agora-token");
+        credential_command.credential_ref = "secret://rtc/agora/customer-secret".into();
+        credential_command.credential_secret = Some("agora-secret-value".into());
+        writer
+            .create_provider_credential(
+                "950".into(),
+                Some("951".into()),
+                "952".into(),
+                application.id.clone(),
+                credential_command,
+            )
+            .await
+            .expect("provider credential should create");
+        let mut profile_command = provider_profile_command("agora", "default", true, 0);
+        profile_command.provider_application_id = Some(application.id.clone());
+        profile_command.provider_app_id = Some("agora-app-id".into());
+        profile_command.credential_ref = Some("secret://rtc/agora/customer-secret".into());
+        profile_command.webhook_secret_ref = Some("secret://rtc/agora/customer-secret".into());
+        let profile = writer
+            .create_provider_profile(
+                "950".into(),
+                Some("951".into()),
+                "952".into(),
+                profile_command,
+            )
+            .await
+            .expect("provider profile should create");
+
+        let batches = persistence.batches();
+        let snapshot = RtcPersistenceChangeSet {
+            provider_accounts: batches
+                .iter()
+                .flat_map(|batch| batch.provider_accounts.clone())
+                .collect(),
+            provider_applications: batches
+                .iter()
+                .flat_map(|batch| batch.provider_applications.clone())
+                .collect(),
+            provider_credentials: batches
+                .iter()
+                .flat_map(|batch| batch.provider_credentials.clone())
+                .collect(),
+            provider_profiles: batches
+                .iter()
+                .flat_map(|batch| batch.provider_profiles.clone())
+                .collect(),
+            ..RtcPersistenceChangeSet::default()
+        };
+        persistence
+            .runtime_snapshots
+            .lock()
+            .expect("recording persistence lock")
+            .insert(("950".into(), "951".into()), snapshot);
+
+        let reader = test_rtc_service(registry())
+            .with_persistence(persistence.clone())
+            .seed_default_room("950", "951", "952");
+        let session = reader
+            .create_media_session(
+                "950".into(),
+                Some("951".into()),
+                "952".into(),
+                RtcCreateAppMediaSessionRequest {
+                    room_id: "room-default".into(),
+                    media_mode: RtcMediaSessionMode::Video,
+                    provider_profile_id: None,
+                    provider: Some("agora".into()),
+                    region: None,
+                    recording_requested: false,
+                    metadata: serde_json::json!({}),
+                    idempotency_key: None,
+                },
+            )
+            .await
+            .expect("persisted scope catalog should hydrate before provider selection");
+        assert_eq!(
+            session.provider_profile_id.as_deref(),
+            Some(profile.id.as_str()),
+            "session must select the persisted operator profile instead of a synthetic default"
+        );
+        assert_eq!(
+            reader
+                .secret_store()
+                .resolve_secret_scoped("950", "951", "secret://rtc/agora/customer-secret")
+                .expect("hydrated scoped secret"),
+            "agora-secret-value"
+        );
+    }
+    .await;
+
+    match previous_master {
+        Some(value) => unsafe { std::env::set_var(master_env, value) },
+        None => unsafe { std::env::remove_var(master_env) },
+    }
+    result
+}
+
+#[tokio::test]
+async fn product_service_active_profile_list_hides_inactive_application_and_account() {
+    let registry = RtcProviderPluginRegistry::new()
+        .with_provider(Arc::new(FakeProvider::new("agora", true)))
+        .expect("agora provider should register");
+    let service = test_rtc_service(registry);
+    let account = service
+        .create_provider_account(
+            "953".into(),
+            Some("954".into()),
+            "955".into(),
+            provider_account_command("agora"),
+        )
+        .await
+        .expect("provider account should create");
+    let application = service
+        .create_provider_application(
+            "953".into(),
+            Some("954".into()),
+            "955".into(),
+            account.id.clone(),
+            provider_application_command("agora", "app_id"),
+        )
+        .await
+        .expect("provider application should create");
+    let mut profile_command = provider_profile_command("agora", "operator", false, 10);
+    profile_command.provider_application_id = Some(application.id.clone());
+    profile_command.provider_app_id = Some("agora-app-id".into());
+    let profile = service
+        .create_provider_profile(
+            "953".into(),
+            Some("954".into()),
+            "955".into(),
+            profile_command,
+        )
+        .await
+        .expect("provider profile should create");
+    let list_request = || RtcListRequest {
+        tenant_id: "953".into(),
+        organization_id: Some("954".into()),
+        status: None,
+        owner_user_id: None,
+        created_after: None,
+        page: None,
+        page_size: None,
+        cursor: None,
+        q: None,
+        sort: None,
+    };
+
+    let listed = service
+        .list_active_provider_profiles(list_request())
+        .await
+        .expect("active profiles should list");
+    assert!(
+        listed
+            .items
+            .iter()
+            .any(|candidate| candidate.id == profile.id),
+        "active profile linked to active application/account must be advertised"
+    );
+
+    service
+        .disable_provider_application(
+            "953".into(),
+            Some("954".into()),
+            "955".into(),
+            application.id.clone(),
+            RtcProviderApplicationDisableRequest {
+                reason: Some("maintenance".into()),
+            },
+        )
+        .await
+        .expect("provider application should disable");
+    let listed = service
+        .list_active_provider_profiles(list_request())
+        .await
+        .expect("active profiles should list");
+    assert!(
+        !listed
+            .items
+            .iter()
+            .any(|candidate| candidate.id == profile.id),
+        "profile linked to a disabled application must not be advertised as active"
+    );
+
+    service
+        .activate_provider_application(
+            "953".into(),
+            Some("954".into()),
+            "955".into(),
+            application.id.clone(),
+        )
+        .await
+        .expect("provider application should reactivate");
+    service
+        .disable_provider_account(
+            "953".into(),
+            Some("954".into()),
+            "955".into(),
+            account.id.clone(),
+            RtcProviderAccountDisableRequest {
+                reason: Some("account suspended".into()),
+            },
+        )
+        .await
+        .expect("provider account should disable");
+    let listed = service
+        .list_active_provider_profiles(list_request())
+        .await
+        .expect("active profiles should list");
+    assert!(
+        !listed
+            .items
+            .iter()
+            .any(|candidate| candidate.id == profile.id),
+        "profile linked to a disabled account must not be advertised as active"
+    );
+}
+
+#[tokio::test]
 async fn product_service_rejects_provider_profile_identity_changes() {
     let registry = RtcProviderPluginRegistry::new()
         .with_provider(Arc::new(FakeProvider::new("acme", true)))
@@ -4387,6 +4641,7 @@ struct FakeProviderFactory {
 #[derive(Default)]
 struct RecordingPersistence {
     batches: Mutex<Vec<RtcPersistenceChangeSet>>,
+    runtime_snapshots: Mutex<std::collections::BTreeMap<(String, String), RtcPersistenceChangeSet>>,
     idempotency_records: Mutex<Vec<RtcMediaSessionIdempotencyRecord>>,
     webhook_events: Mutex<Vec<RtcProviderWebhookEventRecord>>,
 }
@@ -4457,9 +4712,17 @@ impl RtcPersistencePort for RecordingPersistence {
 
     fn load_runtime_snapshot<'a>(
         &'a self,
-        _request: RtcRuntimeLoadRequest,
+        request: RtcRuntimeLoadRequest,
     ) -> RtcPersistenceFuture<'a, RtcPersistenceChangeSet> {
-        Box::pin(async { Ok(RtcPersistenceChangeSet::default()) })
+        Box::pin(async move {
+            Ok(self
+                .runtime_snapshots
+                .lock()
+                .expect("recording persistence lock")
+                .get(&(request.tenant_id, request.organization_id))
+                .cloned()
+                .unwrap_or_default())
+        })
     }
 
     fn resolve_media_session_idempotency_record<'a>(

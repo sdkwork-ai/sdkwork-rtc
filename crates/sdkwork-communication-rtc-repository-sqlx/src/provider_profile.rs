@@ -8,6 +8,33 @@ use sqlx::{Executor, PgPool, Postgres, Row, postgres::PgRow};
 
 use crate::{RtcStorageError, RtcStorageResult};
 
+/// Matches the runtime selectability rule: a profile linked to an inactive or
+/// soft-deleted provider application/account must not be advertised as active.
+const ACTIVE_PROVIDER_PROFILE_SCOPE_PREDICATE: &str = r#"
+(
+    provider_application_id IS NULL
+    OR NOT EXISTS (
+        SELECT 1
+        FROM rtc_provider_application a
+        WHERE a.uuid = rtc_provider_profile.provider_application_id
+          AND a.tenant_id = rtc_provider_profile.tenant_id
+          AND a.organization_id = rtc_provider_profile.organization_id
+          AND (
+              a.deleted_at IS NOT NULL
+              OR a.status <> 1
+              OR EXISTS (
+                  SELECT 1
+                  FROM rtc_provider_account ac
+                  WHERE ac.uuid = a.provider_account_id
+                    AND ac.tenant_id = a.tenant_id
+                    AND ac.organization_id = a.organization_id
+                    AND (ac.deleted_at IS NOT NULL OR ac.status <> 1)
+              )
+          )
+    )
+)
+"#;
+
 #[derive(Clone, Debug)]
 pub struct RtcPostgresProviderProfileRepository {
     pool: PgPool,
@@ -174,6 +201,28 @@ impl RtcPostgresProviderProfileRepository {
               AND organization_id = $2
               AND status = 1
               AND deleted_at IS NULL
+              AND (
+                  provider_application_id IS NULL
+                  OR NOT EXISTS (
+                      SELECT 1
+                      FROM rtc_provider_application a
+                      WHERE a.uuid = rtc_provider_profile.provider_application_id
+                        AND a.tenant_id = rtc_provider_profile.tenant_id
+                        AND a.organization_id = rtc_provider_profile.organization_id
+                        AND (
+                            a.deleted_at IS NOT NULL
+                            OR a.status <> 1
+                            OR EXISTS (
+                                SELECT 1
+                                FROM rtc_provider_account ac
+                                WHERE ac.uuid = a.provider_account_id
+                                  AND ac.tenant_id = a.tenant_id
+                                  AND ac.organization_id = a.organization_id
+                                  AND (ac.deleted_at IS NOT NULL OR ac.status <> 1)
+                            )
+                        )
+                  )
+              )
               AND ($3::text IS NULL OR provider = $4)
             "#,
             "ORDER BY is_default DESC, priority ASC, provider ASC, code ASC",
@@ -286,6 +335,7 @@ impl RtcPostgresProviderProfileRepository {
             "organization_id = $2".to_string(),
             "status = 1".to_string(),
             "deleted_at IS NULL".to_string(),
+            ACTIVE_PROVIDER_PROFILE_SCOPE_PREDICATE.to_string(),
         ];
         let mut next_param = 3usize;
         if provider.is_some() {
