@@ -98,3 +98,6 @@ temp/
 
 # Local agent scratch state (plans, session dumps) must not be committed
 .zcode/
+
+# Local install/build artifacts inside generated SDK trees (not committed)
+sdks/**/generated/server-openapi/pnpm-lock.yaml
