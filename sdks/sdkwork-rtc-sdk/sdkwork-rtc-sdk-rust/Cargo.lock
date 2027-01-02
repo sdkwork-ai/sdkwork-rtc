@@ -3,5 +3,5 @@
 version = 4
 
 [[package]]
-name = "rtc_sdk"
+name = "rtc-sdk"
 version = "0.1.0"
