@@ -43,6 +43,56 @@ void main() {
         'profile-default');
   });
 
+  test('skips seeded placeholder provider app ids when resolving profiles', () {
+    final client =
+        createRtcAppClient(apiBaseUrl: 'http://127.0.0.1:18088').appSdk;
+    final service = ProviderProfileService(client);
+    final profiles = [
+      const RtcActiveProviderProfile(
+        id: 'profile-placeholder',
+        provider: 'volcengine',
+        code: 'default',
+        name: 'Volcengine',
+        isDefault: true,
+        priority: 0,
+        environment: 'production',
+        providerAppId: 'builtin-volcengine-app-id',
+        healthStatus: 'degraded',
+      ),
+      const RtcActiveProviderProfile(
+        id: 'profile-configured',
+        provider: 'volcengine',
+        code: 'production',
+        name: 'Volcengine Production',
+        isDefault: false,
+        priority: 100,
+        environment: 'production',
+        providerAppId: 'volc-app-real',
+        healthStatus: 'healthy',
+      ),
+    ];
+
+    expect(service.resolveDefaultProfile(profiles)?.id, 'profile-configured');
+    expect(
+      service.resolveProfileForSession(profiles, 'profile-placeholder'),
+      isNull,
+    );
+  });
+
+  test('creates media session payload with backend-required defaults', () {
+    final payload = buildGeneratedRtcCreateMediaSessionRequest(
+      const RtcCreateMediaSessionRequest(
+        roomId: 'room-1',
+        mediaMode: 'video',
+      ),
+    ).toJson();
+
+    expect(payload['roomId'], 'room-1');
+    expect(payload['mediaMode'], 'video');
+    expect(payload['recordingRequested'], isFalse);
+    expect(payload['metadata'], isA<Map<String, dynamic>>());
+  });
+
   test(
       'rejects providers without a bundled Flutter media runtime before touching native SDKs',
       () async {

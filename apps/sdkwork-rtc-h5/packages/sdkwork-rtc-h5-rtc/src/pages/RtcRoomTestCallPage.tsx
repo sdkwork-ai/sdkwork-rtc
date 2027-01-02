@@ -108,22 +108,31 @@ async function findActiveRoomMediaSession(
 ): Promise<RtcMediaSession | null> {
   const matches: RtcMediaSession[] = [];
   for (const status of ["active", "preparing"] as const) {
-    const response = await services.mediaSessions.list({
-      pageSize: 100,
-      search: roomId,
-      status,
-    });
-    for (const session of response.items) {
-      if (session.roomId !== roomId) {
-        continue;
+    let cursor: string | undefined;
+    for (let page = 0; page < 50; page += 1) {
+      const response = await services.mediaSessions.list({
+        pageSize: 200,
+        cursor,
+        search: roomId,
+        status,
+      });
+      for (const session of response.items) {
+        if (session.roomId !== roomId) {
+          continue;
+        }
+        if (session.status !== status) {
+          continue;
+        }
+        if (session.providerProfileId !== providerProfileId) {
+          continue;
+        }
+        matches.push(session);
       }
-      if (session.status !== status) {
-        continue;
+      const next = response.nextCursor?.trim();
+      if (!next) {
+        break;
       }
-      if (session.providerProfileId !== providerProfileId) {
-        continue;
-      }
-      matches.push(session);
+      cursor = next;
     }
   }
   if (matches.length === 0) {

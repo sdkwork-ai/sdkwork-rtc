@@ -88,4 +88,26 @@ describe("rtcAppServices", () => {
     ).toBeUndefined();
     expect(service.resolveProfileForSession([defaultProfile], null)?.id).toBe("profile-default");
   });
+
+  it("skips seeded placeholder provider app ids when resolving profiles", () => {
+    const service = new ProviderProfileService({} as RtcAppSdkClient);
+    const placeholderDefault = providerProfile({
+      id: "profile-placeholder",
+      provider: "volcengine",
+      isDefault: true,
+      providerAppId: "builtin-volcengine-app-id",
+    });
+    const configured = providerProfile({
+      id: "profile-configured",
+      provider: "tencent",
+      providerAppId: "1400000000",
+    });
+
+    expect(service.resolveDefaultProfile([placeholderDefault, configured])?.id).toBe(
+      "profile-configured",
+    );
+    expect(
+      service.resolveProfileForSession([placeholderDefault, configured], "profile-placeholder"),
+    ).toBeUndefined();
+  });
 });

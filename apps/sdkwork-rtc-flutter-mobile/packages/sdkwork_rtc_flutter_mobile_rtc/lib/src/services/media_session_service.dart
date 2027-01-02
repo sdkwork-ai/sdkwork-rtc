@@ -31,6 +31,19 @@ class MediaSessionListResult {
   });
 }
 
+generated.RtcCreateMediaSessionRequest
+    buildGeneratedRtcCreateMediaSessionRequest(RtcCreateMediaSessionRequest body) {
+  return generated.RtcCreateMediaSessionRequest(
+    roomId: body.roomId,
+    mediaMode: body.mediaMode,
+    providerProfileId: body.providerProfileId,
+    provider: body.provider,
+    region: body.region,
+    recordingRequested: body.recordingRequested,
+    metadata: Map<String, dynamic>.from(body.metadata),
+  );
+}
+
 class MediaSessionService {
   final SdkworkAppClient _client;
 
@@ -70,12 +83,7 @@ class MediaSessionService {
     String? idempotencyKey,
   }) async {
     final response = await _client.rtcMediaSessions.create(
-      generated.RtcCreateMediaSessionRequest(
-        roomId: body.roomId,
-        mediaMode: body.mediaMode,
-        providerProfileId: body.providerProfileId,
-        provider: body.provider,
-      ),
+      buildGeneratedRtcCreateMediaSessionRequest(body),
       idempotencyKey ??
           createRtcCommandIdempotencyKey('media-session-create'),
     );
@@ -96,7 +104,7 @@ class MediaSessionService {
     if (data == null) {
       return <String, dynamic>{
         if (value.code != null) 'code': value.code,
-        if (value.requestId != null) 'requestId': value.requestId,
+        if (value.traceId != null) 'traceId': value.traceId,
       };
     }
     final dataJson = data is Map<String, dynamic>

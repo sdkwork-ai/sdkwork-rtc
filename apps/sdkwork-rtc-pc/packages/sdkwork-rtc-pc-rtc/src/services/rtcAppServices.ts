@@ -26,6 +26,16 @@ function createRtcCommandIdempotencyKey(scope: string): string {
   return `rtc-${scope}-${uuid()}`;
 }
 
+function isUsableProviderAppId(appId: string | null | undefined): boolean {
+  const normalized = appId?.trim().toLowerCase() ?? "";
+  return (
+    normalized.length > 0 &&
+    !normalized.startsWith("seed-") &&
+    !normalized.startsWith("builtin-") &&
+    !normalized.startsWith("mock-")
+  );
+}
+
 export interface MediaSessionCreateOptions {
   idempotencyKey?: string;
 }
@@ -101,7 +111,7 @@ export class ProviderProfileService {
   resolveDefaultProfile(
     profiles: readonly RtcActiveProviderProfile[],
   ): RtcActiveProviderProfile | undefined {
-    const withAppId = profiles.filter((profile) => Boolean(profile.providerAppId?.trim()));
+    const withAppId = profiles.filter((profile) => isUsableProviderAppId(profile.providerAppId));
     return withAppId.find((profile) => profile.isDefault) ?? withAppId[0];
   }
 
@@ -113,7 +123,8 @@ export class ProviderProfileService {
     if (normalizedProfileId) {
       return profiles.find(
         (profile) =>
-          profile.id === normalizedProfileId && Boolean(profile.providerAppId?.trim()),
+          profile.id === normalizedProfileId &&
+          isUsableProviderAppId(profile.providerAppId),
       );
     }
     return this.resolveDefaultProfile(profiles);

@@ -99,12 +99,18 @@ class RtcCreateMediaSessionRequest {
   final String mediaMode;
   final String? providerProfileId;
   final String? provider;
+  final String? region;
+  final bool recordingRequested;
+  final Map<String, dynamic> metadata;
 
   const RtcCreateMediaSessionRequest({
     required this.roomId,
     required this.mediaMode,
     this.providerProfileId,
     this.provider,
+    this.region,
+    this.recordingRequested = false,
+    this.metadata = const <String, dynamic>{},
   });
 
   Map<String, dynamic> toJson() {
@@ -113,6 +119,9 @@ class RtcCreateMediaSessionRequest {
       'mediaMode': mediaMode,
       if (providerProfileId != null) 'providerProfileId': providerProfileId,
       if (provider != null) 'provider': provider,
+      if (region != null) 'region': region,
+      'recordingRequested': recordingRequested,
+      'metadata': metadata,
     };
   }
 }
