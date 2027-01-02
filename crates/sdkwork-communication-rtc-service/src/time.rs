@@ -11,11 +11,14 @@ pub fn validate_rfc3339_datetime(value: &str) -> Result<(), String> {
 }
 
 pub fn rfc3339_age_ms(value: &str) -> Option<u64> {
+    rfc3339_signed_age_ms(value).map(|age_ms| age_ms.max(0) as u64)
+}
+
+pub fn rfc3339_signed_age_ms(value: &str) -> Option<i64> {
     sdkwork_utils_rust::parse_datetime(value, None).map(|started| {
         sdkwork_utils_rust::now()
             .signed_duration_since(started)
             .num_milliseconds()
-            .max(0) as u64
     })
 }
 

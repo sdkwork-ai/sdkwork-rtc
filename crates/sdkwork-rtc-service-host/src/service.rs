@@ -631,7 +631,7 @@ impl RtcProductService {
 
             let status_filter = parse_media_session_status_filter(request.status.as_deref())
                 .map_err(RtcAppApiError::BadRequest)?;
-            let created_after_age_ms = request
+            let created_after_cutoff_age_ms = request
                 .created_after
                 .as_deref()
                 .map(str::trim)
@@ -639,7 +639,7 @@ impl RtcProductService {
                 .map(|raw| {
                     sdkwork_communication_rtc_service::validate_rfc3339_datetime(raw)
                         .map_err(RtcAppApiError::BadRequest)?;
-                    sdkwork_communication_rtc_service::rfc3339_age_ms(raw)
+                    sdkwork_communication_rtc_service::rfc3339_signed_age_ms(raw)
                         .ok_or_else(|| RtcAppApiError::BadRequest("invalid created_after".into()))
                 })
                 .transpose()?;
@@ -662,12 +662,15 @@ impl RtcProductService {
                             .as_ref()
                             .is_none_or(|status| &session.status == status)
                         && owner_filter.is_none_or(|owner| session.owner_user_id == owner)
-                        && created_after_age_ms.is_none_or(|cutoff_age_ms| {
-                            session
-                                .started_at
-                                .as_deref()
-                                .and_then(sdkwork_communication_rtc_service::rfc3339_age_ms)
-                                .is_some_and(|age_ms| age_ms <= cutoff_age_ms)
+                        && created_after_cutoff_age_ms.is_none_or(|cutoff_age_ms| {
+                            cutoff_age_ms >= 0
+                                && session
+                                    .started_at
+                                    .as_deref()
+                                    .and_then(sdkwork_communication_rtc_service::rfc3339_age_ms)
+                                    .is_some_and(|age_ms| {
+                                        i64::try_from(age_ms).unwrap_or(i64::MAX) <= cutoff_age_ms
+                                    })
                         })
                 })
                 .cloned()
