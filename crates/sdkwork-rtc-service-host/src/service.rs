@@ -8529,7 +8529,7 @@ fn provider_profile_scope_is_active(state: &RtcProductState, profile: &RtcProvid
         return true;
     };
     let Some(application) = state.provider_applications.get(application_id) else {
-        return true;
+        return false;
     };
     if application.deleted_at.is_some()
         || application.status != RtcProviderApplicationStatus::Active
@@ -8540,7 +8540,7 @@ fn provider_profile_scope_is_active(state: &RtcProductState, profile: &RtcProvid
         .provider_accounts
         .get(application.provider_account_id.as_str())
     else {
-        return true;
+        return false;
     };
     account.deleted_at.is_none() && account.status == RtcProviderAccountStatus::Active
 }

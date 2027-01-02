@@ -3818,6 +3818,89 @@ async fn product_service_rejects_profile_provider_app_id_mismatch_with_linked_ap
 }
 
 #[tokio::test]
+async fn product_service_fails_closed_when_profile_linked_application_is_missing() {
+    let persistence = Arc::new(RecordingPersistence::default());
+    let registry = || {
+        RtcProviderPluginRegistry::new()
+            .with_provider(Arc::new(FakeProvider::new("acme", true)))
+            .expect("acme provider should register")
+    };
+    let writer = test_rtc_service(registry()).with_persistence(persistence.clone());
+    let account = writer
+        .create_provider_account(
+            "923".into(),
+            Some("924".into()),
+            "925".into(),
+            provider_account_command("acme"),
+        )
+        .await
+        .expect("provider account should create");
+    let application = writer
+        .create_provider_application(
+            "923".into(),
+            Some("924".into()),
+            "925".into(),
+            account.id.clone(),
+            provider_application_command("acme", "acme_app_id"),
+        )
+        .await
+        .expect("provider application should create");
+    let mut profile_command = provider_profile_command("acme", "default", true, 0);
+    profile_command.provider_application_id = Some(application.id.clone());
+    profile_command.provider_app_id = Some(application.provider_application_id.clone());
+    let profile = writer
+        .create_provider_profile(
+            "923".into(),
+            Some("924".into()),
+            "925".into(),
+            profile_command,
+        )
+        .await
+        .expect("provider profile should create");
+
+    let batches = persistence.batches();
+    persistence
+        .runtime_snapshots
+        .lock()
+        .expect("recording persistence lock")
+        .insert(
+            ("923".into(), "924".into()),
+            RtcPersistenceChangeSet {
+                provider_profiles: batches
+                    .iter()
+                    .flat_map(|batch| batch.provider_profiles.clone())
+                    .collect(),
+                ..RtcPersistenceChangeSet::default()
+            },
+        );
+    let reader = test_rtc_service(registry())
+        .with_persistence(persistence.clone())
+        .seed_default_room("923", "924", "925");
+    let rejected = reader
+        .create_media_session(
+            "923".into(),
+            Some("924".into()),
+            "925".into(),
+            RtcCreateAppMediaSessionRequest {
+                room_id: "room-default".into(),
+                media_mode: RtcMediaSessionMode::Video,
+                provider_profile_id: Some(profile.id),
+                provider: Some("acme".into()),
+                region: None,
+                recording_requested: false,
+                metadata: serde_json::json!({}),
+                idempotency_key: None,
+            },
+        )
+        .await
+        .expect_err("profile with missing linked application must fail closed");
+    assert!(
+        matches!(rejected, RtcAppApiError::Unavailable(ref message) if message.contains("inactive provider application or account")),
+        "expected inactive linked application rejection, got {rejected:?}"
+    );
+}
+
+#[tokio::test]
 async fn product_service_rejects_duplicate_provider_profile_identity_in_same_scope() {
     let registry = RtcProviderPluginRegistry::new()
         .with_provider(Arc::new(FakeProvider::new("acme", true)))
