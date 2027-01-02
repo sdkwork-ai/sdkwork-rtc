@@ -2239,7 +2239,7 @@ async fn product_service_blocks_inactive_provider_application_and_account_for_se
             Some("946".into()),
             "947".into(),
             application.id.clone(),
-            sdkwork_routes_rtc_backend_api::service::RtcProviderApplicationDisableRequest {
+            RtcProviderApplicationDisableRequest {
                 reason: Some("maintenance".into()),
             },
         )
@@ -2316,7 +2316,7 @@ async fn product_service_blocks_inactive_provider_application_and_account_for_se
             Some("946".into()),
             "947".into(),
             account.id,
-            sdkwork_routes_rtc_backend_api::service::RtcProviderAccountDisableRequest {
+            RtcProviderAccountDisableRequest {
                 reason: Some("account suspended".into()),
             },
         )
@@ -5281,15 +5281,12 @@ impl RtcProviderPort for FakeProvider {
         tenant_id: &str,
         rtc_session_id: &str,
     ) -> Result<Option<RtcRecordingArtifact>, RtcContractError> {
-        let failed = self
+        let remaining = self
             .recording_export_failures_remaining
-            .fetch_update(
-                std::sync::atomic::Ordering::SeqCst,
-                std::sync::atomic::Ordering::SeqCst,
-                |remaining| remaining.checked_sub(1),
-            )
-            .is_ok();
-        if failed {
+            .load(std::sync::atomic::Ordering::SeqCst);
+        if remaining > 0 {
+            self.recording_export_failures_remaining
+                .store(remaining - 1, std::sync::atomic::Ordering::SeqCst);
             return Err(RtcContractError::Unavailable(
                 "simulated recording export failure".to_string(),
             ));
