@@ -110,7 +110,7 @@ async function findActiveRoomMediaSession(
   for (const status of ["active", "preparing"] as const) {
     const response = await services.mediaSessions.list({
       pageSize: 100,
-      q: roomId,
+      search: roomId,
       status,
     });
     for (const session of response.items) {

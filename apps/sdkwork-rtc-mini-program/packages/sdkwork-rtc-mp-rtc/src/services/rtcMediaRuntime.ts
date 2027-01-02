@@ -4,6 +4,7 @@ export interface MiniProgramRtcMediaJoinInput {
   roomId: string;
   participantId: string;
   token: string;
+  providerKey?: string;
 }
 
 export interface MiniProgramRemoteStream {
@@ -53,6 +54,7 @@ type VolcMiniappSdkModule = {
 };
 
 const VOLC_MINIAPP_SDK_PATH = "../lib/miniapp-rtc.min.js";
+const SUPPORTED_MINIAPP_PROVIDER = "volcengine";
 const MISSING_SDK_MESSAGE =
   "VolcEngine mini program RTC SDK is not installed. Copy miniapp-rtc.min.js to src/lib/ and rebuild npm.";
 
@@ -124,6 +126,17 @@ export async function createMiniProgramRtcMediaRuntime(): Promise<MiniProgramRtc
 
   return {
     async join(input) {
+      const providerKey = (input.providerKey ?? SUPPORTED_MINIAPP_PROVIDER).trim().toLowerCase() ||
+        SUPPORTED_MINIAPP_PROVIDER;
+      if (providerKey !== SUPPORTED_MINIAPP_PROVIDER) {
+        connected = false;
+        pushUrl = "";
+        remoteStreams = [];
+        message = `Provider "${providerKey}" does not have a bundled WeChat mini program runtime yet. Use Volcengine RTC for mini program calls.`;
+        const state = getViewState();
+        notifyViewState();
+        return state;
+      }
       if (!sdk) {
         connected = false;
         pushUrl = "";

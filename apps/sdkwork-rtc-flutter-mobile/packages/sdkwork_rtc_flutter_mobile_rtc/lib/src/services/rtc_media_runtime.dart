@@ -8,6 +8,7 @@ class RtcMediaRuntimeJoinInput {
   final String participantId;
   final String token;
   final String displayName;
+  final String providerKey;
 
   const RtcMediaRuntimeJoinInput({
     required this.appId,
@@ -16,6 +17,7 @@ class RtcMediaRuntimeJoinInput {
     required this.participantId,
     required this.token,
     required this.displayName,
+    this.providerKey = 'volcengine',
   });
 }
 
@@ -45,6 +47,20 @@ class SdkRtcMediaRuntime implements RtcMediaRuntimePort {
 
   @override
   Future<RtcMediaRuntimeStatus> join(RtcMediaRuntimeJoinInput input) async {
+    final normalizedProvider = input.providerKey.trim().toLowerCase().isEmpty
+        ? 'volcengine'
+        : input.providerKey.trim().toLowerCase();
+    _providerKey = normalizedProvider;
+    if (normalizedProvider != 'volcengine') {
+      _connected = false;
+      _message =
+          'Provider "$normalizedProvider" does not have a bundled Flutter media runtime yet. Use Volcengine RTC for mobile calls.';
+      return RtcMediaRuntimeStatus(
+        connected: false,
+        providerKey: _providerKey,
+        message: _message,
+      );
+    }
     try {
       if (_client != null) {
         try {
@@ -57,7 +73,8 @@ class SdkRtcMediaRuntime implements RtcMediaRuntimePort {
       await installRtcProviderPackage(
         RtcProviderPackageInstallRequest(
           driverManager: driverManager,
-          loadRequest: const RtcProviderPackageLoadRequest(providerKey: 'volcengine'),
+          loadRequest:
+              const RtcProviderPackageLoadRequest(providerKey: 'volcengine'),
         ),
         importPackage: (_) async => VOLCENGINE_RTC_PROVIDER_MODULE,
       );
@@ -68,13 +85,15 @@ class SdkRtcMediaRuntime implements RtcMediaRuntimePort {
           providerKey: 'volcengine',
           nativeConfig: <String, Object?>{
             'appId': input.appId,
-            'userExtraInfo': <String, Object?>{'displayName': input.displayName},
+            'userExtraInfo': <String, Object?>{
+              'displayName': input.displayName
+            },
           },
         ),
       );
 
-      final client =
-          await dataSource.createClient<RtcVolcengineOfficialFlutterNativeClient>();
+      final client = await dataSource
+          .createClient<RtcVolcengineOfficialFlutterNativeClient>();
       await client.join(
         RtcJoinOptions(
           sessionId: input.sessionId,

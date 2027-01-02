@@ -18,17 +18,41 @@ class ProviderProfileService {
         .toList();
   }
 
-  String? resolveDefaultProviderAppId(List<RtcActiveProviderProfile> profiles) {
+  RtcActiveProviderProfile? resolveDefaultProfile(
+    List<RtcActiveProviderProfile> profiles,
+  ) {
     for (final profile in profiles) {
-      if (profile.isDefault && (profile.providerAppId?.isNotEmpty ?? false)) {
-        return profile.providerAppId;
+      if (profile.isDefault &&
+          (profile.providerAppId?.trim().isNotEmpty ?? false)) {
+        return profile;
       }
     }
     for (final profile in profiles) {
-      if (profile.providerAppId?.isNotEmpty ?? false) {
-        return profile.providerAppId;
+      if (profile.providerAppId?.trim().isNotEmpty ?? false) {
+        return profile;
       }
     }
     return null;
+  }
+
+  RtcActiveProviderProfile? resolveProfileForSession(
+    List<RtcActiveProviderProfile> profiles,
+    String? providerProfileId,
+  ) {
+    final normalizedProfileId = providerProfileId?.trim();
+    if (normalizedProfileId != null && normalizedProfileId.isNotEmpty) {
+      for (final profile in profiles) {
+        if (profile.id == normalizedProfileId &&
+            (profile.providerAppId?.trim().isNotEmpty ?? false)) {
+          return profile;
+        }
+      }
+      return null;
+    }
+    return resolveDefaultProfile(profiles);
+  }
+
+  String? resolveDefaultProviderAppId(List<RtcActiveProviderProfile> profiles) {
+    return resolveDefaultProfile(profiles)?.providerAppId;
   }
 }

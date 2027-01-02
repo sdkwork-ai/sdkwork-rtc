@@ -28,6 +28,7 @@ class MediaSessionRoomPage extends StatefulWidget {
 class _MediaSessionRoomPageState extends State<MediaSessionRoomPage> {
   MediaSessionRoomViewState _state = const MediaSessionRoomViewState();
   RtcMediaRuntimePort? _runtime;
+  String _providerKey = 'volcengine';
 
   @override
   void initState() {
@@ -38,11 +39,21 @@ class _MediaSessionRoomPageState extends State<MediaSessionRoomPage> {
   Future<void> _loadSession() async {
     setState(() => _state = _state.copyWith(loading: true, clearError: true));
     try {
-      final loadedSession = await widget.services.mediaSessions.get(widget.sessionId);
+      final loadedSession =
+          await widget.services.mediaSessions.get(widget.sessionId);
       final profiles = await widget.services.providerProfiles.listActive();
-      final providerAppId =
-          widget.services.providerProfiles.resolveDefaultProviderAppId(profiles);
+      final profile = widget.services.providerProfiles.resolveProfileForSession(
+        profiles,
+        loadedSession.providerProfileId,
+      );
+      final providerAppId = profile?.providerAppId?.trim();
+      if (profile == null || providerAppId == null || providerAppId.isEmpty) {
+        throw StateError(
+          'The media session provider profile is not active or has no provider app ID.',
+        );
+      }
       final runtime = await createRtcMediaRuntime();
+      _providerKey = profile.provider;
       setState(
         () => _state = _state.copyWith(
           session: loadedSession,
@@ -76,7 +87,8 @@ class _MediaSessionRoomPageState extends State<MediaSessionRoomPage> {
       );
       final appId = _state.providerAppId;
       if (appId == null || appId.isEmpty) {
-        throw StateError('No active provider profile with providerAppId is available.');
+        throw StateError(
+            'No active provider profile with providerAppId is available.');
       }
       final status = await runtime.join(
         RtcMediaRuntimeJoinInput(
@@ -86,9 +98,19 @@ class _MediaSessionRoomPageState extends State<MediaSessionRoomPage> {
           participantId: widget.participantId.trim(),
           token: token,
           displayName: widget.displayName,
+          providerKey: _providerKey,
         ),
       );
-      setState(() => _state = _state.copyWith(joining: false, runtimeMessage: status.message));
+      setState(
+        () => _state = _state.copyWith(
+          joining: false,
+          runtimeMessage: status.message,
+          error: status.connected
+              ? null
+              : (status.message ?? 'Failed to join media session.'),
+          clearError: status.connected,
+        ),
+      );
     } catch (error) {
       setState(
         () => _state = _state.copyWith(
@@ -103,7 +125,8 @@ class _MediaSessionRoomPageState extends State<MediaSessionRoomPage> {
     final runtime = _runtime;
     if (runtime == null) return;
     await runtime.leave();
-    setState(() => _state = _state.copyWith(runtimeMessage: runtime.getStatus().message));
+    setState(() =>
+        _state = _state.copyWith(runtimeMessage: runtime.getStatus().message));
   }
 
   @override
@@ -113,7 +136,9 @@ class _MediaSessionRoomPageState extends State<MediaSessionRoomPage> {
     }
 
     if (_state.error != null) {
-      return Center(child: Text(_state.error!, style: const TextStyle(color: Colors.red)));
+      return Center(
+          child:
+              Text(_state.error!, style: const TextStyle(color: Colors.red)));
     }
 
     final session = _state.session;

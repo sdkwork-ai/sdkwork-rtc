@@ -18,4 +18,5 @@ test("sdkwork-rtc mini program runtime bundle exports RTC helpers", () => {
   assert.match(source, /issueJoinCredential/u);
   assert.match(source, /joinMediaSession/u);
   assert.match(source, /leaveMediaSession/u);
+  assert.match(source, /does not have a bundled WeChat mini program runtime yet/u);
 });

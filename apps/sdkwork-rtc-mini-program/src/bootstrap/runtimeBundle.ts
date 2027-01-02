@@ -60,30 +60,45 @@ export async function createMediaSession(input: {
 export async function getMediaSession(sessionId: string) {
   const session = await getServices().mediaSessions.get(sessionId);
   const profiles = await getServices().providerProfiles.listActive();
-  const providerAppId = getServices().providerProfiles.resolveDefaultProviderAppId(profiles);
+  const profile = getServices().providerProfiles.resolveProfileForSession(
+    profiles,
+    session.providerProfileId,
+  );
   return {
     ...mapSessionSummary(session),
     roomId: session.roomId,
     participantCount: session.participantCount ?? session.participants?.length ?? 0,
-    providerAppId: providerAppId ?? null,
+    providerAppId: profile?.providerAppId ?? null,
+    providerKey: profile?.provider ?? null,
   };
 }
 
 export async function issueJoinCredential(sessionId: string, participantId: string) {
+  const session = await getServices().mediaSessions.get(sessionId);
+  const profiles = await getServices().providerProfiles.listActive();
+  const profile = getServices().providerProfiles.resolveProfileForSession(
+    profiles,
+    session.providerProfileId,
+  );
+  if (!profile?.providerAppId?.trim()) {
+    throw new Error(
+      "The media session provider profile is not active or has no provider app ID.",
+    );
+  }
+  if (profile.provider !== "volcengine") {
+    throw new Error(
+      `Provider "${profile.provider}" does not have a bundled WeChat mini program runtime yet. Use Volcengine RTC for mini program calls.`,
+    );
+  }
   const credential = await getServices().participantCredentials.issue(
     sessionId,
     participantId.trim(),
     "join",
   );
-  const session = await getServices().mediaSessions.get(sessionId);
-  const profiles = await getServices().providerProfiles.listActive();
-  const providerAppId = getServices().providerProfiles.resolveDefaultProviderAppId(profiles);
-  if (!providerAppId) {
-    throw new Error("No active provider profile with providerAppId is available.");
-  }
   return {
     credential,
-    providerAppId,
+    providerAppId: profile.providerAppId.trim(),
+    providerKey: profile.provider,
     roomId: session.roomId,
     mediaMode: session.mediaMode,
   };
@@ -98,6 +113,7 @@ export async function joinMediaSession(sessionId: string, participantId: string)
     roomId: issued.roomId,
     participantId: participantId.trim(),
     token: issued.credential,
+    providerKey: issued.providerKey,
   });
   return {
     ...viewState,

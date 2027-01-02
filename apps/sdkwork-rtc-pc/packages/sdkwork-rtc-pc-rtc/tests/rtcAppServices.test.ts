@@ -53,7 +53,7 @@ describe("rtcAppServices", () => {
 
     const result = await service.list({
       pageSize: 100,
-      q: "room-1",
+      search: "room-1",
       status: "active",
       ownerUserId: "42",
       createdAfter: "2026-01-01T00:00:00.000Z",
