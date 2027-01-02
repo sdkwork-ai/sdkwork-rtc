@@ -502,7 +502,11 @@ export function ProviderCatalogDashboard({
         credentialRef: primaryRole ? credentialRef(primaryRole, schema.provider) : undefined,
         webhookSecretRef: webhookRole ? credentialRef(webhookRole, schema.provider) : undefined,
         capabilities: capabilitiesFromSchema(schema, editor.region),
-        configSnapshot: { credentialTtlSeconds: 3600 },
+        configSnapshot: {
+          ...(editor.bundle.profile?.configSnapshot ?? {}),
+          credentialTtlSeconds:
+            editor.bundle.profile?.configSnapshot?.credentialTtlSeconds ?? 3600,
+        },
       };
       const profile = editor.bundle.profile
         ? await services.profiles.update(editor.bundle.profile.id, profileCommand)

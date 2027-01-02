@@ -1020,6 +1020,11 @@ class _ProviderWizardPageState extends State<_ProviderWizardPage> {
     return fallback;
   }
 
+  String? _optionalApplicationText(String key) {
+    final value = (_applicationValues[key] ?? '').toString().trim();
+    return value.isEmpty ? null : value;
+  }
+
   void _submit() {
     final providerApplicationId =
         (_applicationValues['providerApplicationId'] ?? 'default-app-id').toString().trim();
@@ -1079,9 +1084,15 @@ class _ProviderWizardPageState extends State<_ProviderWizardPage> {
           code: (_applicationValues['code'] ?? '${widget.schema.provider}-app').toString(),
           name: (_applicationValues['name'] ?? widget.schema.displayName).toString(),
           environment: (_applicationValues['environment'] ?? 'production').toString(),
+          region: _optionalApplicationText('region'),
           providerApplicationId: providerApplicationId,
           providerApplicationIdKind:
               providerApplicationIdKind.isEmpty ? 'app_id' : providerApplicationIdKind,
+          accessEndpoint: _optionalApplicationText('accessEndpoint'),
+          apiEndpoint: _optionalApplicationText('apiEndpoint'),
+          apiHost: _optionalApplicationText('apiHost'),
+          apiVersion: _optionalApplicationText('apiVersion'),
+          webhookCallbackUrl: _optionalApplicationText('webhookCallbackUrl'),
           configSnapshot: Map<String, dynamic>.from(_applicationValues),
         ),
         credentials: credentialCommands,

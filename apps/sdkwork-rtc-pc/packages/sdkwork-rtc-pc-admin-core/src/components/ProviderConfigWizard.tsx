@@ -82,6 +82,18 @@ function credentialRefForRole(schema: ProviderConfigSchema, role: CredentialRole
     : `secret://rtc/${schema.provider}/${role.role}`;
 }
 
+function profileConfigSnapshot(values: Record<string, unknown>): Record<string, unknown> {
+  const snapshot: Record<string, unknown> = {};
+  const ttlValue = values.credentialTtlSeconds;
+  if (ttlValue !== undefined && ttlValue !== null && String(ttlValue).trim() !== "") {
+    const parsedTtl = Number(ttlValue);
+    if (Number.isFinite(parsedTtl) && parsedTtl > 0) {
+      snapshot.credentialTtlSeconds = parsedTtl;
+    }
+  }
+  return snapshot;
+}
+
 function capabilitiesFromSchema(
   schema: ProviderConfigSchema,
   region: string,
@@ -329,7 +341,7 @@ export function ProviderConfigWizard({ schema, onComplete, onCancel }: Props) {
         credentialRef: primaryCredentialRef,
         webhookSecretRef,
         capabilities: capabilitiesFromSchema(schema, profileRegion ?? ""),
-        configSnapshot: {},
+        configSnapshot: profileConfigSnapshot(profileValues),
       },
     };
     onComplete(result);

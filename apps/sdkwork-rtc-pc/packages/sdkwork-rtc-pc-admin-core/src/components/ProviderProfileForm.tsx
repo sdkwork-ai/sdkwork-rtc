@@ -51,6 +51,9 @@ export function ProviderProfileForm({ schema, initial, onSubmit, onCancel }: Pro
     endpoint: initial?.endpoint ?? "",
     credentialRef: initial?.credentialRef ?? "",
     webhookSecretRef: initial?.webhookSecretRef ?? "",
+    ...(typeof initial?.configSnapshot?.credentialTtlSeconds === "number"
+      ? { credentialTtlSeconds: initial.configSnapshot.credentialTtlSeconds }
+      : {}),
   }));
   const [errors, setErrors] = useState<Record<string, string>>({});
 
@@ -85,6 +88,20 @@ export function ProviderProfileForm({ schema, initial, onSubmit, onCancel }: Pro
     setErrors(mergedErrors);
     if (Object.keys(mergedErrors).length > 0) return;
     const region = String(values.region ?? "").trim();
+    const configSnapshot: Record<string, unknown> = {
+      ...(initial?.configSnapshot ?? {}),
+    };
+    const ttlValue = values.credentialTtlSeconds;
+    if (ttlValue !== undefined && ttlValue !== null && String(ttlValue).trim() !== "") {
+      const parsedTtl = Number(ttlValue);
+      if (Number.isFinite(parsedTtl) && parsedTtl > 0) {
+        configSnapshot.credentialTtlSeconds = parsedTtl;
+      } else {
+        delete configSnapshot.credentialTtlSeconds;
+      }
+    } else {
+      delete configSnapshot.credentialTtlSeconds;
+    }
     onSubmit({
       provider: schema.provider,
       code: String(values.code ?? "").trim(),
@@ -101,7 +118,7 @@ export function ProviderProfileForm({ schema, initial, onSubmit, onCancel }: Pro
       webhookSecretRef: String(values.webhookSecretRef ?? "").trim() || undefined,
       capabilities:
         initial?.capabilities ?? capabilitiesFromSchema(schema, region),
-      configSnapshot: initial?.configSnapshot ?? {},
+      configSnapshot,
     });
   };
 

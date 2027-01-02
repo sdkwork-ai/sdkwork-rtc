@@ -13,13 +13,21 @@ interface Props {
 
 export function ProviderApplicationForm({ schema, initial, onSubmit, onCancel }: Props) {
   const { t } = useTranslation();
+  const applicationIdKindField = schema.applicationFields?.find(
+    (field) => field.key === "providerApplicationIdKind",
+  );
+  const defaultApplicationIdKind =
+    (typeof applicationIdKindField?.default === "string" && applicationIdKindField.default) ||
+    applicationIdKindField?.values?.[0] ||
+    "app_id";
   const [values, setValues] = useState<Record<string, unknown>>(() => ({
     code: initial?.code ?? "",
     name: initial?.name ?? "",
     environment: initial?.environment ?? "production",
     region: initial?.region ?? "",
     providerApplicationId: initial?.providerApplicationId ?? "",
-    providerApplicationIdKind: initial?.providerApplicationIdKind ?? "app_id",
+    providerApplicationIdKind:
+      initial?.providerApplicationIdKind ?? defaultApplicationIdKind,
     accessEndpoint: initial?.accessEndpoint ?? "",
     apiEndpoint: initial?.apiEndpoint ?? "",
     apiHost: initial?.apiHost ?? "",
@@ -30,6 +38,12 @@ export function ProviderApplicationForm({ schema, initial, onSubmit, onCancel }:
 
   const handleSubmit = () => {
     const newErrors = validateSchemaFields(schema.applicationFields, values, t);
+    if (!String(values.code ?? "").trim()) {
+      newErrors.code = t("admin.rtc.form.required", "This field is required.");
+    }
+    if (!String(values.name ?? "").trim()) {
+      newErrors.name = t("admin.rtc.form.required", "This field is required.");
+    }
     setErrors(newErrors);
     if (Object.keys(newErrors).length > 0) return;
     onSubmit({
@@ -38,7 +52,8 @@ export function ProviderApplicationForm({ schema, initial, onSubmit, onCancel }:
       environment: (values.environment as string) ?? "production",
       region: (values.region as string) || undefined,
       providerApplicationId: values.providerApplicationId as string,
-      providerApplicationIdKind: (values.providerApplicationIdKind as string) ?? "app_id",
+      providerApplicationIdKind:
+        (values.providerApplicationIdKind as string) || defaultApplicationIdKind,
       accessEndpoint: (values.accessEndpoint as string) || undefined,
       apiEndpoint: (values.apiEndpoint as string) || undefined,
       apiHost: (values.apiHost as string) || undefined,

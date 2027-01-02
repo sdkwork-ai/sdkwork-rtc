@@ -13,13 +13,21 @@ interface Props {
 
 export function ProviderApplicationForm({ schema, initial, onSubmit, onCancel }: Props) {
   const { t } = useTranslation();
+  const applicationIdKindField = schema.applicationFields?.find(
+    (field) => field.key === "providerApplicationIdKind",
+  );
+  const defaultApplicationIdKind =
+    (typeof applicationIdKindField?.default === "string" && applicationIdKindField.default) ||
+    applicationIdKindField?.values?.[0] ||
+    "app_id";
   const [values, setValues] = useState<Record<string, unknown>>(() => ({
     code: initial?.code ?? "default",
     name: initial?.name ?? `${schema.displayName ?? schema.provider} App`,
     environment: initial?.environment ?? "production",
     region: initial?.region ?? "",
     providerApplicationId: initial?.providerApplicationId ?? "",
-    providerApplicationIdKind: initial?.providerApplicationIdKind ?? "app_id",
+    providerApplicationIdKind:
+      initial?.providerApplicationIdKind ?? defaultApplicationIdKind,
     accessEndpoint: initial?.accessEndpoint ?? "",
     apiEndpoint: initial?.apiEndpoint ?? "",
     apiHost: initial?.apiHost ?? "",
@@ -58,7 +66,7 @@ export function ProviderApplicationForm({ schema, initial, onSubmit, onCancel }:
       region: String(values.region ?? "").trim() || undefined,
       providerApplicationId: String(values.providerApplicationId ?? "").trim(),
       providerApplicationIdKind:
-        (values.providerApplicationIdKind as string) || "app_id",
+        (values.providerApplicationIdKind as string) || defaultApplicationIdKind,
       accessEndpoint: String(values.accessEndpoint ?? "").trim() || undefined,
       apiEndpoint: String(values.apiEndpoint ?? "").trim() || undefined,
       apiHost: String(values.apiHost ?? "").trim() || undefined,
