@@ -9,7 +9,8 @@ mod webhook;
 
 pub use config::VolcengineRtcProviderConfig;
 pub use open_api::{
-    VolcengineRtcOpenApiExecutor, VolcengineRtcOpenApiRequest, VolcengineRtcOpenApiResponse,
+    HttpVolcengineRtcOpenApiExecutor, VolcengineRtcOpenApiExecutor, VolcengineRtcOpenApiRequest,
+    VolcengineRtcOpenApiResponse,
 };
 pub use plugin::VolcengineRtcProviderPluginFactory;
 pub use plugin::create_volcengine_rtc_provider_plugin_factory;

@@ -1,4 +1,7 @@
-use sdkwork_communication_rtc_service::{RtcContractError, RtcProviderQueryRequest};
+use sdkwork_communication_rtc_service::{
+    RtcContractError, RtcOpenApiHttpRequest, RtcProviderQueryRequest,
+    execute_rtc_open_api_http_request,
+};
 use serde_json::{Map, Value as JsonValue, json};
 
 pub use sdkwork_open_agora::rtc_open_api::AgoraRtcOpenApiRequest;
@@ -19,6 +22,31 @@ pub trait AgoraRtcOpenApiExecutor: Send + Sync {
         &self,
         request: &AgoraRtcOpenApiRequest,
     ) -> Result<AgoraRtcOpenApiResponse, RtcContractError>;
+}
+
+/// Default executor backed by the shared bounded HTTP transport.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct HttpAgoraRtcOpenApiExecutor;
+
+impl AgoraRtcOpenApiExecutor for HttpAgoraRtcOpenApiExecutor {
+    fn execute(
+        &self,
+        request: &AgoraRtcOpenApiRequest,
+    ) -> Result<AgoraRtcOpenApiResponse, RtcContractError> {
+        let response = execute_rtc_open_api_http_request(RtcOpenApiHttpRequest {
+            provider: "agora",
+            method: &request.method,
+            endpoint: &request.endpoint,
+            path: None,
+            headers: &request.headers,
+            query: &request.query,
+            body: &request.body,
+        })?;
+        Ok(AgoraRtcOpenApiResponse {
+            status_code: response.status_code,
+            body: response.body,
+        })
+    }
 }
 
 pub fn build_agora_request(

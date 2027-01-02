@@ -1,4 +1,7 @@
-use sdkwork_communication_rtc_service::{RtcContractError, RtcProviderQueryRequest};
+use sdkwork_communication_rtc_service::{
+    RtcContractError, RtcOpenApiHttpRequest, RtcProviderQueryRequest,
+    execute_rtc_open_api_http_request,
+};
 use serde_json::{Map, Value as JsonValue, json};
 
 pub use sdkwork_open_aliyun::rtc_open_api::AliyunRtcOpenApiRequest;
@@ -21,6 +24,31 @@ pub trait AliyunRtcOpenApiExecutor: Send + Sync {
         &self,
         request: &AliyunRtcOpenApiRequest,
     ) -> Result<AliyunRtcOpenApiResponse, RtcContractError>;
+}
+
+/// Default executor backed by the shared bounded HTTP transport.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct HttpAliyunRtcOpenApiExecutor;
+
+impl AliyunRtcOpenApiExecutor for HttpAliyunRtcOpenApiExecutor {
+    fn execute(
+        &self,
+        request: &AliyunRtcOpenApiRequest,
+    ) -> Result<AliyunRtcOpenApiResponse, RtcContractError> {
+        let response = execute_rtc_open_api_http_request(RtcOpenApiHttpRequest {
+            provider: "aliyun",
+            method: &request.method,
+            endpoint: &request.endpoint,
+            path: None,
+            headers: &request.headers,
+            query: &request.query,
+            body: &request.body,
+        })?;
+        Ok(AliyunRtcOpenApiResponse {
+            status_code: response.status_code,
+            body: response.body,
+        })
+    }
 }
 
 pub fn build_aliyun_request(

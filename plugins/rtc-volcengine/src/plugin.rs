@@ -6,7 +6,7 @@ use sdkwork_communication_rtc_service::{
 };
 
 use crate::config::VolcengineRtcProviderConfig;
-use crate::open_api::VolcengineRtcOpenApiExecutor;
+use crate::open_api::{HttpVolcengineRtcOpenApiExecutor, VolcengineRtcOpenApiExecutor};
 use crate::provider::VolcengineRtcProvider;
 
 #[derive(Clone, Default)]
@@ -20,7 +20,7 @@ impl VolcengineRtcProviderPluginFactory {
     pub fn new(config: VolcengineRtcProviderConfig) -> Self {
         Self {
             config,
-            open_api_executor: None,
+            open_api_executor: Some(Arc::new(HttpVolcengineRtcOpenApiExecutor)),
             recording_importer: None,
         }
     }

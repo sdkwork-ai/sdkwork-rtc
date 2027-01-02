@@ -1,5 +1,6 @@
 use sdkwork_communication_rtc_service::{
-    RtcContractError, RtcProviderQueryKind, RtcProviderQueryRequest,
+    RtcContractError, RtcOpenApiHttpRequest, RtcProviderQueryKind, RtcProviderQueryRequest,
+    execute_rtc_open_api_http_request,
 };
 pub use sdkwork_open_volcengine::rtc_open_api::VolcengineRtcOpenApiRequest;
 use sdkwork_open_volcengine::rtc_open_api::{
@@ -22,6 +23,31 @@ pub trait VolcengineRtcOpenApiExecutor: Send + Sync {
         &self,
         request: &VolcengineRtcOpenApiRequest,
     ) -> Result<VolcengineRtcOpenApiResponse, RtcContractError>;
+}
+
+/// Default executor backed by the shared bounded HTTP transport.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct HttpVolcengineRtcOpenApiExecutor;
+
+impl VolcengineRtcOpenApiExecutor for HttpVolcengineRtcOpenApiExecutor {
+    fn execute(
+        &self,
+        request: &VolcengineRtcOpenApiRequest,
+    ) -> Result<VolcengineRtcOpenApiResponse, RtcContractError> {
+        let response = execute_rtc_open_api_http_request(RtcOpenApiHttpRequest {
+            provider: "volcengine",
+            method: &request.method,
+            endpoint: &request.endpoint,
+            path: Some(&request.path),
+            headers: &request.headers,
+            query: &request.query,
+            body: &request.body,
+        })?;
+        Ok(VolcengineRtcOpenApiResponse {
+            status_code: response.status_code,
+            body: response.body,
+        })
+    }
 }
 
 pub fn volcengine_action(query_kind: RtcProviderQueryKind) -> &'static str {

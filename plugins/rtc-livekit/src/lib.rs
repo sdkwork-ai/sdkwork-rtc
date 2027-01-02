@@ -9,7 +9,8 @@ mod webhook;
 
 pub use config::LivekitRtcProviderConfig;
 pub use open_api::{
-    LivekitRtcOpenApiExecutor, LivekitRtcOpenApiRequest, LivekitRtcOpenApiResponse,
+    HttpLivekitRtcOpenApiExecutor, LivekitRtcOpenApiExecutor, LivekitRtcOpenApiRequest,
+    LivekitRtcOpenApiResponse,
 };
 pub use plugin::LivekitRtcProviderPluginFactory;
 pub use plugin::create_livekit_rtc_provider_plugin_factory;

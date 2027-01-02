@@ -6,7 +6,7 @@ use sdkwork_communication_rtc_service::{
 };
 
 use crate::config::AgoraRtcProviderConfig;
-use crate::open_api::AgoraRtcOpenApiExecutor;
+use crate::open_api::{AgoraRtcOpenApiExecutor, HttpAgoraRtcOpenApiExecutor};
 use crate::provider::AgoraRtcProvider;
 
 #[derive(Clone, Default)]
@@ -20,7 +20,7 @@ impl AgoraRtcProviderPluginFactory {
     pub fn new(config: AgoraRtcProviderConfig) -> Self {
         Self {
             config,
-            open_api_executor: None,
+            open_api_executor: Some(Arc::new(HttpAgoraRtcOpenApiExecutor)),
             recording_importer: None,
         }
     }

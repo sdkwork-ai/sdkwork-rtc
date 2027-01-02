@@ -1,5 +1,6 @@
 use sdkwork_communication_rtc_service::{
-    RtcContractError, RtcProviderQueryKind, RtcProviderQueryRequest,
+    RtcContractError, RtcOpenApiHttpRequest, RtcProviderQueryKind, RtcProviderQueryRequest,
+    execute_rtc_open_api_http_request,
 };
 use sdkwork_open_tencentcloud::TencentCloudCredentials;
 pub use sdkwork_open_tencentcloud::rtc_open_api::TencentRtcOpenApiRequest;
@@ -23,6 +24,31 @@ pub trait TencentRtcOpenApiExecutor: Send + Sync {
         &self,
         request: &TencentRtcOpenApiRequest,
     ) -> Result<TencentRtcOpenApiResponse, RtcContractError>;
+}
+
+/// Default executor backed by the shared bounded HTTP transport.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct HttpTencentRtcOpenApiExecutor;
+
+impl TencentRtcOpenApiExecutor for HttpTencentRtcOpenApiExecutor {
+    fn execute(
+        &self,
+        request: &TencentRtcOpenApiRequest,
+    ) -> Result<TencentRtcOpenApiResponse, RtcContractError> {
+        let response = execute_rtc_open_api_http_request(RtcOpenApiHttpRequest {
+            provider: "tencent",
+            method: &request.method,
+            endpoint: &request.endpoint,
+            path: Some(&request.path),
+            headers: &request.headers,
+            query: &[],
+            body: &request.body,
+        })?;
+        Ok(TencentRtcOpenApiResponse {
+            status_code: response.status_code,
+            body: response.body,
+        })
+    }
 }
 
 pub fn tencent_action(query_kind: RtcProviderQueryKind) -> &'static str {

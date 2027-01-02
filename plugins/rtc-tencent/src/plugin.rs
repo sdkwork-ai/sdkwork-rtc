@@ -6,7 +6,7 @@ use sdkwork_communication_rtc_service::{
 };
 
 use crate::config::TencentRtcProviderConfig;
-use crate::open_api::TencentRtcOpenApiExecutor;
+use crate::open_api::{HttpTencentRtcOpenApiExecutor, TencentRtcOpenApiExecutor};
 use crate::provider::TencentRtcProvider;
 
 #[derive(Clone, Default)]
@@ -20,7 +20,7 @@ impl TencentRtcProviderPluginFactory {
     pub fn new(config: TencentRtcProviderConfig) -> Self {
         Self {
             config,
-            open_api_executor: None,
+            open_api_executor: Some(Arc::new(HttpTencentRtcOpenApiExecutor)),
             recording_importer: None,
         }
     }

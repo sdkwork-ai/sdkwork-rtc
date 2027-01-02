@@ -12,5 +12,6 @@ workspace = true
 sdkwork-open-core.workspace = true
 sdkwork-open-livekit.workspace = true
 sdkwork-utils-rust.workspace = true
+reqwest.workspace = true
 serde.workspace = true
 serde_json.workspace = true

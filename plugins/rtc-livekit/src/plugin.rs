@@ -6,7 +6,7 @@ use sdkwork_communication_rtc_service::{
 };
 
 use crate::config::LivekitRtcProviderConfig;
-use crate::open_api::LivekitRtcOpenApiExecutor;
+use crate::open_api::{HttpLivekitRtcOpenApiExecutor, LivekitRtcOpenApiExecutor};
 use crate::provider::LivekitRtcProvider;
 
 #[derive(Clone, Default)]
@@ -20,7 +20,7 @@ impl LivekitRtcProviderPluginFactory {
     pub fn new(config: LivekitRtcProviderConfig) -> Self {
         Self {
             config,
-            open_api_executor: None,
+            open_api_executor: Some(Arc::new(HttpLivekitRtcOpenApiExecutor)),
             recording_importer: None,
         }
     }

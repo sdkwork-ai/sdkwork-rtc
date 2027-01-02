@@ -2452,6 +2452,7 @@ dependencies = [
 name = "sdkwork-communication-rtc-service"
 version = "0.1.0"
 dependencies = [
+ "reqwest",
  "sdkwork-open-core",
  "sdkwork-open-livekit",
  "sdkwork-utils-rust",

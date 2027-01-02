@@ -10,7 +10,8 @@ mod webhook;
 
 pub use config::TencentRtcProviderConfig;
 pub use open_api::{
-    TencentRtcOpenApiExecutor, TencentRtcOpenApiRequest, TencentRtcOpenApiResponse,
+    HttpTencentRtcOpenApiExecutor, TencentRtcOpenApiExecutor, TencentRtcOpenApiRequest,
+    TencentRtcOpenApiResponse,
 };
 pub use plugin::TencentRtcProviderPluginFactory;
 pub use plugin::create_tencent_rtc_provider_plugin_factory;

@@ -6,7 +6,7 @@ use sdkwork_communication_rtc_service::{
 };
 
 use crate::config::AliyunRtcProviderConfig;
-use crate::open_api::AliyunRtcOpenApiExecutor;
+use crate::open_api::{AliyunRtcOpenApiExecutor, HttpAliyunRtcOpenApiExecutor};
 use crate::provider::AliyunRtcProvider;
 
 #[derive(Clone, Default)]
@@ -20,7 +20,7 @@ impl AliyunRtcProviderPluginFactory {
     pub fn new(config: AliyunRtcProviderConfig) -> Self {
         Self {
             config,
-            open_api_executor: None,
+            open_api_executor: Some(Arc::new(HttpAliyunRtcOpenApiExecutor)),
             recording_importer: None,
         }
     }
