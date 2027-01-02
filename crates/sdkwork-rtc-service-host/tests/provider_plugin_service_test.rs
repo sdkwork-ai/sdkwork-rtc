@@ -2873,6 +2873,148 @@ async fn product_service_hydrates_scope_catalog_before_admin_mutations() {
 }
 
 #[tokio::test]
+async fn product_service_preserves_credential_secret_metadata_when_secret_fields_are_blank() {
+    let _env_lock = reconcile_env_lock();
+    let master_env = "SDKWORK_RTC_PROVIDER_CREDENTIAL_MASTER_SECRET";
+    let previous_master = std::env::var(master_env).ok();
+    unsafe {
+        std::env::set_var(master_env, "rtc-provider-secret-update-master");
+    }
+
+    let result = async {
+        let registry = RtcProviderPluginRegistry::new()
+            .with_provider(Arc::new(FakeProvider::new("volcengine", true)))
+            .expect("volcengine provider should register");
+        let service = test_rtc_service(registry);
+        let account = service
+            .create_provider_account(
+                "971".into(),
+                Some("972".into()),
+                "973".into(),
+                provider_account_command("volcengine"),
+            )
+            .await
+            .expect("provider account should create");
+        let application = service
+            .create_provider_application(
+                "971".into(),
+                Some("972".into()),
+                "973".into(),
+                account.id,
+                provider_application_command("volcengine", "volcengine_app_id"),
+            )
+            .await
+            .expect("provider application should create");
+        let mut create_command =
+            provider_credential_command(RtcProviderCredentialRole::OpenApiSigning, "open-api");
+        create_command.credential_kind = Some("access_key_pair".into());
+        create_command.credential_ref = "secret://rtc/volcengine/access-key-id".into();
+        create_command.credential_secret = Some("AKID-ONE".into());
+        create_command.credential_fingerprint = Some("SECONDARY-ONE".into());
+        create_command.secret_version = Some("v1".into());
+        create_command.valid_from = Some("2026-01-01T00:00:00.000Z".into());
+        create_command.expires_at = Some("2028-01-01T00:00:00.000Z".into());
+        let created = service
+            .create_provider_credential(
+                "971".into(),
+                Some("972".into()),
+                "973".into(),
+                application.id.clone(),
+                create_command,
+            )
+            .await
+            .expect("paired provider credential should create");
+        let original_fingerprint = created
+            .credential_fingerprint
+            .clone()
+            .expect("sealed fingerprint should be present");
+        assert_ne!(original_fingerprint, "AKID-ONE");
+        assert_ne!(original_fingerprint, "SECONDARY-ONE");
+
+        let update_command = RtcProviderCredentialCommand {
+            credential_role: RtcProviderCredentialRole::OpenApiSigning,
+            credential_kind: None,
+            credential_label: created.credential_label.clone(),
+            credential_ref: created.credential_ref.clone(),
+            credential_fingerprint: None,
+            secret_version: None,
+            credential_secret: None,
+            status: None,
+            valid_from: None,
+            expires_at: None,
+            rotation_due_at: None,
+        };
+        let updated = service
+            .update_provider_credential(
+                "971".into(),
+                Some("972".into()),
+                "973".into(),
+                created.id.clone(),
+                update_command,
+            )
+            .await
+            .expect("blank secret update should preserve existing secret metadata");
+        assert_eq!(updated.credential_fingerprint, created.credential_fingerprint);
+        assert_eq!(updated.credential_kind, created.credential_kind);
+        assert_eq!(updated.secret_version, created.secret_version);
+        assert_eq!(updated.valid_from, created.valid_from);
+        assert_eq!(updated.expires_at, created.expires_at);
+        assert_eq!(updated.rotated_at, None);
+        assert!(updated.secret_configured);
+        assert_eq!(
+            service
+                .secret_store()
+                .resolve_secret_scoped(
+                    "971",
+                    "972",
+                    "secret://rtc/volcengine/access-key-id",
+                )
+                .expect("sealed primary secret should remain active"),
+            "AKID-ONE"
+        );
+
+        let rejected = service
+            .update_provider_credential(
+                "971".into(),
+                Some("972".into()),
+                "973".into(),
+                created.id.clone(),
+                RtcProviderCredentialCommand {
+                    credential_role: RtcProviderCredentialRole::OpenApiSigning,
+                    credential_kind: Some("access_key_pair".into()),
+                    credential_label: created.credential_label.clone(),
+                    credential_ref: created.credential_ref.clone(),
+                    credential_fingerprint: Some("RAW-SECONDARY".into()),
+                    secret_version: None,
+                    credential_secret: None,
+                    status: None,
+                    valid_from: None,
+                    expires_at: None,
+                    rotation_due_at: None,
+                },
+            )
+            .await;
+        assert!(
+            matches!(rejected, Err(RtcBackendApiError::BadRequest(message)) if message.contains("credentialSecret")),
+            "paired secret updates must never store a raw secondary secret without a primary secret"
+        );
+        let stored = service
+            .retrieve_provider_credential("971".into(), Some("972".into()), created.id)
+            .await
+            .expect("credential should retrieve");
+        assert_eq!(stored.credential_fingerprint, created.credential_fingerprint);
+        assert!(!serde_json::to_string(&stored).expect("credential json").contains("RAW-SECONDARY"));
+    }
+    .await;
+
+    match previous_master {
+        Some(value) => unsafe { std::env::set_var(master_env, value) },
+        None => unsafe { std::env::remove_var(master_env) },
+    }
+    result
+}
+
+#[tokio::test]
 async fn product_service_rejects_provider_profile_identity_changes() {
     let registry = RtcProviderPluginRegistry::new()
         .with_provider(Arc::new(FakeProvider::new("acme", true)))

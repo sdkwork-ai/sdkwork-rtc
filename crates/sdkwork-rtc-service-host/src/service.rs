@@ -2626,7 +2626,7 @@ impl RtcProductService {
             .await
             .map_err(backend_error_from_product)?;
         let now = utc_now_rfc3339_millis();
-        let (credential, application, secret_fields) = {
+        let (credential, application, secret_fields, previous_credential_ref) = {
             let mut state = self.state.lock().expect("rtc product state lock");
             let organization_id = organization_id.unwrap_or_else(|| "0".to_string());
             let (application_id, is_update) =
@@ -2706,37 +2706,6 @@ impl RtcProductService {
                     conflicting_credential.id
                 )));
             }
-            let secondary_ref =
-                provider_credential_secondary_ref(&application.provider, &request.credential_role);
-            let secondary_secret = if secondary_ref.is_some() && credential_secret.is_some() {
-                secondary_secret_input.clone()
-            } else {
-                None
-            };
-            if secondary_ref.is_some() && credential_secret.is_some() && secondary_secret.is_none()
-            {
-                return Err(RtcBackendApiError::BadRequest(
-                    "RTC provider credential role requires both credentialSecret and the paired secret field".to_string(),
-                ));
-            }
-            let sealed_secret = seal_provider_credential_material(
-                credential_ref.as_str(),
-                secondary_ref.as_deref(),
-                credential_secret.as_deref(),
-                secondary_secret.as_deref(),
-            )
-            .map_err(|error| {
-                RtcBackendApiError::Unavailable(format!(
-                    "RTC provider credential secret cannot be stored: {error}"
-                ))
-            })?;
-            let secret_fields = sealed_secret.fields.clone();
-            let credential_fingerprint = sealed_secret
-                .fingerprint
-                .clone()
-                .or_else(|| credential_fingerprint_input.clone());
-            let credential_kind = normalized_optional_string(request.credential_kind.as_deref());
-            let secret_version = normalized_optional_string(request.secret_version.as_deref());
             let existing_credential = state.provider_credentials.get(id.as_str()).cloned();
             if let Some(existing_credential) = existing_credential.as_ref()
                 && (existing_credential.credential_role != request.credential_role
@@ -2756,6 +2725,95 @@ impl RtcProductService {
                     existing_credential.id
                 )));
             }
+            let secondary_ref =
+                provider_credential_secondary_ref(&application.provider, &request.credential_role);
+            let secondary_secret = if secondary_ref.is_some() && credential_secret.is_some() {
+                secondary_secret_input.clone()
+            } else {
+                None
+            };
+            if secondary_ref.is_some() && credential_secret.is_some() && secondary_secret.is_none()
+            {
+                return Err(RtcBackendApiError::BadRequest(
+                    "RTC provider credential role requires both credentialSecret and the paired secret field".to_string(),
+                ));
+            }
+            if secondary_ref.is_some()
+                && credential_secret.is_none()
+                && secondary_secret_input
+                    .as_deref()
+                    .is_some_and(|value| ensure_secret_reference("fingerprint", value).is_err())
+            {
+                return Err(RtcBackendApiError::BadRequest(
+                    "RTC provider credential role requires credentialSecret when the paired secret field is provided".to_string(),
+                ));
+            }
+            let sealed_secret = seal_provider_credential_material(
+                credential_ref.as_str(),
+                secondary_ref.as_deref(),
+                credential_secret.as_deref(),
+                secondary_secret.as_deref(),
+            )
+            .map_err(|error| {
+                RtcBackendApiError::Unavailable(format!(
+                    "RTC provider credential secret cannot be stored: {error}"
+                ))
+            })?;
+            let secret_fields = sealed_secret.fields.clone();
+            let credential_fingerprint = sealed_secret.fingerprint.clone().or_else(|| {
+                if secondary_ref.is_some() {
+                    existing_credential
+                        .as_ref()
+                        .and_then(|credential| credential.credential_fingerprint.clone())
+                        .or_else(|| {
+                            credential_fingerprint_input
+                                .as_deref()
+                                .filter(|value| {
+                                    ensure_secret_reference("fingerprint", value).is_ok()
+                                })
+                                .map(str::to_owned)
+                        })
+                } else {
+                    credential_fingerprint_input.clone().or_else(|| {
+                        existing_credential
+                            .as_ref()
+                            .and_then(|credential| credential.credential_fingerprint.clone())
+                    })
+                }
+            });
+            let credential_kind = normalized_optional_string(request.credential_kind.as_deref())
+                .or_else(|| {
+                    existing_credential
+                        .as_ref()
+                        .and_then(|credential| credential.credential_kind.clone())
+                });
+            let secret_version = normalized_optional_string(request.secret_version.as_deref())
+                .or_else(|| {
+                    existing_credential
+                        .as_ref()
+                        .and_then(|credential| credential.secret_version.clone())
+                });
+            let existing_status = existing_credential
+                .as_ref()
+                .map(|credential| credential.status.clone());
+            let valid_from = request.valid_from.or_else(|| {
+                existing_credential
+                    .as_ref()
+                    .and_then(|credential| credential.valid_from.clone())
+            });
+            let expires_at = request.expires_at.or_else(|| {
+                existing_credential
+                    .as_ref()
+                    .and_then(|credential| credential.expires_at.clone())
+            });
+            let rotation_due_at = request.rotation_due_at.or_else(|| {
+                existing_credential
+                    .as_ref()
+                    .and_then(|credential| credential.rotation_due_at.clone())
+            });
+            let previous_credential_ref = existing_credential
+                .as_ref()
+                .map(|credential| credential.credential_ref.clone());
             let created_by = existing_credential
                 .as_ref()
                 .and_then(|credential| credential.created_by.clone())
@@ -2821,10 +2879,11 @@ impl RtcProductService {
                 secret_algorithm,
                 status: request
                     .status
+                    .or(existing_status)
                     .unwrap_or(RtcProviderCredentialStatus::Active),
-                valid_from: request.valid_from,
-                expires_at: request.expires_at,
-                rotation_due_at: request.rotation_due_at,
+                valid_from,
+                expires_at,
+                rotation_due_at,
                 rotated_at,
                 revoked_at: None,
                 last_verified_at: None,
@@ -2857,7 +2916,12 @@ impl RtcProductService {
                 refreshed_application.id.clone(),
                 refreshed_application.clone(),
             );
-            (credential, refreshed_application, secret_fields)
+            (
+                credential,
+                refreshed_application,
+                secret_fields,
+                previous_credential_ref,
+            )
         };
         self.persist_changes(RtcPersistenceChangeSet {
             provider_applications: vec![application],
@@ -2873,6 +2937,27 @@ impl RtcProductService {
                 secret_ref.as_str(),
                 secret.as_str(),
             );
+        }
+        if let Some(previous_ref) = previous_credential_ref
+            .as_deref()
+            .filter(|previous_ref| *previous_ref != credential.credential_ref.as_str())
+        {
+            let still_used = {
+                let state = self.state.lock().expect("rtc product state lock");
+                state.provider_credentials.values().any(|candidate| {
+                    candidate.is_active()
+                        && candidate.tenant_id == credential.tenant_id
+                        && candidate.organization_id == credential.organization_id
+                        && candidate.credential_ref == previous_ref
+                })
+            };
+            if !still_used {
+                self.secret_store.remove_scoped(
+                    credential.tenant_id.as_str(),
+                    credential.organization_id.as_str(),
+                    previous_ref,
+                );
+            }
         }
         Ok(credential)
     }
