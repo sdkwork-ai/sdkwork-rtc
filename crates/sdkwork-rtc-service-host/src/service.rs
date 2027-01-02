@@ -9527,21 +9527,24 @@ fn provider_runtime_overrides(
         .as_deref()
         .and_then(|application_id| state.provider_applications.get(application_id))
         .filter(|application| application.deleted_at.is_none());
-    let access_endpoint = non_empty_optional(profile.endpoint.as_deref()).or_else(|| {
-        application
-            .and_then(|application| non_empty_optional(application.access_endpoint.as_deref()))
+    let access_endpoint = normalized_optional_string(profile.endpoint.as_deref()).or_else(|| {
+        application.and_then(|application| {
+            normalized_optional_string(application.access_endpoint.as_deref())
+        })
     });
-    let region = non_empty_optional(profile.region.as_deref()).or_else(|| {
-        application.and_then(|application| non_empty_optional(application.region.as_deref()))
+    let region = normalized_optional_string(profile.region.as_deref()).or_else(|| {
+        application
+            .and_then(|application| normalized_optional_string(application.region.as_deref()))
     });
     RtcParticipantCredentialContext {
         access_endpoint,
-        api_endpoint: application
-            .and_then(|application| non_empty_optional(application.api_endpoint.as_deref())),
+        api_endpoint: application.and_then(|application| {
+            normalized_optional_string(application.api_endpoint.as_deref())
+        }),
         api_host: application
-            .and_then(|application| non_empty_optional(application.api_host.as_deref())),
+            .and_then(|application| normalized_optional_string(application.api_host.as_deref())),
         api_version: application
-            .and_then(|application| non_empty_optional(application.api_version.as_deref())),
+            .and_then(|application| normalized_optional_string(application.api_version.as_deref())),
         region,
         ..RtcParticipantCredentialContext::default()
     }

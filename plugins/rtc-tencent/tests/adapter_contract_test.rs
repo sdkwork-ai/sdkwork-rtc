@@ -775,7 +775,10 @@ fn test_tencent_active_query_uses_profile_credential_context() {
         sent.headers
     );
     assert!(
-        authorization.contains("/ap-profile/tc3_request"),
-        "active query must sign with the profile region: {authorization}"
+        sent.headers
+            .iter()
+            .any(|(key, value)| key == "X-TC-Region" && value == "ap-profile"),
+        "active query must use the profile region: {:?}",
+        sent.headers
     );
 }
