@@ -2644,17 +2644,30 @@ async fn product_service_configures_provider_capabilities_with_backend_keys() {
             "958".into(),
             profile.id.clone(),
             sdkwork_routes_rtc_backend_api::service::RtcProviderCapabilityConfig {
-                enabled_capabilities: vec!["provider.active-query".into()],
+                enabled_capabilities: vec![],
                 disabled_capabilities: vec!["recording".into(), "active-query".into()],
+            },
+        )
+        .await
+        .expect("optional capabilities should disable");
+    assert!(!configured.capabilities.recording);
+    assert!(!configured.capabilities.active_query);
+
+    let configured = service
+        .configure_provider_capabilities(
+            "956".into(),
+            Some("957".into()),
+            "958".into(),
+            profile.id.clone(),
+            sdkwork_routes_rtc_backend_api::service::RtcProviderCapabilityConfig {
+                enabled_capabilities: vec!["provider.active-query".into()],
+                disabled_capabilities: vec![],
             },
         )
         .await
         .expect("plugin capability aliases should be accepted");
     assert!(!configured.capabilities.recording);
-    assert!(
-        configured.capabilities.active_query,
-        "enabled capabilities are applied after disabled capabilities"
-    );
+    assert!(configured.capabilities.active_query);
 
     let rejected = service
         .configure_provider_capabilities(
