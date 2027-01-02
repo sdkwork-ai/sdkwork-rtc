@@ -2,11 +2,6 @@ import { Suspense, lazy, useEffect, useMemo, useState, type ReactNode } from "re
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import type { SdkworkIamAuthRoutesProps } from "@sdkwork/auth-pc-react";
 
-const SdkworkIamAuthRoutes = lazy(() =>
-  import("@sdkwork/auth-pc-react").then((module) => ({
-    default: module.SdkworkIamAuthRoutes,
-  })),
-);
 import {
   isRtcIamSessionAuthenticated,
   readRtcIamSessionTokens,
@@ -14,12 +9,22 @@ import {
   type RtcIamSession,
 } from "@sdkwork/rtc-pc-core";
 
-import { getRtcIamRuntimeForAuth } from "./bootstrap/rtcAppAuthRuntime";
+import { loadRtcIamRuntime, getRtcIamRuntimeForAuth } from "./bootstrap/runtime";
 import {
   resolveRtcAuthAppearance,
   resolveRtcAuthLocale,
   resolveRtcAuthRuntimeConfig,
 } from "./bootstrap/rtcAuthConfig";
+
+const SdkworkIamAuthRoutes = lazy(async () => {
+  const [, module] = await Promise.all([
+    loadRtcIamRuntime(),
+    import("@sdkwork/auth-pc-react"),
+  ]);
+  return {
+    default: module.SdkworkIamAuthRoutes,
+  };
+});
 
 const AUTH_BASE_PATH = "/auth";
 export const RTC_APP_HOME_PATH = "/rtc/media-sessions";
@@ -76,6 +81,17 @@ export function AppAuthGate({ children, homePath = RTC_APP_HOME_PATH }: AppAuthG
     window.addEventListener(RTC_IAM_SESSION_CHANGED_EVENT, handleSessionChanged);
     return () => window.removeEventListener(RTC_IAM_SESSION_CHANGED_EVENT, handleSessionChanged);
   }, []);
+
+  useEffect(() => {
+    if (!isAuthenticated || isAuthPath || typeof window === "undefined") {
+      return;
+    }
+    // Deferred after first paint: wire the IAM session-auth boundary without
+    // putting the IAM runtime graph on the initial route's critical path.
+    void loadRtcIamRuntime().catch((error: unknown) => {
+      console.error("Failed to initialize RTC IAM runtime", error);
+    });
+  }, [isAuthenticated, isAuthPath]);
 
   useEffect(() => {
     if (isAuthenticated || isAuthPath) {
