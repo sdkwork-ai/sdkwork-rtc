@@ -320,6 +320,16 @@ pub trait RtcPersistencePort: Send + Sync {
         Box::pin(async { Ok(None) })
     }
 
+    /// Resolves the owning tenant scope of a room by id so provider webhook
+    /// ingress carrying only the provider room/channel name can hydrate the
+    /// persisted scope after a process restart.
+    fn find_room_scope_by_id<'a>(
+        &'a self,
+        _room_id: &'a str,
+    ) -> RtcPersistenceFuture<'a, Option<RtcTenantOrganizationScope>> {
+        Box::pin(async { Ok(None) })
+    }
+
     fn get_provider_route<'a>(
         &'a self,
         tenant_id: &'a str,

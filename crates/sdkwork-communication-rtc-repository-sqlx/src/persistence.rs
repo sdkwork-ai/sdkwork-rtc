@@ -40,6 +40,31 @@ use crate::{
     },
 };
 
+async fn postgres_scope_by_id(
+    pool: &PgPool,
+    sql: &'static str,
+    id: &str,
+) -> RtcPersistenceResult<Option<RtcTenantOrganizationScope>> {
+    let row = sqlx::query(sql)
+        .bind(id)
+        .fetch_optional(pool)
+        .await
+        .map_err(|error| RtcPersistenceError::Unavailable(error.to_string()))?;
+    let Some(row) = row else {
+        return Ok(None);
+    };
+    let tenant_id: i64 = row
+        .try_get("tenant_id")
+        .map_err(|error| RtcPersistenceError::Unavailable(error.to_string()))?;
+    let organization_id: i64 = row
+        .try_get("organization_id")
+        .map_err(|error| RtcPersistenceError::Unavailable(error.to_string()))?;
+    Ok(Some(RtcTenantOrganizationScope {
+        tenant_id: tenant_id.to_string(),
+        organization_id: organization_id.to_string(),
+    }))
+}
+
 #[derive(Clone, Debug)]
 pub struct RtcPostgresPersistencePort {
     pool: PgPool,
@@ -817,24 +842,23 @@ impl RtcPersistencePort for RtcPostgresPersistencePort {
                   AND deleted_at IS NULL
                 LIMIT 1
             "#;
-            let row = sqlx::query(SQL)
-                .bind(media_session_id)
-                .fetch_optional(&self.pool)
-                .await
-                .map_err(|error| RtcPersistenceError::Unavailable(error.to_string()))?;
-            let Some(row) = row else {
-                return Ok(None);
-            };
-            let tenant_id: i64 = row
-                .try_get("tenant_id")
-                .map_err(|error| RtcPersistenceError::Unavailable(error.to_string()))?;
-            let organization_id: i64 = row
-                .try_get("organization_id")
-                .map_err(|error| RtcPersistenceError::Unavailable(error.to_string()))?;
-            Ok(Some(RtcTenantOrganizationScope {
-                tenant_id: tenant_id.to_string(),
-                organization_id: organization_id.to_string(),
-            }))
+            postgres_scope_by_id(&self.pool, SQL, media_session_id).await
+        })
+    }
+
+    fn find_room_scope_by_id<'a>(
+        &'a self,
+        room_id: &'a str,
+    ) -> RtcPersistenceFuture<'a, Option<RtcTenantOrganizationScope>> {
+        Box::pin(async move {
+            const SQL: &str = r#"
+                SELECT tenant_id, organization_id
+                FROM rtc_room
+                WHERE uuid = $1
+                  AND deleted_at IS NULL
+                LIMIT 1
+            "#;
+            postgres_scope_by_id(&self.pool, SQL, room_id).await
         })
     }
 

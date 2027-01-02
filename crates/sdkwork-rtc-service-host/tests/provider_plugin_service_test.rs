@@ -2908,9 +2908,19 @@ async fn product_service_hydrates_non_default_scope_for_provider_webhook_after_r
                 .with_provider(Arc::new(FakeProvider::new("acme", true)))
                 .expect("acme provider should register")
         };
-        let writer = test_rtc_service(registry())
-            .with_persistence(persistence.clone())
-            .seed_default_room("965", "966", "967");
+        let writer = test_rtc_service(registry()).with_persistence(persistence.clone());
+        let room = RtcBackendApiService::create_room(
+            &writer,
+            "965".into(),
+            Some("966".into()),
+            "967".into(),
+            sdkwork_routes_rtc_backend_api::service::RtcCreateRoomCommand {
+                title: "Webhook restart room".into(),
+                room_id: Some("room-restart-965".into()),
+            },
+        )
+        .await
+        .expect("persisted room should create");
         let account = writer
             .create_provider_account(
                 "965".into(),
@@ -2962,7 +2972,7 @@ async fn product_service_hydrates_non_default_scope_for_provider_webhook_after_r
                 Some("966".into()),
                 "967".into(),
                 RtcCreateAppMediaSessionRequest {
-                    room_id: "room-default".into(),
+                    room_id: room.id.clone(),
                     media_mode: RtcMediaSessionMode::Video,
                     provider_profile_id: Some(profile.id.clone()),
                     provider: Some("acme".into()),
@@ -2982,6 +2992,10 @@ async fn product_service_hydrates_non_default_scope_for_provider_webhook_after_r
             .insert(
                 ("965".into(), "966".into()),
                 RtcPersistenceChangeSet {
+                    rooms: batches
+                        .iter()
+                        .flat_map(|batch| batch.rooms.clone())
+                        .collect(),
                     media_sessions: batches
                         .iter()
                         .flat_map(|batch| batch.media_sessions.clone())
@@ -3012,7 +3026,7 @@ async fn product_service_hydrates_non_default_scope_for_provider_webhook_after_r
                 "acme".into(),
                 RtcProviderWebhookIngress::from_wrapped_test_request(
                     RtcProviderWebhookReceiveRequest {
-                        provider_profile_id: Some(profile.id.clone()),
+                        provider_profile_id: None,
                         external_event_id: Some("evt-restart-1".into()),
                         event_type: Some("room_ended".into()),
                         received_at: Some("2026-06-10T00:00:00.000Z".into()),
@@ -3020,15 +3034,14 @@ async fn product_service_hydrates_non_default_scope_for_provider_webhook_after_r
                         payload: serde_json::json!({
                             "eventType": "room_ended",
                             "eventId": "evt-restart-1",
-                            "roomId": "room-default",
-                            "sessionId": session.id,
+                            "roomId": room.id,
                             "recordingId": "recording-965"
                         }),
                     },
                 ),
             )
             .await
-            .expect("webhook must hydrate the persisted non-default scope after restart");
+            .expect("room-only webhook must hydrate the persisted non-default scope after restart");
         assert_eq!(record.tenant_id, "965");
         assert_eq!(record.organization_id, "966");
         assert_eq!(
@@ -5844,6 +5857,24 @@ impl RtcPersistencePort for RecordingPersistence {
                 .map(|session| RtcTenantOrganizationScope {
                     tenant_id: session.tenant_id,
                     organization_id: session.organization_id,
+                }))
+        })
+    }
+
+    fn find_room_scope_by_id<'a>(
+        &'a self,
+        room_id: &'a str,
+    ) -> RtcPersistenceFuture<'a, Option<RtcTenantOrganizationScope>> {
+        Box::pin(async move {
+            Ok(self
+                .batches()
+                .into_iter()
+                .flat_map(|batch| batch.rooms)
+                .filter(|room| room.id == room_id)
+                .last()
+                .map(|room| RtcTenantOrganizationScope {
+                    tenant_id: room.tenant_id,
+                    organization_id: room.organization_id,
                 }))
         })
     }

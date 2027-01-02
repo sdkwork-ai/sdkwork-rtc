@@ -307,13 +307,19 @@ impl RtcProductService {
                 })
             })
             .filter(|value| !value.is_empty());
-        let (profile_missing, session_missing) = {
+        let room_id = event
+            .room_id
+            .as_deref()
+            .map(str::trim)
+            .filter(|value| !value.is_empty());
+        let (profile_missing, session_missing, room_missing) = {
             let state = self.state.lock().expect("rtc product state lock");
             (
                 profile_id.is_some_and(|id| !state.provider_profiles.contains_key(id)),
                 session_id
                     .as_deref()
                     .is_some_and(|id| !state.sessions.contains_key(id)),
+                room_id.is_some_and(|id| !state.rooms.contains_key(id)),
             )
         };
         let mut scopes = Vec::new();
@@ -336,6 +342,17 @@ impl RtcProductService {
             && let Some(scope) = self
                 .persistence
                 .find_media_session_scope_by_id(session_id)
+                .await
+                .map_err(RtcProductError::from)
+                .map_err(backend_error_from_product)?
+        {
+            scopes.push(scope);
+        }
+        if room_missing
+            && let Some(room_id) = room_id
+            && let Some(scope) = self
+                .persistence
+                .find_room_scope_by_id(room_id)
                 .await
                 .map_err(RtcProductError::from)
                 .map_err(backend_error_from_product)?
