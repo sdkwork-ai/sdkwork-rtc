@@ -807,7 +807,7 @@ class _ProviderWizardPageState extends State<_ProviderWizardPage> {
   ];
 
   int _step = 0;
-  String? _credentialError;
+  String? _stepError;
   final Map<String, dynamic> _accountValues = {};
   final Map<String, dynamic> _applicationValues = {};
   final Map<String, dynamic> _profileValues = {};
@@ -816,6 +816,9 @@ class _ProviderWizardPageState extends State<_ProviderWizardPage> {
   @override
   void initState() {
     super.initState();
+    _accountValues.addAll(schemaDefaultValues(widget.schema.accountFields));
+    _applicationValues.addAll(schemaDefaultValues(widget.schema.applicationFields));
+    _profileValues.addAll(schemaDefaultValues(widget.schema.profileFields));
     _credentialValues = {
       for (final role in widget.schema.credentialRoles) role.role: <String, String>{},
     };
@@ -829,11 +832,11 @@ class _ProviderWizardPageState extends State<_ProviderWizardPage> {
         Text('${widget.schema.displayName} Setup (${_steps[_step]})'),
         const SizedBox(height: 8),
         Expanded(child: _buildStepBody()),
-        if (_credentialError != null)
+        if (_stepError != null)
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
             child: Text(
-              _credentialError!,
+              _stepError!,
               style: const TextStyle(color: Colors.red),
             ),
           ),
@@ -842,7 +845,7 @@ class _ProviderWizardPageState extends State<_ProviderWizardPage> {
             if (_step > 0)
               TextButton(
                 onPressed: () => setState(() {
-                  _credentialError = null;
+                  _stepError = null;
                   _step -= 1;
                 }),
                 child: const Text('Back'),
@@ -910,7 +913,7 @@ class _ProviderWizardPageState extends State<_ProviderWizardPage> {
                   onChanged: (value) {
                     setState(() {
                       _credentialValues[role.role]![field.key] = value;
-                      _credentialError = null;
+                      _stepError = null;
                     });
                   },
                   decoration: InputDecoration(
@@ -929,13 +932,43 @@ class _ProviderWizardPageState extends State<_ProviderWizardPage> {
   }
 
   void _next() {
-    if (_step == 2 && !_validateCredentials()) {
+    if (!_validateCurrentStep()) {
       return;
     }
     setState(() {
-      _credentialError = null;
+      _stepError = null;
       _step += 1;
     });
+  }
+
+  bool _validateCurrentStep() {
+    if (_step == 2) {
+      return _validateCredentials();
+    }
+    final fields = switch (_step) {
+      0 => widget.schema.accountFields,
+      1 => widget.schema.applicationFields,
+      3 => widget.schema.profileFields,
+      _ => const <ConfigFieldSchema>[],
+    };
+    final values = _valuesForStep(_step);
+    for (final field in fields) {
+      if (field.hidden) {
+        continue;
+      }
+      if (_step == 3 && field.key == 'providerAppId') {
+        continue;
+      }
+      if (!field.required) {
+        continue;
+      }
+      final value = values[field.key];
+      if (value == null || value.toString().trim().isEmpty) {
+        setState(() => _stepError = '${field.label} is required');
+        return false;
+      }
+    }
+    return true;
   }
 
   bool _validateCredentials() {
@@ -950,7 +983,7 @@ class _ProviderWizardPageState extends State<_ProviderWizardPage> {
         );
       }
     } on ArgumentError catch (error) {
-      setState(() => _credentialError = error.message?.toString() ?? error.toString());
+      setState(() => _stepError = error.message?.toString() ?? error.toString());
       return false;
     }
     return true;
@@ -1027,7 +1060,7 @@ class _ProviderWizardPageState extends State<_ProviderWizardPage> {
 
   void _submit() {
     final providerApplicationId =
-        (_applicationValues['providerApplicationId'] ?? 'default-app-id').toString().trim();
+        (_applicationValues['providerApplicationId'] ?? '').toString().trim();
     final providerApplicationIdKind =
         (_applicationValues['providerApplicationIdKind'] ??
                 _schemaDefault(widget.schema.applicationFields, 'providerApplicationIdKind', 'app_id'))

@@ -1,6 +1,37 @@
 import 'package:flutter/material.dart';
 import '../models/provider_schema.dart';
 
+Map<String, dynamic> schemaDefaultValues(List<ConfigFieldSchema> fields) {
+  final values = <String, dynamic>{};
+  for (final field in fields) {
+    if (field.defaultValue != null) {
+      values[field.key] = field.defaultValue;
+    }
+  }
+  return values;
+}
+
+int? parseSchemaNumberField(ConfigFieldSchema field, String raw) {
+  final trimmed = raw.trim();
+  if (trimmed.isEmpty) {
+    return null;
+  }
+  final parsed = int.tryParse(trimmed);
+  if (parsed == null) {
+    return null;
+  }
+  var value = parsed;
+  final min = field.min;
+  final max = field.max;
+  if (min != null && value < min) {
+    value = min;
+  }
+  if (max != null && value > max) {
+    value = max;
+  }
+  return value;
+}
+
 class ProviderSchemaForm extends StatelessWidget {
   final ProviderConfigSchema schema;
   final Map<String, dynamic> values;
@@ -65,7 +96,14 @@ class ProviderSchemaForm extends StatelessWidget {
             TextFormField(
               initialValue: (values[field.key] ?? field.defaultValue)?.toString() ?? '',
               keyboardType: TextInputType.number,
-              onChanged: (v) => _updateField(field.key, int.tryParse(v) ?? 0),
+              onChanged: (v) {
+                final parsed = parseSchemaNumberField(field, v);
+                if (parsed == null) {
+                  _removeField(field.key);
+                } else {
+                  _updateField(field.key, parsed);
+                }
+              },
               decoration: InputDecoration(
                 border: const OutlineInputBorder(),
                 hintText: field.placeholder,
@@ -89,6 +127,12 @@ class ProviderSchemaForm extends StatelessWidget {
   void _updateField(String key, dynamic value) {
     final updated = Map<String, dynamic>.from(values);
     updated[key] = value;
+    onChanged(updated);
+  }
+
+  void _removeField(String key) {
+    final updated = Map<String, dynamic>.from(values);
+    updated.remove(key);
     onChanged(updated);
   }
 }

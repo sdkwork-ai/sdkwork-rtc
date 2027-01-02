@@ -213,4 +213,34 @@ void main() {
     expect(json['providerApplicationId'], 'application-1');
     expect(json['providerAppId'], 'volc-app-1');
   });
+
+  test('seeds schema defaults and validates numeric credential TTL bounds', () {
+    final fields = [
+      ConfigFieldSchema(
+        key: 'apiVersion',
+        label: 'API Version',
+        type: 'string',
+        defaultValue: '2023-11-01',
+      ),
+      ConfigFieldSchema(
+        key: 'credentialTtlSeconds',
+        label: 'Credential TTL',
+        type: 'number',
+        defaultValue: 3600,
+        min: 300,
+        max: 86400,
+      ),
+    ];
+    final defaults = schemaDefaultValues(fields);
+    expect(defaults['apiVersion'], '2023-11-01');
+    expect(defaults['credentialTtlSeconds'], 3600);
+
+    final ttlField = fields[1];
+    expect(parseSchemaNumberField(ttlField, ''), isNull);
+    expect(parseSchemaNumberField(ttlField, '  '), isNull);
+    expect(parseSchemaNumberField(ttlField, 'not-a-number'), isNull);
+    expect(parseSchemaNumberField(ttlField, '7200'), 7200);
+    expect(parseSchemaNumberField(ttlField, '60'), 300);
+    expect(parseSchemaNumberField(ttlField, '999999'), 86400);
+  });
 }
