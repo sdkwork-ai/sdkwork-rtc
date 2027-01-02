@@ -6,7 +6,7 @@ After=network.target
 Type=simple
 WorkingDirectory=/opt/sdkwork/rtc
 EnvironmentFile=/etc/sdkwork/rtc/server.env
-ExecStart=/opt/sdkwork/rtc/bin/sdkwork-rtc-standalone-gateway
+ExecStart=/opt/sdkwork/rtc/bin/sdkwork-api-rtc-standalone-gateway
 Restart=on-failure
 RestartSec=5
 

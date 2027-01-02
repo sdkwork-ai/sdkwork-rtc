@@ -89,6 +89,10 @@ export function ProviderCredentialForm({ provider, roles, onSubmit, onCancel }: 
     );
   }
 
+  if (!activeRole) {
+    return null;
+  }
+
   return (
     <form className="provider-credential-form" onSubmit={handleSubmit} noValidate>
       <h3>

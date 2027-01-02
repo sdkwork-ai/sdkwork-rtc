@@ -305,7 +305,7 @@ async function copyPackageAssets(stageRoot) {
     ['deployments/templates/server.env.example', 'config/server.env.example'],
     ['etc/examples/rtc-runtime.env.example', 'config/rtc-runtime.env.example'],
     ['etc/topology/cloud.production.env', 'config/cloud.production.env'],
-    ['deployments/systemd/sdkwork-api-rtc-standalone-gateway.service', 'deployments/systemd/sdkwork-api-rtc-standalone-gateway.service'],
+    ['deployments/systemd/sdkwork-rtc-standalone-gateway.service', 'deployments/systemd/sdkwork-rtc-standalone-gateway.service'],
     ['deployments/systemd/sdkwork-rtc-reconcile.service', 'deployments/systemd/sdkwork-rtc-reconcile.service'],
     ['deployments/systemd/sdkwork-rtc-reconcile.timer', 'deployments/systemd/sdkwork-rtc-reconcile.timer'],
   ];

@@ -32,7 +32,7 @@ See `kubernetes/README.md` for cloud production manifests (`rtc-standalone-gatew
 
 ## systemd (standalone appliance)
 
-- `systemd/sdkwork-api-rtc-standalone-gateway.service` — API server unit
+- `systemd/sdkwork-rtc-standalone-gateway.service` — API server unit
 - `systemd/sdkwork-rtc-reconcile.service` + `sdkwork-rtc-reconcile.timer` — periodic reconciliation
 
 ## Docker

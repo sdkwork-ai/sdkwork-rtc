@@ -63,4 +63,11 @@ test("server packaging assets referenced by package-server.mjs exist", () => {
   }
   assert.match(packageServer, /sdkwork-api-rtc-standalone-gateway/u);
   assert.match(packageServer, /sdkwork-rtc-reconcile/u);
+
+  const gatewayUnit = read("deployments/systemd/sdkwork-rtc-standalone-gateway.service");
+  assert.match(gatewayUnit, /ExecStart=\/opt\/sdkwork\/rtc\/bin\/sdkwork-api-rtc-standalone-gateway\b/u);
+  const dockerfile = read("deployments/docker/Dockerfile");
+  assert.match(dockerfile, /cargo build --release -p sdkwork-api-rtc-standalone-gateway\b/u);
+  assert.match(dockerfile, /target\/release\/sdkwork-api-rtc-standalone-gateway\b/u);
+  assert.doesNotMatch(dockerfile, /sdkwork-rtc-standalone-gateway\b/u);
 });

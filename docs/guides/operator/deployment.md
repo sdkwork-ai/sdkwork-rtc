@@ -77,7 +77,7 @@ Manifests: `deployments/kubernetes/cloud/`
 Units: `deployments/systemd/`
 
 1. Install binaries from the server archive to `/opt/sdkwork/rtc/bin/`.
-2. Enable `sdkwork-api-rtc-standalone-gateway.service`.
+2. Enable `sdkwork-rtc-standalone-gateway.service`.
 3. Enable `sdkwork-rtc-reconcile.timer` for periodic reconciliation.
 
 ### Docker / compose

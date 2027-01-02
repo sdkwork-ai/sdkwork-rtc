@@ -12,7 +12,7 @@ COPY sdkwork-drive/ ../sdkwork-drive/
 COPY sdkwork-appbase/ ../sdkwork-appbase/
 COPY sdkwork-utils/ ../sdkwork-utils/
 COPY sdkwork-id/ ../sdkwork-id/
-RUN cargo build --release -p sdkwork-rtc-standalone-gateway
+RUN cargo build --release -p sdkwork-api-rtc-standalone-gateway
 
 FROM debian:bookworm-slim
 RUN apt-get update \
@@ -22,7 +22,7 @@ RUN apt-get update \
 WORKDIR /opt/sdkwork/rtc
 RUN mkdir -p /opt/sdkwork/rtc/bin /etc/sdkwork/rtc
 
-COPY --from=builder /src/sdkwork-rtc/target/release/sdkwork-rtc-standalone-gateway /opt/sdkwork/rtc/bin/sdkwork-rtc-standalone-gateway
+COPY --from=builder /src/sdkwork-rtc/target/release/sdkwork-api-rtc-standalone-gateway /opt/sdkwork/rtc/bin/sdkwork-api-rtc-standalone-gateway
 COPY --from=builder /src/sdkwork-rtc/target/release/sdkwork-rtc-reconcile /opt/sdkwork/rtc/bin/sdkwork-rtc-reconcile
 COPY --from=builder /src/sdkwork-rtc/database /opt/sdkwork/rtc/database
 COPY --from=builder /src/sdkwork-rtc/etc/oem /opt/sdkwork/rtc/etc/oem
@@ -38,4 +38,4 @@ EXPOSE 18088
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
   CMD wget -qO- http://127.0.0.1:18088/healthz || exit 1
 
-ENTRYPOINT ["/opt/sdkwork/rtc/bin/sdkwork-rtc-standalone-gateway"]
+ENTRYPOINT ["/opt/sdkwork/rtc/bin/sdkwork-api-rtc-standalone-gateway"]
