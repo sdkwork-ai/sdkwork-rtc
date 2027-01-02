@@ -3167,6 +3167,21 @@ async fn product_service_close_after_restart_keeps_lazily_loaded_participants_in
         .await
         .expect("participant credential should issue");
 
+    let batches = persistence.batches();
+    persistence
+        .runtime_snapshots
+        .lock()
+        .expect("recording persistence lock")
+        .insert(
+            ("760".into(), "761".into()),
+            RtcPersistenceChangeSet {
+                provider_profiles: batches
+                    .iter()
+                    .flat_map(|batch| batch.provider_profiles.clone())
+                    .collect(),
+                ..RtcPersistenceChangeSet::default()
+            },
+        );
     let second_service = test_rtc_service(registry()).with_persistence(persistence.clone());
     let closed = second_service
         .close_media_session(
