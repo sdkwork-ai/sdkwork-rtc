@@ -1,6 +1,5 @@
 import { Suspense, lazy } from "react";
 import { HashRouter, Navigate, useLocation } from "react-router-dom";
-import { SdkworkSessionAuthBrowserRoot } from '@sdkwork/auth-pc-react';
 
 import { AppAuthGate, RTC_APP_HOME_PATH } from "./AppAuthGate";
 import { bootstrap } from "./bootstrap/runtime";
@@ -54,9 +53,7 @@ function AppShell() {
 export default function App() {
   return (
     <HashRouter>
-      <SdkworkSessionAuthBrowserRoot>
       <AppShell />
-          </SdkworkSessionAuthBrowserRoot>
     </HashRouter>
   );
 }

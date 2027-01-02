@@ -1,9 +1,12 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { Suspense, lazy, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
-import {
-  SdkworkIamAuthRoutes,
-  type SdkworkIamAuthRoutesProps,
-} from "@sdkwork/auth-pc-react";
+import type { SdkworkIamAuthRoutesProps } from "@sdkwork/auth-pc-react";
+
+const SdkworkIamAuthRoutes = lazy(() =>
+  import("@sdkwork/auth-pc-react").then((module) => ({
+    default: module.SdkworkIamAuthRoutes,
+  })),
+);
 import {
   isRtcIamSessionAuthenticated,
   readRtcIamSessionTokens,
@@ -90,17 +93,25 @@ export function AppAuthGate({ children, homePath = RTC_APP_HOME_PATH }: AppAuthG
   }
 
   return (
-    <SdkworkIamAuthRoutes
-      appearance={resolveRtcAuthAppearance()}
-      basePath={AUTH_BASE_PATH}
-      getRuntime={
-        getRtcIamRuntimeForAuth as unknown as SdkworkIamAuthRoutesProps["getRuntime"]
+    <Suspense
+      fallback={
+        <div role="status" aria-live="polite" className="rtc-route-loading">
+          Loading sign-in…
+        </div>
       }
-      homePath={homePath}
-      locale={resolveRtcAuthLocale()}
-      routerContextMode="external"
-      runtimeConfig={resolveRtcAuthRuntimeConfig()}
-      viewportMode="flow"
-    />
+    >
+      <SdkworkIamAuthRoutes
+        appearance={resolveRtcAuthAppearance()}
+        basePath={AUTH_BASE_PATH}
+        getRuntime={
+          getRtcIamRuntimeForAuth as unknown as SdkworkIamAuthRoutesProps["getRuntime"]
+        }
+        homePath={homePath}
+        locale={resolveRtcAuthLocale()}
+        routerContextMode="external"
+        runtimeConfig={resolveRtcAuthRuntimeConfig()}
+        viewportMode="flow"
+      />
+    </Suspense>
   );
 }
