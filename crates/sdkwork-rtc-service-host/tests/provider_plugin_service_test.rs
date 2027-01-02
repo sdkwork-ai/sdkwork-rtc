@@ -4590,7 +4590,7 @@ async fn product_service_builds_provider_query_credential_context_for_agora() {
 
     let mut profile_command = provider_profile_command("agora", "default", true, 0);
     profile_command.provider_application_id = Some(application.id);
-    profile_command.provider_app_id = Some("agora-profile-app".into());
+    profile_command.provider_app_id = Some(application.provider_application_id.clone());
     profile_command.credential_ref = Some("secret://rtc/agora/credential".into());
     let profile = service
         .create_provider_profile(
@@ -4628,7 +4628,7 @@ async fn product_service_builds_provider_query_credential_context_for_agora() {
         .expect("provider query context should be captured");
     assert_eq!(
         captured.provider_app_id.as_deref(),
-        Some("agora-profile-app")
+        Some(application.provider_application_id.as_str())
     );
     assert_eq!(
         captured.api_credential_id.as_deref(),
