@@ -1,9 +1,9 @@
 [package]
 rust-version.workspace = true
-name = "rtc_sdk"
+name = "rtc-sdk"
 version = "0.1.0"
 edition = "2021"
-description = "Reserved Rust package scaffold for rtc_sdk with build system: cargo"
+description = "Reserved Rust package scaffold for rtc-sdk with build system: cargo"
 license = "UNLICENSED"
 publish = false
 
@@ -11,6 +11,7 @@ publish = false
 [lints]
 workspace = true
 [lib]
+name = "rtc_sdk"
 path = "src/lib.rs"
 
 [workspace]
