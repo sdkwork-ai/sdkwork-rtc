@@ -308,6 +308,13 @@ impl RtcProviderPort for TimeoutRtcProviderPort {
     fn provider_health_snapshot(&self) -> ProviderHealthSnapshot {
         self.inner.provider_health_snapshot()
     }
+
+    fn provider_health_snapshot_with_context(
+        &self,
+        context: Option<&RtcParticipantCredentialContext>,
+    ) -> ProviderHealthSnapshot {
+        self.inner.provider_health_snapshot_with_context(context)
+    }
 }
 
 #[cfg(test)]

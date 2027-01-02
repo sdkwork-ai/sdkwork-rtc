@@ -125,6 +125,17 @@ pub trait RtcProviderPort: Send + Sync {
         )))
     }
     fn provider_health_snapshot(&self) -> ProviderHealthSnapshot;
+
+    /// Evaluates provider health with the runtime profile credential context
+    /// resolved by the service. Implementations that support profile-bound
+    /// credentials override this so admin verification reflects the stored
+    /// profile configuration rather than only deployment-wide defaults.
+    fn provider_health_snapshot_with_context(
+        &self,
+        _context: Option<&RtcParticipantCredentialContext>,
+    ) -> ProviderHealthSnapshot {
+        self.provider_health_snapshot()
+    }
 }
 
 pub trait RtcProviderPluginFactory: Send + Sync {

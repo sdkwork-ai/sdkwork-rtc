@@ -285,10 +285,7 @@ impl RtcProviderPort for TencentRtcProvider {
             && self.config.secret_key.is_some();
         ProviderHealthSnapshot {
             plugin_id: TENCENT_RTC_PLUGIN_ID.into(),
-            status: if signed_credentials_configured
-                && signed_open_api_configured
-                && self.recording_importer.is_some()
-            {
+            status: if signed_credentials_configured && signed_open_api_configured {
                 "healthy"
             } else {
                 "degraded"
@@ -297,5 +294,21 @@ impl RtcProviderPort for TencentRtcProvider {
             checked_at: utc_now_rfc3339_millis(),
             details,
         }
+    }
+
+    fn provider_health_snapshot_with_context(
+        &self,
+        context: Option<&RtcParticipantCredentialContext>,
+    ) -> ProviderHealthSnapshot {
+        let Some(context) = context else {
+            return self.provider_health_snapshot();
+        };
+        let scoped = Self {
+            config: self.effective_config(Some(context)),
+            open_api_executor: self.open_api_executor.clone(),
+            recording_importer: self.recording_importer.clone(),
+            active_sessions: self.active_sessions.clone(),
+        };
+        scoped.provider_health_snapshot()
     }
 }

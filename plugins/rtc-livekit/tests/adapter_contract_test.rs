@@ -426,6 +426,9 @@ fn test_livekit_active_query_uses_profile_credential_context() {
         .expect("profile credential context should sign the livekit active query");
     let sent = executor.last_request().expect("captured provider request");
     assert_eq!(sent.endpoint, "https://profile.livekit.example");
+    let health = provider.provider_health_snapshot_with_context(Some(&context));
+    assert_eq!(health.status, "healthy");
+    assert_eq!(health.details["recordingExportMode"], "unconfigured");
     let authorization = sent
         .headers
         .iter()

@@ -417,7 +417,7 @@ fn test_aliyun_active_query_uses_profile_credential_context() {
     let context = RtcParticipantCredentialContext {
         room_id: None,
         provider_app_id: Some("aliyun-profile-app".into()),
-        signing_secret: None,
+        signing_secret: Some("aliyun-profile-app-key".into()),
         credential_ttl_seconds: None,
         api_credential_id: Some("AKID_PROFILE".into()),
         api_credential_secret: Some("SECRET_PROFILE".into()),
@@ -429,6 +429,9 @@ fn test_aliyun_active_query_uses_profile_credential_context() {
         .expect("profile credential context should sign the aliyun active query");
     let sent = executor.last_request().expect("captured provider request");
     assert_eq!(sent.endpoint, "https://profile.aliyun.example/openapi");
+    let health = provider.provider_health_snapshot_with_context(Some(&context));
+    assert_eq!(health.status, "healthy");
+    assert_eq!(health.details["recordingExportMode"], "unconfigured");
     assert!(
         sent.query
             .iter()

@@ -257,10 +257,7 @@ impl RtcProviderPort for LivekitRtcProvider {
         );
         ProviderHealthSnapshot {
             plugin_id: LIVEKIT_RTC_PLUGIN_ID.into(),
-            status: if Self::signing_configured(&self.config)
-                && self.open_api_executor.is_some()
-                && self.recording_importer.is_some()
-            {
+            status: if Self::signing_configured(&self.config) && self.open_api_executor.is_some() {
                 "healthy"
             } else {
                 "degraded"
@@ -269,5 +266,21 @@ impl RtcProviderPort for LivekitRtcProvider {
             checked_at: utc_now_rfc3339_millis(),
             details,
         }
+    }
+
+    fn provider_health_snapshot_with_context(
+        &self,
+        context: Option<&RtcParticipantCredentialContext>,
+    ) -> ProviderHealthSnapshot {
+        let Some(context) = context else {
+            return self.provider_health_snapshot();
+        };
+        let scoped = Self {
+            config: self.effective_config(Some(context)),
+            open_api_executor: self.open_api_executor.clone(),
+            recording_importer: self.recording_importer.clone(),
+            active_sessions: self.active_sessions.clone(),
+        };
+        scoped.provider_health_snapshot()
     }
 }

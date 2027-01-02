@@ -423,7 +423,7 @@ fn test_agora_active_query_uses_profile_credential_context() {
     let context = RtcParticipantCredentialContext {
         room_id: None,
         provider_app_id: Some("agora-profile-app".into()),
-        signing_secret: None,
+        signing_secret: Some("agora-profile-certificate".into()),
         credential_ttl_seconds: None,
         api_credential_id: Some("agora-profile-customer".into()),
         api_credential_secret: Some("agora-profile-secret".into()),
@@ -451,6 +451,9 @@ fn test_agora_active_query_uses_profile_credential_context() {
         "profile customer credentials must authenticate the agora active query"
     );
     assert_eq!(sent.endpoint, "https://profile.agora.example/openapi");
+    let health = provider.provider_health_snapshot_with_context(Some(&context));
+    assert_eq!(health.status, "healthy");
+    assert_eq!(health.details["recordingExportMode"], "unconfigured");
 }
 
 fn provider_query(query_kind: RtcProviderQueryKind) -> RtcProviderQueryRequest {

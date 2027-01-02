@@ -606,7 +606,7 @@ fn test_volcengine_active_query_uses_profile_credential_context() {
     let context = RtcParticipantCredentialContext {
         room_id: None,
         provider_app_id: Some("volc-profile-app".into()),
-        signing_secret: None,
+        signing_secret: Some("profile-signing-secret".into()),
         credential_ttl_seconds: None,
         api_credential_id: Some("AKID_PROFILE".into()),
         api_credential_secret: Some("SECRET_PROFILE".into()),
@@ -664,4 +664,7 @@ fn test_volcengine_active_query_uses_profile_credential_context() {
         authorization.contains("/cn-profile/rtc/request"),
         "active query must sign with the profile region: {authorization}"
     );
+    let health = provider.provider_health_snapshot_with_context(Some(&context));
+    assert_eq!(health.status, "healthy");
+    assert_eq!(health.details["recordingExportMode"], "unconfigured");
 }

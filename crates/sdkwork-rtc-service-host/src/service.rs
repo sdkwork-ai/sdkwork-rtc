@@ -3557,7 +3557,17 @@ impl RtcProductService {
             .provider(profile.provider.as_str())
             .map_err(backend_error_from_registry)?;
         let verification_started_at = Instant::now();
-        let health = provider.provider_health_snapshot();
+        let health_context = {
+            let state = self.state.lock().expect("rtc product state lock");
+            build_provider_query_credential_context(
+                &state,
+                tenant_id.as_str(),
+                scope_organization_id.as_str(),
+                Some(provider_profile_id.as_str()),
+                self.secret_resolver.as_ref(),
+            )?
+        };
+        let health = provider.provider_health_snapshot_with_context(health_context.as_ref());
         let verified_at = health.checked_at.clone();
         let mut checks = build_provider_profile_verify_checks(
             &profile,
