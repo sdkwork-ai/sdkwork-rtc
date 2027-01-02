@@ -2730,13 +2730,11 @@ dependencies = [
 name = "sdkwork-iam-web-adapter"
 version = "0.1.0"
 dependencies = [
- "aes 0.8.4",
  "aes-gcm 0.10.3",
  "argon2",
  "async-trait",
  "axum",
  "base64 0.22.1",
- "cbc",
  "chrono",
  "hmac 0.12.1",
  "password-hash",
@@ -2757,7 +2755,6 @@ dependencies = [
  "sdkwork-web-core",
  "serde",
  "serde_json",
- "sha1 0.10.6",
  "sha2 0.10.9",
  "sqlx",
  "tokio",
@@ -3274,13 +3271,10 @@ dependencies = [
 name = "sdkwork-rtc-adapter-tencent"
 version = "0.1.0"
 dependencies = [
- "flate2",
- "hmac 0.12.1",
  "sdkwork-communication-rtc-service",
  "sdkwork-open-tencentcloud",
  "sdkwork-utils-rust",
  "serde_json",
- "sha2 0.10.9",
 ]
 
 [[package]]
