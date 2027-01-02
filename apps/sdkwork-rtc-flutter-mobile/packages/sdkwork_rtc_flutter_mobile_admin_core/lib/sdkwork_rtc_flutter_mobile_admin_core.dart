@@ -9,6 +9,7 @@ export 'src/models/provider_plugin.dart';
 export 'src/models/provider_webhook_event.dart';
 export 'src/models/provider_query_jobs.dart';
 export 'src/models/provider_wizard_result.dart';
+export 'src/admin_sdk_mapper.dart';
 export 'src/backend_rtc_client.dart';
 export 'src/models/room.dart';
 export 'src/services/provider_schema_service.dart';

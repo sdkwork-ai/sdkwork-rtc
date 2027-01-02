@@ -93,6 +93,22 @@ void main() {
     expect(payload['metadata'], isA<Map<String, dynamic>>());
   });
 
+  test('extracts participant credential from the standard API item envelope',
+      () {
+    final credential = extractIssuedParticipantCredential(
+      <String, dynamic>{
+        'code': 0,
+        'data': <String, dynamic>{
+          'item': <String, dynamic>{
+            'credential': 'participant-token-1',
+            'participantId': 'participant-1',
+          },
+        },
+      },
+    );
+    expect(credential, 'participant-token-1');
+  });
+
   test(
       'rejects providers without a bundled Flutter media runtime before touching native SDKs',
       () async {

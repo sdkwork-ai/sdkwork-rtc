@@ -42,8 +42,9 @@ class ProviderAccountService {
 
   Future<ProviderAccount?> get(String id) async {
     final response = await _client.rtcProviderAccounts.retrieve(id);
-    final data = backendResponseData(response);
-    return data == null ? null : ProviderAccount.fromJson(data);
+    return ProviderAccount.fromJson(
+      backendResponseEntity(response, 'Provider account response missing item'),
+    );
   }
 
   Future<ProviderAccount?> create(ProviderAccountCommand command) async {
@@ -51,8 +52,9 @@ class ProviderAccountService {
       generated.RtcProviderAccountCommand.fromJson(command.toJson()),
       newAdminIdempotencyKey('provider-account-create'),
     );
-    final data = backendResponseData(response);
-    return data == null ? null : ProviderAccount.fromJson(data);
+    return ProviderAccount.fromJson(
+      backendResponseEntity(response, 'Provider account response missing item'),
+    );
   }
 
   Future<ProviderAccount?> update(String id, ProviderAccountCommand command) async {
@@ -61,8 +63,9 @@ class ProviderAccountService {
       newAdminIdempotencyKey('provider-account-update'),
       generated.RtcProviderAccountCommand.fromJson(command.toJson()),
     );
-    final data = backendResponseData(response);
-    return data == null ? null : ProviderAccount.fromJson(data);
+    return ProviderAccount.fromJson(
+      backendResponseEntity(response, 'Provider account response missing item'),
+    );
   }
 
   Future<ProviderAccount?> disable(String id, {String? reason}) async {
@@ -71,7 +74,8 @@ class ProviderAccountService {
       generated.RtcProviderAccountDisableRequest(reason: reason),
       newAdminIdempotencyKey('provider-account-disable'),
     );
-    final data = backendResponseData(response);
-    return data == null ? null : ProviderAccount.fromJson(data);
+    return ProviderAccount.fromJson(
+      backendResponseEntity(response, 'Provider account response missing item'),
+    );
   }
 }

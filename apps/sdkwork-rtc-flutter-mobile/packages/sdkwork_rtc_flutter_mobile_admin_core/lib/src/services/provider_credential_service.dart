@@ -21,8 +21,9 @@ class ProviderCredentialService {
 
   Future<ProviderCredential?> get(String id) async {
     final response = await _client.rtcProviderCredentials.retrieve(id);
-    final data = backendResponseData(response);
-    return data == null ? null : ProviderCredential.fromJson(data);
+    return ProviderCredential.fromJson(
+      backendResponseEntity(response, 'Provider credential response missing item'),
+    );
   }
 
   Future<ProviderCredential?> create(
@@ -35,8 +36,9 @@ class ProviderCredentialService {
       generated.RtcProviderCredentialCommand.fromJson(command.toJson()),
       newAdminIdempotencyKey('provider-credential-create'),
     );
-    final data = backendResponseData(response);
-    return data == null ? null : ProviderCredential.fromJson(data);
+    return ProviderCredential.fromJson(
+      backendResponseEntity(response, 'Provider credential response missing item'),
+    );
   }
 
   Future<ProviderCredential?> update(
@@ -48,8 +50,9 @@ class ProviderCredentialService {
       newAdminIdempotencyKey('provider-credential-update'),
       generated.RtcProviderCredentialCommand.fromJson(command.toJson()),
     );
-    final data = backendResponseData(response);
-    return data == null ? null : ProviderCredential.fromJson(data);
+    return ProviderCredential.fromJson(
+      backendResponseEntity(response, 'Provider credential response missing item'),
+    );
   }
 
   Future<ProviderCredential?> revoke(String id, {String? reason}) async {
@@ -58,7 +61,8 @@ class ProviderCredentialService {
       generated.RtcProviderCredentialRevokeRequest(reason: reason),
       newAdminIdempotencyKey('provider-credential-revoke'),
     );
-    final data = backendResponseData(response);
-    return data == null ? null : ProviderCredential.fromJson(data);
+    return ProviderCredential.fromJson(
+      backendResponseEntity(response, 'Provider credential response missing item'),
+    );
   }
 }

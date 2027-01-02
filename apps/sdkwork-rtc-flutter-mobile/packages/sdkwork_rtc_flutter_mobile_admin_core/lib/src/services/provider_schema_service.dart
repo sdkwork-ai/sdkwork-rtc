@@ -25,10 +25,8 @@ class ProviderSchemaService {
 
   Future<ProviderConfigSchema?> getSchema(String provider) async {
     final response = await _client.rtcProviderSchemas.retrieve(provider);
-    final data = backendResponseData(response);
-    if (data == null) {
-      return null;
-    }
-    return ProviderConfigSchema.fromJson(data);
+    return ProviderConfigSchema.fromJson(
+      backendResponseEntity(response, 'Provider schema $provider was not found'),
+    );
   }
 }

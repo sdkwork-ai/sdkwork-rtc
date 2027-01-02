@@ -23,8 +23,9 @@ class ProviderApplicationService {
 
   Future<ProviderApplication?> get(String id) async {
     final response = await _client.rtcProviderApplications.retrieve(id);
-    final data = backendResponseData(response);
-    return data == null ? null : ProviderApplication.fromJson(data);
+    return ProviderApplication.fromJson(
+      backendResponseEntity(response, 'Provider application response missing item'),
+    );
   }
 
   Future<ProviderApplication?> create(
@@ -37,8 +38,9 @@ class ProviderApplicationService {
       generated.RtcProviderApplicationCommand.fromJson(command.toJson()),
       newAdminIdempotencyKey('provider-application-create'),
     );
-    final data = backendResponseData(response);
-    return data == null ? null : ProviderApplication.fromJson(data);
+    return ProviderApplication.fromJson(
+      backendResponseEntity(response, 'Provider application response missing item'),
+    );
   }
 
   Future<ProviderApplication?> update(
@@ -50,8 +52,9 @@ class ProviderApplicationService {
       newAdminIdempotencyKey('provider-application-update'),
       generated.RtcProviderApplicationCommand.fromJson(command.toJson()),
     );
-    final data = backendResponseData(response);
-    return data == null ? null : ProviderApplication.fromJson(data);
+    return ProviderApplication.fromJson(
+      backendResponseEntity(response, 'Provider application response missing item'),
+    );
   }
 
   Future<ProviderApplication?> disable(String id, {String? reason}) async {
@@ -60,7 +63,8 @@ class ProviderApplicationService {
       generated.RtcProviderApplicationDisableRequest(reason: reason),
       newAdminIdempotencyKey('provider-application-disable'),
     );
-    final data = backendResponseData(response);
-    return data == null ? null : ProviderApplication.fromJson(data);
+    return ProviderApplication.fromJson(
+      backendResponseEntity(response, 'Provider application response missing item'),
+    );
   }
 }

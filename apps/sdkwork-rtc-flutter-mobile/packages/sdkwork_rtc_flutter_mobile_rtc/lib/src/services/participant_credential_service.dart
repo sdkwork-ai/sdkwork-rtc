@@ -21,10 +21,30 @@ class ParticipantCredentialService {
       idempotencyKey ??
           createRtcCommandIdempotencyKey('participant-credential-issue'),
     );
-    final credential = response?.data?.credential;
-    if (credential == null || credential.isEmpty) {
-      throw StateError('RTC participant credential was not issued');
-    }
-    return credential;
+    return extractIssuedParticipantCredential(response);
   }
+}
+
+String extractIssuedParticipantCredential(dynamic response) {
+  Map<String, dynamic>? envelope;
+  if (response is Map<String, dynamic>) {
+    envelope = response;
+  } else if (response is Map) {
+    envelope = Map<String, dynamic>.from(response);
+  } else if (response != null) {
+    final dynamic value = response;
+    envelope = <String, dynamic>{
+      'code': value.code ?? 0,
+      'data': value.data,
+    };
+  }
+  final entity = appSdkEnvelopeEntityFromMap(
+    envelope,
+    'RTC participant credential was not issued',
+  );
+  final credential = entity['credential'];
+  if (credential is! String || credential.trim().isEmpty) {
+    throw StateError('RTC participant credential was not issued');
+  }
+  return credential;
 }

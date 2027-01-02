@@ -82,6 +82,32 @@ void main() {
     );
   }
 
+  test('extracts single-resource entities from the standard item envelope', () {
+    final account = ProviderAccount.fromJson(
+      backendResponseEntity(
+        <String, dynamic>{
+          'code': 0,
+          'data': <String, dynamic>{
+            'item': <String, dynamic>{
+              'id': 'account-1',
+              'tenantId': '100',
+              'organizationId': '0',
+              'provider': 'volcengine',
+              'code': 'default',
+              'name': 'Volcengine',
+              'status': 'active',
+              'environment': 'production',
+              'version': '0',
+            },
+          },
+        },
+        'Provider account response missing item',
+      ),
+    );
+    expect(account.id, 'account-1');
+    expect(account.provider, 'volcengine');
+  });
+
   test('builds paired credential command with canonical reference and kind', () {
     final schema = volcengineSchema();
     final role = schema.credentialRoles[1];

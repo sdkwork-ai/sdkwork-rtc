@@ -42,8 +42,9 @@ class ProviderProfileService {
 
   Future<ProviderProfile?> get(String id) async {
     final response = await _client.rtcProviderProfiles.retrieve(id);
-    final data = backendResponseData(response);
-    return data == null ? null : ProviderProfile.fromJson(data);
+    return ProviderProfile.fromJson(
+      backendResponseEntity(response, 'Provider profile response missing item'),
+    );
   }
 
   Future<ProviderProfile?> create(ProviderProfileCommand command) async {
@@ -51,8 +52,9 @@ class ProviderProfileService {
       generated.RtcProviderProfileCommand.fromJson(command.toJson()),
       newAdminIdempotencyKey('provider-profile-create'),
     );
-    final data = backendResponseData(response);
-    return data == null ? null : ProviderProfile.fromJson(data);
+    return ProviderProfile.fromJson(
+      backendResponseEntity(response, 'Provider profile response missing item'),
+    );
   }
 
   Future<ProviderProfile?> update(
@@ -64,8 +66,9 @@ class ProviderProfileService {
       newAdminIdempotencyKey('provider-profile-update'),
       generated.RtcProviderProfileCommand.fromJson(command.toJson()),
     );
-    final data = backendResponseData(response);
-    return data == null ? null : ProviderProfile.fromJson(data);
+    return ProviderProfile.fromJson(
+      backendResponseEntity(response, 'Provider profile response missing item'),
+    );
   }
 
   Future<ProviderProfile?> disable(String id, {String? reason}) async {
@@ -74,8 +77,9 @@ class ProviderProfileService {
       generated.RtcProviderProfileDisableRequest(reason: reason),
       newAdminIdempotencyKey('provider-profile-disable'),
     );
-    final data = backendResponseData(response);
-    return data == null ? null : ProviderProfile.fromJson(data);
+    return ProviderProfile.fromJson(
+      backendResponseEntity(response, 'Provider profile response missing item'),
+    );
   }
 
   Future<Map<String, dynamic>?> verify(
@@ -91,7 +95,7 @@ class ProviderProfileService {
       ),
       newAdminIdempotencyKey('provider-profile-verify'),
     );
-    return backendResponseData(response);
+    return backendResponseEntity(response, 'Provider profile verify response missing item');
   }
 
   Future<ProviderProfile?> configureCapabilities(

@@ -37,14 +37,16 @@ class ProviderRouteService {
       generated.RtcProviderRouteCommand.fromJson(command.toJson()),
       newAdminIdempotencyKey('provider-route-create'),
     );
-    final data = backendResponseData(response);
-    return data == null ? null : ProviderRoute.fromJson(data);
+    return ProviderRoute.fromJson(
+      backendResponseEntity(response, 'Provider route response missing item'),
+    );
   }
 
   Future<ProviderRoute?> get(String id) async {
     final response = await _client.rtcProviderRoutes.retrieve(id);
-    final data = backendResponseData(response);
-    return data == null ? null : ProviderRoute.fromJson(data);
+    return ProviderRoute.fromJson(
+      backendResponseEntity(response, 'Provider route response missing item'),
+    );
   }
 
   Future<ProviderRoute?> update(String id, ProviderRouteCommand command) async {
@@ -53,8 +55,9 @@ class ProviderRouteService {
       newAdminIdempotencyKey('provider-route-update'),
       generated.RtcProviderRouteCommand.fromJson(command.toJson()),
     );
-    final data = backendResponseData(response);
-    return data == null ? null : ProviderRoute.fromJson(data);
+    return ProviderRoute.fromJson(
+      backendResponseEntity(response, 'Provider route response missing item'),
+    );
   }
 
   Future<ProviderRoute?> disable(String id, {String? reason}) async {
@@ -63,7 +66,8 @@ class ProviderRouteService {
       generated.RtcProviderRouteDisableRequest(reason: reason),
       newAdminIdempotencyKey('provider-route-disable'),
     );
-    final data = backendResponseData(response);
-    return data == null ? null : ProviderRoute.fromJson(data);
+    return ProviderRoute.fromJson(
+      backendResponseEntity(response, 'Provider route response missing item'),
+    );
   }
 }
