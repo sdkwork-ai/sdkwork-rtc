@@ -3174,7 +3174,7 @@ async fn product_service_close_after_restart_keeps_lazily_loaded_participants_in
             Some("761".into()),
             "762".into(),
             session.id.clone(),
-            RtcCloseMediaSessionRequest {
+            sdkwork_routes_rtc_backend_api::service::RtcCloseMediaSessionRequest {
                 reason: Some("restart-close".into()),
             },
         )
