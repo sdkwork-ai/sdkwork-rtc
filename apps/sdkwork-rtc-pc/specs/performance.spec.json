@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "applicationCode": "sdkwork-rtc-pc",
+  "entries": [
+    {
+      "id": "pc-web-entry",
+      "architecture": "pc",
+      "kind": "browser-entry",
+      "pageClass": "web-desktop",
+      "runtimeTargets": [
+        "browser",
+        "desktop"
+      ],
+      "html": "index.html",
+      "budget": {
+        "initialJsGzipBytes": 409600,
+        "initialCssGzipBytes": 49152,
+        "initialTotalGzipBytes": 458752,
+        "largestInitialChunkGzipBytes": 163840,
+        "initialAssetCount": 96,
+        "minLazyRouteChunks": 1
+      },
+      "lazyBoundaries": [
+        "route:admin -> lazy AdminApp route chunk",
+        "route:media -> lazy RtcApp route chunk",
+        "provider runtimes -> dynamic import at media join"
+      ],
+      "gateCommand": "pnpm run check:bundle-budget",
+      "evidence": [
+        "Route and provider boundaries are dynamic imports in src/App.tsx and packages/sdkwork-rtc-pc-rtc/src/services/rtcProviderPackageImport.ts.",
+        "Built artifact is checked by scripts/audit-bundle-budget.mjs against the web-desktop budget; edge delivery compresses response payloads."
+      ]
+    }
+  ]
+}

@@ -48,7 +48,8 @@
   "verification": {
     "commands": [
       "flutter analyze",
-      "flutter test"
+      "flutter test",
+      "node ../../../sdkwork-specs/tools/check-app-performance-standard.mjs --app-root ."
     ]
   }
 }

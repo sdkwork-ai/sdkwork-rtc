@@ -7,6 +7,8 @@
     "dev": "vite",
     "build": "tsc -p tsconfig.app.json && vite build",
     "typecheck": "tsc --noEmit -p tsconfig.app.json",
+    "check:bundle-budget": "node scripts/audit-bundle-budget.mjs --no-sidecars",
+    "check:performance": "node ../../../sdkwork-specs/tools/check-app-performance-standard.mjs --app-root .",
     "build:dev": "node ../../../sdkwork-specs/tools/build-browser-client.mjs --app-root . --environment dev",
     "build:test": "node ../../../sdkwork-specs/tools/build-browser-client.mjs --app-root . --environment test",
     "build:staging": "node ../../../sdkwork-specs/tools/build-browser-client.mjs --app-root . --environment staging",

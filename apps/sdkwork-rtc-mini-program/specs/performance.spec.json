@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "applicationCode": "sdkwork-rtc-mini-program",
+  "entries": [
+    {
+      "id": "mp-weixin-package",
+      "architecture": "mini-program",
+      "kind": "mini-program-package",
+      "pageClass": "mini-program",
+      "runtimeTargets": [
+        "mp-weixin"
+      ],
+      "budget": {
+        "rootPackageBytesMax": 1572864,
+        "firstInteractiveMsP75": 2000,
+        "routeTransitionMs": 300,
+        "jankFrameRatioPercent": 5
+      },
+      "lazyBoundaries": [
+        "pages/media-session-room/index -> on-demand page bundle",
+        "pages/media-sessions/index -> on-demand page bundle",
+        "runtime/rtc-app.js -> provider runtime loaded on page demand"
+      ],
+      "gateCommand": "node ../../../sdkwork-specs/tools/check-app-performance-standard.mjs --app-root .",
+      "evidence": [
+        "WeChat page entries are separate on-demand bundles declared in src/app.json.",
+        "Build output bundle is verified by scripts/build-runtime.mjs and node --test tests/rtc-mp-runtime.test.mjs."
+      ]
+    }
+  ]
+}

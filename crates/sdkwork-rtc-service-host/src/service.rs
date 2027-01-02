@@ -4068,6 +4068,9 @@ impl RtcProductService {
         if rtc_allows_development_provider_placeholders() {
             return true;
         }
+        if !non_empty_optional(profile.provider_app_id.as_deref()) {
+            return false;
+        }
         let Some(credential_ref) = profile
             .credential_ref
             .as_deref()
@@ -4121,6 +4124,7 @@ impl RtcProductService {
                 organization_id,
                 provider,
                 region,
+                |profile| self.provider_profile_signing_ready(profile),
             )?
         {
             return Ok((
@@ -4135,6 +4139,7 @@ impl RtcProductService {
             organization_id,
             provider,
             self.registry.default_provider_key(),
+            |profile| self.provider_profile_signing_ready(profile),
         )?;
         let provider_key = selected_profile.provider.clone();
         self.registry
@@ -4728,6 +4733,7 @@ impl RtcProductService {
                     organization_id,
                     Some(request.provider.as_str()),
                     self.registry.default_provider_key(),
+                    |profile| self.provider_profile_signing_ready(profile),
                 )
                 .map_err(backend_error_from_product)?;
                 provider_profile_id = Some(selected_profile.id.clone());
@@ -7968,18 +7974,23 @@ fn normalize_provider_query_result(
     Ok(())
 }
 
-fn select_scoped_provider_profile<'a>(
+fn select_scoped_provider_profile<'a, F>(
     state: &'a RtcProductState,
     tenant_id: &str,
     organization_id: &str,
     provider: Option<&str>,
     default_provider: Option<&str>,
-) -> Result<&'a RtcProviderProfile, RtcProductError> {
+    signing_ready: F,
+) -> Result<&'a RtcProviderProfile, RtcProductError>
+where
+    F: Fn(&RtcProviderProfile) -> bool,
+{
     let mut candidates = state
         .provider_profiles
         .values()
         .filter(|profile| provider_profile_matches_scope(profile, tenant_id, organization_id))
         .filter(|profile| provider_profile_is_selectable(profile))
+        .filter(|profile| signing_ready(profile))
         .filter(|profile| provider.map_or(true, |provider| profile.provider == provider))
         .collect::<Vec<_>>();
     if candidates.is_empty() {
@@ -8008,13 +8019,17 @@ fn select_scoped_provider_profile<'a>(
     Ok(candidates[0])
 }
 
-fn select_scoped_provider_profile_by_region_route<'a>(
+fn select_scoped_provider_profile_by_region_route<'a, F>(
     state: &'a RtcProductState,
     tenant_id: &str,
     organization_id: &str,
     provider: Option<&str>,
     region: &str,
-) -> Result<Option<&'a RtcProviderProfile>, RtcProductError> {
+    signing_ready: F,
+) -> Result<Option<&'a RtcProviderProfile>, RtcProductError>
+where
+    F: Fn(&RtcProviderProfile) -> bool,
+{
     let region = region.trim();
     if region.is_empty() {
         return Ok(None);
@@ -8042,6 +8057,7 @@ fn select_scoped_provider_profile_by_region_route<'a>(
         .filter(|(_, profile)| {
             provider_profile_matches_scope(profile, tenant_id, organization_id)
                 && provider_profile_is_selectable(profile)
+                && signing_ready(profile)
         })
         .filter(|(_, profile)| provider.map_or(true, |provider| profile.provider == provider))
         .collect::<Vec<_>>();

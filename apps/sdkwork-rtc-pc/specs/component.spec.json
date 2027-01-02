@@ -48,7 +48,9 @@
   "verification": {
     "commands": [
       "pnpm run typecheck",
-      "pnpm run build"
+      "pnpm run build",
+      "pnpm run check:bundle-budget",
+      "pnpm run check:performance"
     ]
   }
 }

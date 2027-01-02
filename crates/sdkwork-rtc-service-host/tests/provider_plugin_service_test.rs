@@ -657,6 +657,84 @@ async fn product_service_selects_only_active_provider_profiles_within_current_sc
 }
 
 #[tokio::test]
+async fn product_service_auto_selection_skips_profiles_without_signed_credentials_in_production() {
+    let _env_lock = reconcile_env_lock();
+    let previous_environment = std::env::var("SDKWORK_RTC_ENVIRONMENT").ok();
+    unsafe {
+        std::env::set_var("SDKWORK_RTC_ENVIRONMENT", "production");
+    }
+    let result = async {
+        let registry = RtcProviderPluginRegistry::new()
+            .with_provider(Arc::new(FakeProvider::new("acme", true)))
+            .expect("acme provider should register")
+            .with_provider(Arc::new(FakeProvider::new("backup", false)))
+            .expect("backup provider should register");
+        let resolver = MapRtcSecretResolver::new(std::collections::BTreeMap::from([(
+            "secret://rtc/backup/credential".to_string(),
+            "backup-secret".to_string(),
+        )]));
+        let service = RtcProductService::new(registry)
+            .with_secret_resolver(Arc::new(resolver))
+            .seed_default_room("913", "914", "915");
+        let mut unsigned_default = provider_profile_command("acme", "default", true, 0);
+        unsigned_default.credential_ref = Some("secret://rtc/acme/missing".into());
+        service
+            .create_provider_profile(
+                "913".into(),
+                Some("914".into()),
+                "915".into(),
+                unsigned_default,
+            )
+            .await
+            .expect("unsigned default profile should be stored for diagnostics");
+        service
+            .create_provider_profile(
+                "913".into(),
+                Some("914".into()),
+                "915".into(),
+                provider_profile_command("backup", "default", false, 10),
+            )
+            .await
+            .expect("signed backup profile should be created");
+
+        let selected = service
+            .create_media_session(
+                "913".into(),
+                Some("914".into()),
+                "915".into(),
+                RtcCreateAppMediaSessionRequest {
+                    room_id: "room-default".into(),
+                    media_mode: RtcMediaSessionMode::Video,
+                    provider_profile_id: None,
+                    provider: None,
+                    region: None,
+                    recording_requested: false,
+                    metadata: serde_json::json!({ "purpose": "production-provider-selection" }),
+                    idempotency_key: None,
+                },
+            )
+            .await
+            .expect("selection should skip profiles without signed credentials in production");
+        assert_eq!(
+            selected.provider_profile_id.as_deref(),
+            Some("profile-913-914-backup-default")
+        );
+        assert!(
+            selected
+                .provider_session_id
+                .as_deref()
+                .is_some_and(|value| value.starts_with("backup:"))
+        );
+    }
+    .await;
+    match previous_environment {
+        Some(value) => unsafe { std::env::set_var("SDKWORK_RTC_ENVIRONMENT", value) },
+        None => unsafe { std::env::remove_var("SDKWORK_RTC_ENVIRONMENT") },
+    }
+    result
+}
+
+#[tokio::test]
 async fn product_service_selects_provider_profile_from_active_region_route() {
     let registry = RtcProviderPluginRegistry::new()
         .with_provider(Arc::new(FakeProvider::new("acme", true)))

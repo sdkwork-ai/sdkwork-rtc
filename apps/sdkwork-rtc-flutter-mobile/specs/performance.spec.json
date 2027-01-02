@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "applicationCode": "sdkwork-rtc-flutter-mobile",
+  "entries": [
+    {
+      "id": "flutter-mobile-route",
+      "architecture": "flutter-mobile",
+      "kind": "flutter-route",
+      "pageClass": "native-mobile",
+      "runtimeTargets": [
+        "android",
+        "ios"
+      ],
+      "budget": {
+        "firstInteractiveMsP75": 2000,
+        "routeTransitionMs": 300,
+        "jankFrameRatioPercent": 5,
+        "coldStartMsP75": 3000
+      },
+      "lazyBoundaries": [
+        "route:media-session-room -> on-demand route widget",
+        "route:admin-provider -> on-demand admin provider surfaces",
+        "provider runtime -> gate before native SDK initialization"
+      ],
+      "gateCommand": "flutter analyze && flutter test",
+      "evidence": [
+        "Flutter app compiles release modes with tree-shaken icons and lazy route construction.",
+        "Static and unit checks are enforced by flutter analyze and flutter test."
+      ]
+    }
+  ]
+}

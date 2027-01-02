@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "applicationCode": "sdkwork-rtc-h5",
+  "entries": [
+    {
+      "id": "h5-web-entry",
+      "architecture": "h5",
+      "kind": "browser-entry",
+      "pageClass": "web-mobile",
+      "runtimeTargets": [
+        "browser",
+        "mobile-browser"
+      ],
+      "html": "index.html",
+      "budget": {
+        "initialJsGzipBytes": 266240,
+        "initialCssGzipBytes": 40960,
+        "initialTotalGzipBytes": 307200,
+        "largestInitialChunkGzipBytes": 153600,
+        "initialAssetCount": 64,
+        "minLazyRouteChunks": 1
+      },
+      "lazyBoundaries": [
+        "route:admin -> lazy AdminApp route chunk",
+        "route:media -> lazy RtcApp route chunk",
+        "call surface -> lazy RtcCallPage route chunk",
+        "provider runtimes -> dynamic import at media join"
+      ],
+      "gateCommand": "pnpm run check:bundle-budget",
+      "evidence": [
+        "Route and provider boundaries are dynamic imports in src/App.tsx and packages/sdkwork-rtc-h5-rtc/src/services/rtcProviderPackageImport.ts.",
+        "Built artifact is checked by scripts/audit-bundle-budget.mjs against the web-mobile budget; edge delivery compresses response payloads."
+      ]
+    }
+  ]
+}

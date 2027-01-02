@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "build": "node scripts/build-runtime.mjs",
-    "typecheck": "tsc --noEmit -p tsconfig.json"
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "check:performance": "node ../../../sdkwork-specs/tools/check-app-performance-standard.mjs --app-root ."
   },
   "dependencies": {
     "@sdkwork/rtc-mp-core": "workspace:*",

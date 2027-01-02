@@ -60,6 +60,7 @@
     "commands": [
       "pnpm run build",
       "pnpm run typecheck",
+      "pnpm run check:performance",
       "node --test tests/rtc-mp-runtime.test.mjs"
     ]
   }
