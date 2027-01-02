@@ -8,6 +8,9 @@ class ProviderCredential {
   final String credentialRole;
   final String credentialLabel;
   final String credentialRef;
+  final String? credentialKind;
+  final bool? secretConfigured;
+  final String? secretMaskedLabel;
   final String? credentialFingerprint;
   final String? secretVersion;
   final String status;
@@ -34,6 +37,9 @@ class ProviderCredential {
     required this.credentialRole,
     required this.credentialLabel,
     required this.credentialRef,
+    this.credentialKind,
+    this.secretConfigured,
+    this.secretMaskedLabel,
     this.credentialFingerprint,
     this.secretVersion,
     required this.status,
@@ -62,6 +68,9 @@ class ProviderCredential {
       credentialRole: json['credentialRole'] as String,
       credentialLabel: json['credentialLabel'] as String,
       credentialRef: json['credentialRef'] as String,
+      credentialKind: json['credentialKind'] as String?,
+      secretConfigured: json['secretConfigured'] as bool?,
+      secretMaskedLabel: json['secretMaskedLabel'] as String?,
       credentialFingerprint: json['credentialFingerprint'] as String?,
       secretVersion: json['secretVersion'] as String?,
       status: json['status'] as String,
@@ -85,6 +94,8 @@ class ProviderCredentialCommand {
   final String credentialRole;
   final String credentialLabel;
   final String credentialRef;
+  final String? credentialKind;
+  final String? credentialSecret;
   final String? credentialFingerprint;
   final String? secretVersion;
   final String? status;
@@ -96,6 +107,8 @@ class ProviderCredentialCommand {
     required this.credentialRole,
     required this.credentialLabel,
     required this.credentialRef,
+    this.credentialKind,
+    this.credentialSecret,
     this.credentialFingerprint,
     this.secretVersion,
     this.status,
@@ -109,6 +122,8 @@ class ProviderCredentialCommand {
       'credentialRole': credentialRole,
       'credentialLabel': credentialLabel,
       'credentialRef': credentialRef,
+      if (credentialKind != null) 'credentialKind': credentialKind,
+      if (credentialSecret != null) 'credentialSecret': credentialSecret,
       if (credentialFingerprint != null) 'credentialFingerprint': credentialFingerprint,
       if (secretVersion != null) 'secretVersion': secretVersion,
       if (status != null) 'status': status,

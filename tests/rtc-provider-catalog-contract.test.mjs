@@ -82,6 +82,37 @@ test("every catalog vendor has a provider schema whose adapterStatus matches the
   }
 });
 
+test("parameter-only provider activation commands declare no null requestBody", () => {
+  for (const openapiPath of [
+    "apis/backend-api/communication/sdkwork-rtc-backend-api.openapi.json",
+    "sdks/sdkwork-rtc-backend-sdk/openapi/sdkwork-rtc-backend-api.openapi.json",
+    "sdks/sdkwork-rtc-backend-sdk/openapi/sdkwork-rtc-backend-api.sdkgen.json",
+  ]) {
+    const openapi = JSON.parse(read(openapiPath));
+    const serialized = JSON.stringify(openapi);
+    assert.ok(
+      !serialized.includes("#/components/schemas/null"),
+      `${openapiPath} must not reference a null schema component`,
+    );
+    for (const operationId of [
+      "rtc.providerAccounts.activate",
+      "rtc.providerApplications.activate",
+      "rtc.providerProfiles.activate",
+      "rtc.providerRoutes.activate",
+    ]) {
+      const operation = Object.values(openapi.paths)
+        .flatMap((pathItem) => Object.values(pathItem))
+        .find((candidate) => candidate?.operationId === operationId);
+      assert.ok(operation, `${openapiPath} must declare ${operationId}`);
+      assert.equal(
+        operation.requestBody,
+        undefined,
+        `${openapiPath} ${operationId} must not declare a requestBody`,
+      );
+    }
+  }
+});
+
 test("provider catalog seed covers exactly the implemented vendors, not planned ones", () => {
   const catalog = read("database/seeds/common/002_rtc_provider_catalog.sql");
   const credentials = read("database/seeds/common/003_rtc_provider_credentials.sql");

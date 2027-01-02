@@ -10,6 +10,7 @@ class ProviderProfile {
   final int priority;
   final String environment;
   final String? region;
+  final String? providerApplicationId;
   final String? providerAppId;
   final String? endpoint;
   final String? credentialRef;
@@ -42,6 +43,7 @@ class ProviderProfile {
     required this.priority,
     required this.environment,
     this.region,
+    this.providerApplicationId,
     this.providerAppId,
     this.endpoint,
     this.credentialRef,
@@ -76,6 +78,7 @@ class ProviderProfile {
       priority: json['priority'] as int,
       environment: json['environment'] as String,
       region: json['region'] as String?,
+      providerApplicationId: json['providerApplicationId'] as String?,
       providerAppId: json['providerAppId'] as String?,
       endpoint: json['endpoint'] as String?,
       credentialRef: json['credentialRef'] as String?,
@@ -108,6 +111,7 @@ class ProviderProfileCommand {
   final int priority;
   final String environment;
   final String? region;
+  final String? providerApplicationId;
   final String? providerAppId;
   final String? endpoint;
   final String? credentialRef;
@@ -124,6 +128,7 @@ class ProviderProfileCommand {
     required this.priority,
     required this.environment,
     this.region,
+    this.providerApplicationId,
     this.providerAppId,
     this.endpoint,
     this.credentialRef,
@@ -142,6 +147,7 @@ class ProviderProfileCommand {
       'priority': priority,
       'environment': environment,
       if (region != null) 'region': region,
+      if (providerApplicationId != null) 'providerApplicationId': providerApplicationId,
       if (providerAppId != null) 'providerAppId': providerAppId,
       if (endpoint != null) 'endpoint': endpoint,
       if (credentialRef != null) 'credentialRef': credentialRef,

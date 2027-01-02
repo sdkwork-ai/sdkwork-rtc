@@ -23,6 +23,7 @@ export 'src/services/provider_query_jobs_service.dart';
 export 'src/services/room_service.dart';
 export 'src/services/persist_provider_wizard.dart';
 export 'src/utils/capability_mapper.dart';
+export 'src/utils/provider_wizard_credentials.dart';
 export 'src/widgets/provider_schema_form.dart';
 export 'src/widgets/provider_account_list.dart';
 export 'src/widgets/provider_profile_list.dart';

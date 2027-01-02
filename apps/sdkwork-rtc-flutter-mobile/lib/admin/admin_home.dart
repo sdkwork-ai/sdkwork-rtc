@@ -798,37 +798,57 @@ class _ProviderWizardPage extends StatefulWidget {
 }
 
 class _ProviderWizardPageState extends State<_ProviderWizardPage> {
+  static const List<String> _steps = [
+    'Account',
+    'Application',
+    'Credentials',
+    'Profile',
+    'Review',
+  ];
+
   int _step = 0;
+  String? _credentialError;
   final Map<String, dynamic> _accountValues = {};
   final Map<String, dynamic> _applicationValues = {};
   final Map<String, dynamic> _profileValues = {};
+  late final Map<String, Map<String, String>> _credentialValues;
+
+  @override
+  void initState() {
+    super.initState();
+    _credentialValues = {
+      for (final role in widget.schema.credentialRoles) role.role: <String, String>{},
+    };
+  }
 
   @override
   Widget build(BuildContext context) {
-    final steps = ['Account', 'Application', 'Profile', 'Review'];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('${widget.schema.displayName} Setup (${steps[_step]})'),
+        Text('${widget.schema.displayName} Setup (${_steps[_step]})'),
         const SizedBox(height: 8),
-        Expanded(
-          child: _step < 3
-              ? ProviderSchemaForm(
-                  schema: widget.schema,
-                  values: _valuesForStep(_step),
-                  onChanged: _updateValuesForStep,
-                  section: _sectionForStep(_step),
-                )
-              : Text(
-                  'Review configuration for ${widget.schema.provider} before saving.',
-                ),
-        ),
+        Expanded(child: _buildStepBody()),
+        if (_credentialError != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Text(
+              _credentialError!,
+              style: const TextStyle(color: Colors.red),
+            ),
+          ),
         Row(
           children: [
             if (_step > 0)
-              TextButton(onPressed: () => setState(() => _step -= 1), child: const Text('Back')),
-            if (_step < 3)
-              ElevatedButton(onPressed: () => setState(() => _step += 1), child: const Text('Next'))
+              TextButton(
+                onPressed: () => setState(() {
+                  _credentialError = null;
+                  _step -= 1;
+                }),
+                child: const Text('Back'),
+              ),
+            if (_step < _steps.length - 1)
+              ElevatedButton(onPressed: _next, child: const Text('Next'))
             else
               ElevatedButton(onPressed: _submit, child: const Text('Complete')),
             TextButton(onPressed: widget.onCancel, child: const Text('Cancel')),
@@ -838,13 +858,111 @@ class _ProviderWizardPageState extends State<_ProviderWizardPage> {
     );
   }
 
+  Widget _buildStepBody() {
+    switch (_step) {
+      case 0:
+      case 1:
+      case 3:
+        return SingleChildScrollView(
+          child: ProviderSchemaForm(
+            schema: widget.schema,
+            values: _valuesForStep(_step),
+            onChanged: _updateValuesForStep,
+            section: _sectionForStep(_step),
+          ),
+        );
+      case 2:
+        return _buildCredentialStep();
+      default:
+        final primaryRole = primaryCredentialRole(widget.schema);
+        return Text(
+          'Review ${widget.schema.provider} configuration: '
+          '${widget.schema.credentialRoles.length} credential role(s), '
+          'primary role ${primaryRole?.role ?? "none"}.',
+        );
+    }
+  }
+
+  Widget _buildCredentialStep() {
+    if (widget.schema.credentialRoles.isEmpty) {
+      return const Text('This provider declares no credential roles.');
+    }
+    final primaryRole = primaryCredentialRole(widget.schema);
+    return SingleChildScrollView(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (final role in widget.schema.credentialRoles) ...[
+            Text(
+              '${role.label}${role.role == primaryRole?.role ? ' (required)' : ' (optional)'}',
+              style: Theme.of(context).textTheme.titleSmall,
+            ),
+            if (role.description.trim().isNotEmpty)
+              Text(role.description, style: Theme.of(context).textTheme.bodySmall),
+            const SizedBox(height: 4),
+            for (final field in role.fields)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: TextFormField(
+                  key: ValueKey('credential-${role.role}-${field.key}'),
+                  initialValue: _credentialValues[role.role]?[field.key] ?? '',
+                  obscureText: field.type == 'secret_ref',
+                  onChanged: (value) {
+                    setState(() {
+                      _credentialValues[role.role]![field.key] = value;
+                      _credentialError = null;
+                    });
+                  },
+                  decoration: InputDecoration(
+                    border: const OutlineInputBorder(),
+                    labelText:
+                        '${field.label}${field.required && role.role == primaryRole?.role ? ' *' : ''}',
+                    hintText: field.placeholder,
+                  ),
+                ),
+              ),
+            const SizedBox(height: 12),
+          ],
+        ],
+      ),
+    );
+  }
+
+  void _next() {
+    if (_step == 2 && !_validateCredentials()) {
+      return;
+    }
+    setState(() {
+      _credentialError = null;
+      _step += 1;
+    });
+  }
+
+  bool _validateCredentials() {
+    final primaryRole = primaryCredentialRole(widget.schema);
+    try {
+      for (final role in widget.schema.credentialRoles) {
+        buildProviderCredentialCommand(
+          provider: widget.schema.provider,
+          role: role,
+          values: _credentialValues[role.role] ?? const <String, String>{},
+          required: role.role == primaryRole?.role,
+        );
+      }
+    } on ArgumentError catch (error) {
+      setState(() => _credentialError = error.message?.toString() ?? error.toString());
+      return false;
+    }
+    return true;
+  }
+
   Map<String, dynamic> _valuesForStep(int step) {
     switch (step) {
       case 0:
         return _accountValues;
       case 1:
         return _applicationValues;
-      case 2:
+      case 3:
         return _profileValues;
       default:
         return {};
@@ -862,7 +980,7 @@ class _ProviderWizardPageState extends State<_ProviderWizardPage> {
           _applicationValues
             ..clear()
             ..addAll(values);
-        case 2:
+        case 3:
           _profileValues
             ..clear()
             ..addAll(values);
@@ -876,14 +994,79 @@ class _ProviderWizardPageState extends State<_ProviderWizardPage> {
         return 'account';
       case 1:
         return 'application';
-      case 2:
+      case 3:
         return 'profile';
       default:
         return 'account';
     }
   }
 
+  String _schemaDefault(
+    List<ConfigFieldSchema> fields,
+    String key,
+    String fallback,
+  ) {
+    for (final field in fields) {
+      if (field.key != key) {
+        continue;
+      }
+      if (field.defaultValue != null && field.defaultValue.toString().trim().isNotEmpty) {
+        return field.defaultValue.toString();
+      }
+      if (field.values != null && field.values!.isNotEmpty) {
+        return field.values!.first;
+      }
+    }
+    return fallback;
+  }
+
   void _submit() {
+    final providerApplicationId =
+        (_applicationValues['providerApplicationId'] ?? 'default-app-id').toString().trim();
+    final providerApplicationIdKind =
+        (_applicationValues['providerApplicationIdKind'] ??
+                _schemaDefault(widget.schema.applicationFields, 'providerApplicationIdKind', 'app_id'))
+            .toString()
+            .trim();
+    final profileRegion = (_profileValues['region'] ??
+            _applicationValues['region'] ??
+            _schemaDefault(widget.schema.profileFields, 'region', ''))
+        .toString()
+        .trim();
+    final primaryRole = primaryCredentialRole(widget.schema);
+    final credentialCommands = <ProviderCredentialCommand>[];
+    for (final role in widget.schema.credentialRoles) {
+      final command = buildProviderCredentialCommand(
+        provider: widget.schema.provider,
+        role: role,
+        values: _credentialValues[role.role] ?? const <String, String>{},
+        required: role.role == primaryRole?.role,
+      );
+      if (command != null) {
+        credentialCommands.add(command);
+      }
+    }
+    ProviderCredentialCommand? primaryCredential;
+    for (final command in credentialCommands) {
+      if (primaryRole != null && command.credentialRole == primaryRole.role) {
+        primaryCredential = command;
+        break;
+      }
+    }
+    primaryCredential ??= credentialCommands.isNotEmpty ? credentialCommands.first : null;
+    String? webhookSecretRef;
+    for (final role in widget.schema.credentialRoles) {
+      if (role.role == 'webhook_signing') {
+        final hasWebhookValues = (_credentialValues[role.role] ?? const <String, String>{})
+            .values
+            .any((value) => value.trim().isNotEmpty);
+        if (hasWebhookValues) {
+          webhookSecretRef = providerCredentialRefForRole(widget.schema.provider, role);
+        }
+        break;
+      }
+    }
+
     widget.onComplete(
       ProviderWizardResult(
         account: ProviderAccountCommand(
@@ -896,21 +1079,27 @@ class _ProviderWizardPageState extends State<_ProviderWizardPage> {
           code: (_applicationValues['code'] ?? '${widget.schema.provider}-app').toString(),
           name: (_applicationValues['name'] ?? widget.schema.displayName).toString(),
           environment: (_applicationValues['environment'] ?? 'production').toString(),
-          providerApplicationId:
-              (_applicationValues['providerApplicationId'] ?? 'default-app-id').toString(),
+          providerApplicationId: providerApplicationId,
           providerApplicationIdKind:
-              (_applicationValues['providerApplicationIdKind'] ?? 'app_id').toString(),
+              providerApplicationIdKind.isEmpty ? 'app_id' : providerApplicationIdKind,
           configSnapshot: Map<String, dynamic>.from(_applicationValues),
         ),
-        credentials: const [],
+        credentials: credentialCommands,
         profile: ProviderProfileCommand(
           provider: widget.schema.provider,
           code: (_profileValues['code'] ?? widget.schema.provider).toString(),
           name: (_profileValues['name'] ?? widget.schema.displayName).toString(),
-          isDefault: _profileValues['isDefault'] as bool? ?? false,
+          isDefault: _profileValues['isDefault'] as bool? ?? true,
           priority: (_profileValues['priority'] as num?)?.toInt() ?? 100,
           environment: (_profileValues['environment'] ?? 'production').toString(),
-          capabilities: const {},
+          region: profileRegion.isEmpty ? null : profileRegion,
+          providerAppId: providerApplicationId.isEmpty ? null : providerApplicationId,
+          endpoint: (_profileValues['endpoint'] ?? '').toString().trim().isEmpty
+              ? null
+              : _profileValues['endpoint'].toString().trim(),
+          credentialRef: primaryCredential?.credentialRef,
+          webhookSecretRef: webhookSecretRef,
+          capabilities: providerCapabilitiesFromSchema(widget.schema, profileRegion),
           configSnapshot: Map<String, dynamic>.from(_profileValues),
         ),
       ),
