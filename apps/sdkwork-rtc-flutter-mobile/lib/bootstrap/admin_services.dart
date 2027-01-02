@@ -62,5 +62,6 @@ PersistProviderWizardServices toWizardServices(RtcAdminServices services) {
     applications: services.applications,
     credentials: services.credentials,
     profiles: services.profiles,
+    routes: services.routes,
   );
 }

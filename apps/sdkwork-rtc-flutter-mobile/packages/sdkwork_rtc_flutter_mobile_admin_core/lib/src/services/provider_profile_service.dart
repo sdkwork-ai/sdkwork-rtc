@@ -14,6 +14,8 @@ class ProviderProfileService {
 
   Future<PaginatedListResult<ProviderProfile>> list({
     String? provider,
+    String? status,
+    String? environment,
     int? page,
     int? pageSize,
     String? cursor,
@@ -25,7 +27,10 @@ class ProviderProfileService {
       pageSize,
       cursor,
       sort,
-      search ?? provider,
+      search,
+      provider,
+      status,
+      environment,
     );
     return PaginatedListResult(
       items: backendResponseItems(response)
