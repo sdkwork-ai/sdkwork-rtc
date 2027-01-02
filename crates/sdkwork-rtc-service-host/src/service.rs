@@ -3550,7 +3550,11 @@ impl RtcProductService {
             .await
             .map_err(backend_error_from_product)?;
         let profile = self
-            .retrieve_provider_profile_impl(tenant_id, organization_id, provider_profile_id.clone())
+            .retrieve_provider_profile_impl(
+                tenant_id.clone(),
+                organization_id,
+                provider_profile_id.clone(),
+            )
             .await?;
         let provider = self
             .registry
