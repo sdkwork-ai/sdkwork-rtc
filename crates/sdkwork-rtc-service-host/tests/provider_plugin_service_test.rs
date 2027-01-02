@@ -2781,7 +2781,9 @@ async fn product_service_hydrates_non_default_scope_for_provider_webhook_after_r
                 .with_provider(Arc::new(FakeProvider::new("acme", true)))
                 .expect("acme provider should register")
         };
-        let writer = test_rtc_service(registry()).with_persistence(persistence.clone());
+        let writer = test_rtc_service(registry())
+            .with_persistence(persistence.clone())
+            .seed_default_room("965", "966", "967");
         let account = writer
             .create_provider_account(
                 "965".into(),
@@ -2827,6 +2829,24 @@ async fn product_service_hydrates_non_default_scope_for_provider_webhook_after_r
             )
             .await
             .expect("provider profile should create");
+        let session = writer
+            .create_media_session(
+                "965".into(),
+                Some("966".into()),
+                "967".into(),
+                RtcCreateAppMediaSessionRequest {
+                    room_id: "room-default".into(),
+                    media_mode: RtcMediaSessionMode::Video,
+                    provider_profile_id: Some(profile.id.clone()),
+                    provider: Some("acme".into()),
+                    region: None,
+                    recording_requested: false,
+                    metadata: serde_json::json!({}),
+                    idempotency_key: None,
+                },
+            )
+            .await
+            .expect("media session should create");
         let batches = persistence.batches();
         persistence
             .runtime_snapshots
@@ -2835,6 +2855,10 @@ async fn product_service_hydrates_non_default_scope_for_provider_webhook_after_r
             .insert(
                 ("965".into(), "966".into()),
                 RtcPersistenceChangeSet {
+                    media_sessions: batches
+                        .iter()
+                        .flat_map(|batch| batch.media_sessions.clone())
+                        .collect(),
                     provider_accounts: batches
                         .iter()
                         .flat_map(|batch| batch.provider_accounts.clone())
@@ -2869,7 +2893,8 @@ async fn product_service_hydrates_non_default_scope_for_provider_webhook_after_r
                         payload: serde_json::json!({
                             "eventType": "room_ended",
                             "eventId": "evt-restart-1",
-                            "roomId": "room-965",
+                            "roomId": "room-default",
+                            "sessionId": session.id,
                             "recordingId": "recording-965"
                         }),
                     },
@@ -2882,6 +2907,10 @@ async fn product_service_hydrates_non_default_scope_for_provider_webhook_after_r
         assert_eq!(
             record.provider_profile_id.as_deref(),
             Some(profile.id.as_str())
+        );
+        assert_eq!(
+            record.media_session_id.as_deref(),
+            Some(session.id.as_str())
         );
     }
     .await;
