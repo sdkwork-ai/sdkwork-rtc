@@ -21,14 +21,15 @@
         "minLazyRouteChunks": 1
       },
       "lazyBoundaries": [
-        "route:admin -> lazy AdminApp route chunk",
+        "route:admin -> lazy AdminApp route chunk with admin i18n catalog",
         "route:media -> lazy RtcApp route chunk",
+        "route:sign-in -> lazy IAM auth routes and IAM auth runtime",
         "provider runtimes -> dynamic import at media join"
       ],
       "gateCommand": "pnpm run check:bundle-budget",
       "evidence": [
-        "Route and provider boundaries are dynamic imports in src/App.tsx and packages/sdkwork-rtc-pc-rtc/src/services/rtcProviderPackageImport.ts.",
-        "Built artifact is checked by scripts/audit-bundle-budget.mjs against the web-desktop budget; edge delivery compresses response payloads."
+        "Route, auth, admin i18n, and provider boundaries are dynamic imports in src/App.tsx, src/AppAuthGate.tsx, src/AdminApp.tsx, src/bootstrap/runtime.ts, and packages/sdkwork-rtc-pc-rtc/src/services/rtcProviderPackageImport.ts.",
+        "Built artifact is checked by scripts/audit-bundle-budget.mjs against the web-desktop budget; production cloud build measured 122.5 KiB initial JS gzip and 118.9 KiB largest initial chunk; edge delivery compresses response payloads."
       ]
     }
   ]
