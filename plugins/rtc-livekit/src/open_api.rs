@@ -3,7 +3,6 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use sdkwork_communication_rtc_service::{RtcContractError, RtcProviderQueryRequest};
 use serde_json::{Map, Value as JsonValue, json};
 
-use sdkwork_open_livekit::rtc_open_api as open_api;
 pub use sdkwork_open_livekit::rtc_open_api::LivekitRtcOpenApiRequest;
 use sdkwork_open_livekit::rtc_open_api::{
     LivekitRtcQuery, LivekitRtcRequestConfig, build_signed_request,

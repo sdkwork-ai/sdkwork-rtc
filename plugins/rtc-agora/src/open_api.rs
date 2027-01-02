@@ -1,7 +1,6 @@
 use sdkwork_communication_rtc_service::{RtcContractError, RtcProviderQueryRequest};
 use serde_json::{Map, Value as JsonValue, json};
 
-use sdkwork_open_agora::rtc_open_api as open_api;
 pub use sdkwork_open_agora::rtc_open_api::AgoraRtcOpenApiRequest;
 use sdkwork_open_agora::rtc_open_api::{
     AgoraRtcQuery, AgoraRtcRequestConfig, build_signed_request,

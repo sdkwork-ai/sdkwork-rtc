@@ -1,7 +1,6 @@
 use sdkwork_communication_rtc_service::{RtcContractError, RtcProviderQueryRequest};
 use serde_json::{Map, Value as JsonValue, json};
 
-use sdkwork_open_aliyun::rtc_open_api as open_api;
 pub use sdkwork_open_aliyun::rtc_open_api::AliyunRtcOpenApiRequest;
 use sdkwork_open_aliyun::rtc_open_api::{
     AliyunRtcQuery, AliyunRtcRequestConfig, build_signed_request,
