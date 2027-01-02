@@ -3501,7 +3501,13 @@ impl RtcProductService {
                 "RTC provider webhook provider mismatch".to_string(),
             ));
         }
-        let (webhook_secret_ref, signature_header, secret_tenant_id, secret_organization_id) = {
+        let (
+            webhook_secret_ref,
+            fallback_webhook_secret_ref,
+            signature_header,
+            secret_tenant_id,
+            secret_organization_id,
+        ) = {
             let state = self.state.lock().expect("rtc product state lock");
             let media_session_id = resolve_webhook_media_session_id(&state, &parsed);
             let provider_profile_id = validate_provider_webhook_event_binding(
@@ -3522,29 +3528,60 @@ impl RtcProductService {
             let webhook_secret_ref = profile
                 .webhook_secret_ref
                 .as_deref()
-                .filter(|value| !value.trim().is_empty())
-                .ok_or_else(|| {
-                    RtcBackendApiError::BadRequest(
-                        "RTC provider profile webhook secret ref is not configured".to_string(),
-                    )
-                })?
-                .to_owned();
+                .map(str::trim)
+                .filter(|value| !value.is_empty())
+                .map(str::to_owned);
+            let fallback_webhook_secret_ref = (profile.provider == "livekit")
+                .then(|| {
+                    profile
+                        .credential_ref
+                        .as_deref()
+                        .map(str::trim)
+                        .filter(|value| !value.is_empty())
+                        .map(str::to_owned)
+                })
+                .flatten();
+            if webhook_secret_ref.is_none() && fallback_webhook_secret_ref.is_none() {
+                return Err(RtcBackendApiError::BadRequest(
+                    "RTC provider profile webhook secret ref is not configured".to_string(),
+                ));
+            }
             let signature_header = parsed.signature_header.clone();
             (
                 webhook_secret_ref,
+                fallback_webhook_secret_ref,
                 signature_header,
                 profile.tenant_id.clone(),
                 profile.organization_id.clone(),
             )
         };
-        let webhook_secret = self
-            .secret_resolver
-            .resolve_secret_scoped(
-                secret_tenant_id.as_str(),
-                secret_organization_id.as_str(),
-                webhook_secret_ref.as_str(),
-            )
-            .map_err(|_| {
+        let webhook_secret = webhook_secret_ref
+            .as_deref()
+            .and_then(|secret_ref| {
+                self.secret_resolver
+                    .resolve_secret_scoped(
+                        secret_tenant_id.as_str(),
+                        secret_organization_id.as_str(),
+                        secret_ref,
+                    )
+                    .ok()
+                    .filter(|secret| !secret.trim().is_empty())
+            })
+            .or_else(|| {
+                fallback_webhook_secret_ref
+                    .as_deref()
+                    .and_then(|secret_ref| {
+                        self.secret_resolver
+                            .resolve_secret_scoped(
+                                secret_tenant_id.as_str(),
+                                secret_organization_id.as_str(),
+                                secret_ref,
+                            )
+                            .ok()
+                            .filter(|secret| !secret.trim().is_empty())
+                    })
+            })
+            .ok_or_else(|| {
                 RtcBackendApiError::BadRequest(
                     "RTC provider webhook secret could not be resolved".to_string(),
                 )
@@ -9142,6 +9179,17 @@ fn build_provider_profile_verify_checks(
             .as_deref()
             .map(str::trim)
             .filter(|value| !value.is_empty());
+        let livekit_fallback_ref = (profile.provider == "livekit")
+            .then(|| {
+                profile
+                    .credential_ref
+                    .as_deref()
+                    .map(str::trim)
+                    .filter(|value| !value.is_empty())
+            })
+            .flatten();
+        let webhook_secret_configured =
+            webhook_secret_ref.is_some() || livekit_fallback_ref.is_some();
         let webhook_secret_resolved = webhook_secret_ref
             .and_then(|secret_ref| {
                 secret_resolver
@@ -9152,9 +9200,22 @@ fn build_provider_profile_verify_checks(
                     )
                     .ok()
             })
-            .is_some_and(|secret| !secret.trim().is_empty());
+            .filter(|secret| !secret.trim().is_empty())
+            .or_else(|| {
+                livekit_fallback_ref.and_then(|secret_ref| {
+                    secret_resolver
+                        .resolve_secret_scoped(
+                            profile.tenant_id.as_str(),
+                            profile.organization_id.as_str(),
+                            secret_ref,
+                        )
+                        .ok()
+                        .filter(|secret| !secret.trim().is_empty())
+                })
+            })
+            .is_some();
         let webhook_ready =
-            profile.capabilities.webhook && webhook_secret_ref.is_some() && webhook_secret_resolved;
+            profile.capabilities.webhook && webhook_secret_configured && webhook_secret_resolved;
         checks.push(provider_profile_verify_check(
             "webhook_secret",
             if webhook_ready {

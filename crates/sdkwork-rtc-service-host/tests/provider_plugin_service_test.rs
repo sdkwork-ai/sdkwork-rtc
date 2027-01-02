@@ -33,7 +33,7 @@ use sdkwork_communication_rtc_service::{
     RtcRuntimeLoadRequest, RtcScopedListQuery, RtcSessionHandle, RtcSessionTokenGrantStatus,
     RtcStaleMediaSessionReconcileCandidates, RtcStaleMediaSessionReconcileQuery,
     RtcTenantOrganizationScope, apply_list_window, hash_participant_credential_token,
-    verify_hmac_sha256_payload,
+    sign_hmac_sha256_payload_hex, verify_hmac_sha256_payload,
 };
 use sdkwork_routes_rtc_app_api::service::{
     RtcAppApiError, RtcAppApiService, RtcAppListQuery, RtcCreateAppMediaSessionRequest,
@@ -3012,6 +3012,97 @@ async fn product_service_preserves_credential_secret_metadata_when_secret_fields
         None => unsafe { std::env::remove_var(master_env) },
     }
     result
+}
+
+#[tokio::test]
+async fn product_service_verifies_livekit_webhooks_with_profile_api_secret_fallback() {
+    let registry = RtcProviderPluginRegistry::new()
+        .with_provider(Arc::new(FakeProvider::new("livekit", true)))
+        .expect("livekit provider should register");
+    let service = test_rtc_service(registry).seed_default_room("974", "975", "976");
+    let mut profile_command = provider_profile_command("livekit", "default", true, 0);
+    profile_command.credential_ref = Some("secret://rtc/livekit/credential".into());
+    profile_command.webhook_secret_ref = Some("secret://rtc/livekit/missing-webhook".into());
+    let profile = service
+        .create_provider_profile(
+            "974".into(),
+            Some("975".into()),
+            "976".into(),
+            profile_command,
+        )
+        .await
+        .expect("livekit profile should create");
+    let session = service
+        .create_media_session(
+            "974".into(),
+            Some("975".into()),
+            "976".into(),
+            RtcCreateAppMediaSessionRequest {
+                room_id: "room-default".into(),
+                media_mode: RtcMediaSessionMode::Video,
+                provider_profile_id: Some(profile.id.clone()),
+                provider: Some("livekit".into()),
+                region: None,
+                recording_requested: false,
+                metadata: serde_json::json!({}),
+                idempotency_key: None,
+            },
+        )
+        .await
+        .expect("livekit session should create");
+
+    let verification = service
+        .verify_provider_profile(
+            "974".into(),
+            Some("975".into()),
+            profile.id.clone(),
+            sdkwork_communication_rtc_service::RtcProviderProfileVerifyRequest {
+                query_kind: sdkwork_communication_rtc_service::RtcProviderProfileVerifyKind::Full,
+                timeout_ms: Some(3_000),
+            },
+        )
+        .await
+        .expect("livekit profile verification should succeed");
+    assert!(
+        verification
+            .checks
+            .iter()
+            .find(|check| check.name == "webhook_secret")
+            .is_some_and(|check| {
+                check.status
+                    == sdkwork_communication_rtc_service::RtcProviderProfileVerifyCheckStatus::Passed
+            }),
+        "livekit webhook verification should fall back to the profile API secret"
+    );
+
+    let payload = serde_json::json!({
+        "eventType": "room_ended",
+        "eventId": "livekit-fallback-webhook",
+        "roomId": "room-default",
+        "sessionId": session.id,
+        "recordingId": "recording-livekit-fallback"
+    });
+    let raw_body = serde_json::to_string(&payload).expect("payload json");
+    let signature =
+        sign_hmac_sha256_payload_hex("livekit-credential-test-secret", raw_body.as_str());
+    let record = service
+        .receive_provider_webhook_event(
+            "livekit".into(),
+            RtcProviderWebhookIngress {
+                provider_profile_id: Some(profile.id.clone()),
+                external_event_id: None,
+                event_type: None,
+                received_at: Some("2026-06-10T00:00:00.000Z".into()),
+                http_headers: vec![("X-Test-Signature".into(), signature)],
+                raw_body,
+            },
+        )
+        .await
+        .expect("livekit webhook should verify with the profile API secret fallback");
+    assert_eq!(
+        record.media_session_id.as_deref(),
+        Some(session.id.as_str())
+    );
 }
 
 #[tokio::test]

@@ -437,6 +437,65 @@ fn test_livekit_active_query_uses_profile_credential_context() {
 }
 
 #[test]
+fn test_livekit_webhook_verifies_official_jwt_and_rejects_tampering() {
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    use base64::Engine as _;
+    use hmac::{Hmac, Mac as _};
+    use sha2::{Digest as _, Sha256};
+
+    let provider = LivekitRtcProvider::new(LivekitRtcProviderConfig {
+        access_endpoint: "wss://rtc.livekit.local/session".into(),
+        region: "self-hosted".into(),
+        ..Default::default()
+    });
+    let secret = "livekit-api-secret";
+    let payload = r#"{"event":"participant_joined","id":"livekit-jwt-event-1"}"#;
+    let now = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|duration| duration.as_secs() as i64)
+        .unwrap_or(0);
+    let header = base64::engine::general_purpose::URL_SAFE_NO_PAD
+        .encode(serde_json::json!({ "alg": "HS256", "typ": "JWT" }).to_string());
+    let claims = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(
+        serde_json::json!({
+            "iss": "livekit-api-key",
+            "nbf": now - 10,
+            "exp": now + 300,
+            "sha256": base64::engine::general_purpose::STANDARD
+                .encode(Sha256::digest(payload.as_bytes())),
+        })
+        .to_string(),
+    );
+    let signing_input = format!("{header}.{claims}");
+    let mut mac = Hmac::<Sha256>::new_from_slice(secret.as_bytes()).expect("hmac key");
+    mac.update(signing_input.as_bytes());
+    let signature =
+        base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(mac.finalize().into_bytes());
+    let token = format!("{signing_input}.{signature}");
+
+    provider
+        .verify_provider_webhook_signature(RtcProviderWebhookVerifyRequest {
+            headers: Vec::new(),
+            raw_payload: payload.into(),
+            signature_header: Some(format!("Bearer {token}")),
+            webhook_secret: secret.into(),
+        })
+        .expect("official livekit webhook jwt should verify");
+    assert!(
+        provider
+            .verify_provider_webhook_signature(RtcProviderWebhookVerifyRequest {
+                headers: Vec::new(),
+                raw_payload: r#"{"event":"participant_left"}"#.into(),
+                signature_header: Some(format!("Bearer {token}")),
+                webhook_secret: secret.into(),
+            })
+            .is_err(),
+        "tampered livekit webhook body must fail verification"
+    );
+}
+
+#[test]
 fn test_livekit_webhook_classifies_left_and_failed_egress() {
     let provider = LivekitRtcProvider::new(LivekitRtcProviderConfig {
         access_endpoint: "wss://rtc.livekit.local/session".into(),
