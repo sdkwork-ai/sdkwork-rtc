@@ -85,7 +85,15 @@ pub fn provider_query_base_snapshot(
 pub fn get_path<'a>(value: &'a JsonValue, path: &[&str]) -> Option<&'a JsonValue> {
     let mut current = value;
     for segment in path {
-        current = current.get(*segment)?;
+        current = current
+            .as_array()
+            .and_then(|items| {
+                segment
+                    .parse::<usize>()
+                    .ok()
+                    .and_then(|index| items.get(index))
+            })
+            .or_else(|| current.get(*segment))?;
     }
     Some(current)
 }
@@ -194,4 +202,53 @@ fn format_request_id(request_id: Option<&str>) -> String {
     request_id
         .map(|request_id| format!(" requestId={request_id}"))
         .unwrap_or_default()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn json_paths_support_arrays_and_scalars() {
+        let value = json!({
+            "items": [
+                {"egressId": "egress-1"},
+                {"egressId": "egress-2"}
+            ],
+            "nextCursor": "cursor-2"
+        });
+        assert_eq!(
+            first_string_from_paths(&value, &[&["items", "1", "egressId"]]),
+            Some("egress-2".into())
+        );
+        assert_eq!(
+            first_string_from_paths(&value, &[&["nextCursor"]]),
+            Some("cursor-2".into())
+        );
+    }
+
+    #[test]
+    fn provider_query_response_rejects_non_2xx_and_provider_errors() {
+        let error = parse_provider_query_response(
+            "vendor",
+            503,
+            r#"{"requestId":"request-1"}"#,
+            &[&["requestId"]],
+            |_| None,
+        )
+        .expect_err("non-2xx must fail closed");
+        assert!(error.to_string().contains("HTTP 503"));
+        assert!(error.to_string().contains("request-1"));
+
+        let error = parse_provider_query_response(
+            "vendor",
+            200,
+            r#"{"code":"500","message":"bad"}"#,
+            &[],
+            |body| Some((Some("500".into()), Some("bad".into()))),
+        )
+        .expect_err("provider error payload must fail closed");
+        assert!(error.to_string().contains("500"));
+        assert!(error.to_string().contains("bad"));
+    }
 }
