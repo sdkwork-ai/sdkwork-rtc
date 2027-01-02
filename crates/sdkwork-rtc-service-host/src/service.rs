@@ -3696,16 +3696,21 @@ impl RtcProductService {
             .map_err(backend_error_from_product)?;
         let job = self.record_provider_query_result(&tenant_id, Some(&organization_id), &result)?;
         if matches!(result.query_kind, RtcProviderQueryKind::RecordingArtifacts) {
-            self.export_recording_artifacts_from_provider(
-                &tenant_id,
-                Some(&organization_id),
-                &actor_id,
-                &result,
-                None,
-                Some(job.id.clone()),
-            )
-            .await
-            .map_err(backend_error_from_product)?;
+            if let Err(error) = self
+                .export_recording_artifacts_from_provider(
+                    &tenant_id,
+                    Some(&organization_id),
+                    &actor_id,
+                    &result,
+                    None,
+                    Some(job.id.clone()),
+                )
+                .await
+            {
+                if !recording_export_skipped_importer_unconfigured(&error) {
+                    return Err(backend_error_from_product(error));
+                }
+            }
         }
         let changes = {
             let state = self.state.lock().expect("rtc product state lock");

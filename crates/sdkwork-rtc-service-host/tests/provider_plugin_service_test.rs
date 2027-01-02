@@ -3201,6 +3201,27 @@ async fn product_service_closes_sessions_when_drive_recording_importer_is_unconf
         )
         .await
         .expect("media session should create");
+    let query_job = service
+        .create_provider_query_job(
+            "980".into(),
+            Some("981".into()),
+            "982".into(),
+            RtcProviderQueryJobCreateRequest {
+                provider: "volcengine".into(),
+                provider_profile_id: session.provider_profile_id.clone(),
+                query_kind: RtcProviderQueryKind::RecordingArtifacts,
+                room_id: Some("room-default".into()),
+                media_session_id: Some(session.id.clone()),
+                provider_session_id: session.provider_session_id.clone(),
+                cursor: None,
+            },
+        )
+        .await
+        .expect("recording query must not fail when recording export is not configured");
+    assert_eq!(
+        query_job.query_kind,
+        RtcProviderQueryKind::RecordingArtifacts
+    );
     let closed = service
         .close_media_session(
             "980".into(),
