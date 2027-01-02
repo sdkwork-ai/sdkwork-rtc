@@ -200,11 +200,10 @@ fn livekit_egress_failed(payload: &serde_json::Value) -> bool {
     if status.contains("fail") || status.contains("abort") || status.contains("error") {
         return true;
     }
-    let has_error = payload
+    payload
         .get("egressInfo")
         .or_else(|| payload.get("egress"))
         .and_then(|egress| egress.get("error"))
         .and_then(serde_json::Value::as_str)
-        .is_some_and(|message| !message.trim().is_empty());
-    has_error
+        .is_some_and(|message| !message.trim().is_empty())
 }
