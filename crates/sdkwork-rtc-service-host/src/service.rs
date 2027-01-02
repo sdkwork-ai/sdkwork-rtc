@@ -9773,7 +9773,9 @@ fn build_provider_query_credential_context(
         (api_role, profile.provider_application_id.as_deref())
     {
         let credential = state.provider_credentials.values().find(|credential| {
-            credential.provider_application_id == application_id
+            credential.tenant_id == profile.tenant_id
+                && credential.organization_id == profile.organization_id
+                && credential.provider_application_id == application_id
                 && credential.provider == profile.provider
                 && credential.credential_role == api_role
                 && credential.is_active()
