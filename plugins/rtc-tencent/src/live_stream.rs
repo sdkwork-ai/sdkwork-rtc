@@ -4,7 +4,12 @@ use sdkwork_communication_rtc_service::{
     format_cdn_relay_provider_session_id, require_signed_provider_configuration,
     utc_now_rfc3339_millis,
 };
-use serde_json::{Map, Value as JsonValue, json};
+use sdkwork_open_tencentcloud::rtc_open_api::{
+    TENCENT_RTC_ACTION_START_PUBLISH_CDN_STREAM, TENCENT_RTC_ACTION_STOP_PUBLISH_CDN_STREAM,
+    build_rtc_cdn_relay_start_body, build_rtc_cdn_relay_stop_body, parse_rtc_cdn_relay_response,
+    parse_rtc_error,
+};
+use serde_json::{Value as JsonValue, json};
 
 use crate::config::TencentRtcProviderConfig;
 use crate::open_api::{
@@ -26,29 +31,29 @@ pub(crate) fn start_cdn_relay(
     }
 
     let signed_at = utc_now_rfc3339_millis();
-    let body = start_cdn_relay_body(config, &request)?;
+    let body = build_rtc_cdn_relay_start_body(
+        request.rtc_session_id.as_str(),
+        config.sdk_app_id.as_deref(),
+        request.stream_id.as_deref(),
+        request.region.as_deref(),
+    )
+    .map_err(|error| {
+        RtcContractError::Conflict(format!("failed to encode tencent cdn relay body: {error}"))
+    })?;
     let provider_request = build_signed_tencent_action_request(
         config,
-        "StartPublishCdnStream",
+        TENCENT_RTC_ACTION_START_PUBLISH_CDN_STREAM,
         body.as_str(),
         signed_at.as_str(),
     )?;
     let provider_response = executor.execute(&provider_request)?;
     let provider_body = parse_provider_response(&provider_response)?;
-    let relay_id = provider_body
-        .pointer("/Response/TaskId")
-        .and_then(JsonValue::as_str)
-        .map(str::to_string)
+    let cdn = parse_rtc_cdn_relay_response(&provider_body);
+    let relay_id = cdn
+        .task_id
         .unwrap_or_else(|| format!("tencent-cdn:{}", request.rtc_session_id));
-    let push_url = provider_body
-        .pointer("/Response/PublishCdnUrl")
-        .and_then(JsonValue::as_str)
-        .map(str::to_string);
-    let pull_url = provider_body
-        .pointer("/Response/PlayUrl")
-        .and_then(JsonValue::as_str)
-        .map(str::to_string)
-        .or_else(|| push_url.clone());
+    let push_url = cdn.publish_url;
+    let pull_url = cdn.play_url.or_else(|| push_url.clone());
     let provider_snapshot_json = Some(request_snapshot(
         &provider_request,
         Some(&provider_response),
@@ -83,10 +88,15 @@ pub(crate) fn stop_cdn_relay(
     }
 
     let signed_at = utc_now_rfc3339_millis();
-    let body = stop_cdn_relay_body(config, &request)?;
+    let body = build_rtc_cdn_relay_stop_body(&request.relay_id, config.sdk_app_id.as_deref())
+        .map_err(|error| {
+            RtcContractError::Conflict(format!(
+                "failed to encode tencent cdn relay stop body: {error}"
+            ))
+        })?;
     let provider_request = build_signed_tencent_action_request(
         config,
-        "StopPublishCdnStream",
+        TENCENT_RTC_ACTION_STOP_PUBLISH_CDN_STREAM,
         body.as_str(),
         signed_at.as_str(),
     )?;
@@ -146,64 +156,6 @@ fn development_cdn_relay_handle(request: &RtcCdnRelayStartRequest) -> RtcCdnRela
     }
 }
 
-fn start_cdn_relay_body(
-    config: &TencentRtcProviderConfig,
-    request: &RtcCdnRelayStartRequest,
-) -> Result<String, RtcContractError> {
-    let mut body = Map::new();
-    if let Some(sdk_app_id) = config
-        .sdk_app_id
-        .as_deref()
-        .filter(|value| !value.is_empty())
-    {
-        body.insert("SdkAppId".into(), parse_sdk_app_id(sdk_app_id)?);
-    }
-    body.insert(
-        "RoomId".into(),
-        JsonValue::String(request.rtc_session_id.clone()),
-    );
-    if let Some(stream_id) = request
-        .stream_id
-        .as_deref()
-        .filter(|value| !value.is_empty())
-    {
-        body.insert("StreamId".into(), JsonValue::String(stream_id.into()));
-    }
-    if let Some(region) = request.region.as_deref().filter(|value| !value.is_empty()) {
-        body.insert("Region".into(), JsonValue::String(region.into()));
-    }
-    serde_json::to_string(&JsonValue::Object(body)).map_err(|error| {
-        RtcContractError::Conflict(format!("failed to encode tencent cdn relay body: {error}"))
-    })
-}
-
-fn stop_cdn_relay_body(
-    config: &TencentRtcProviderConfig,
-    request: &RtcCdnRelayStopRequest,
-) -> Result<String, RtcContractError> {
-    let mut body = Map::new();
-    if let Some(sdk_app_id) = config
-        .sdk_app_id
-        .as_deref()
-        .filter(|value| !value.is_empty())
-    {
-        body.insert("SdkAppId".into(), parse_sdk_app_id(sdk_app_id)?);
-    }
-    body.insert("TaskId".into(), JsonValue::String(request.relay_id.clone()));
-    serde_json::to_string(&JsonValue::Object(body)).map_err(|error| {
-        RtcContractError::Conflict(format!(
-            "failed to encode tencent cdn relay stop body: {error}"
-        ))
-    })
-}
-
-fn parse_sdk_app_id(value: &str) -> Result<JsonValue, RtcContractError> {
-    let parsed = value.parse::<u64>().map_err(|error| {
-        RtcContractError::Conflict(format!("invalid tencent SDKAppId {value}: {error}"))
-    })?;
-    Ok(JsonValue::Number(parsed.into()))
-}
-
 fn parse_provider_response(
     response: &crate::open_api::TencentRtcOpenApiResponse,
 ) -> Result<JsonValue, RtcContractError> {
@@ -219,16 +171,11 @@ fn parse_provider_response(
             "failed to parse tencent cdn relay response JSON: {error}"
         ))
     })?;
-    if let Some(error) = body
-        .pointer("/Response/Error/Code")
-        .and_then(JsonValue::as_str)
-    {
-        let message = body
-            .pointer("/Response/Error/Message")
-            .and_then(JsonValue::as_str)
-            .unwrap_or("unknown");
+    if let Some(error) = parse_rtc_error(&body) {
+        let code = error.code.unwrap_or_else(|| "unknown".to_string());
+        let message = error.message.unwrap_or_else(|| "unknown".to_string());
         return Err(RtcContractError::Unavailable(format!(
-            "tencent cdn relay failed with provider error {error}: {message}"
+            "tencent cdn relay failed with provider error {code}: {message}"
         )));
     }
     Ok(body)
