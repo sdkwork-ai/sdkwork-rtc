@@ -3190,6 +3190,15 @@ async fn product_service_close_after_restart_keeps_lazily_loaded_participants_in
     .await
     .expect("completion record should exist after restart close");
     assert_eq!(completion.participant_count, 1);
+    assert_eq!(
+        completion
+            .participants
+            .iter()
+            .map(|participant| participant.participant_id.as_str())
+            .collect::<Vec<_>>(),
+        vec!["participant-guest"],
+        "participants loaded lazily with the session must appear in the completion record"
+    );
 }
 
 #[tokio::test]
