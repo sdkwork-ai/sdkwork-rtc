@@ -72,6 +72,9 @@ impl AgoraRtcProvider {
         AgoraRtcProviderConfig {
             app_id: context.merge_app_id(&self.config.app_id),
             app_certificate: context.merge_signing_secret(&self.config.app_certificate),
+            customer_id: context.merge_api_credential_id(&self.config.customer_id),
+            customer_secret: context
+                .merge_api_credential_secret(&self.config.customer_secret),
             credential_ttl_seconds: context.merge_ttl(self.config.credential_ttl_seconds),
             ..self.config.clone()
         }
@@ -79,6 +82,10 @@ impl AgoraRtcProvider {
 
     fn signing_configured(config: &AgoraRtcProviderConfig) -> bool {
         config.app_id.is_some() && config.app_certificate.is_some()
+    }
+
+    fn query_signing_configured(config: &AgoraRtcProviderConfig) -> bool {
+        config.customer_id.is_some() && config.customer_secret.is_some()
     }
 }
 
@@ -177,6 +184,15 @@ impl RtcProviderPort for AgoraRtcProvider {
         query::query_provider_state(&self.config, self.open_api_executor.as_deref(), request)
     }
 
+    fn query_provider_state_with_context(
+        &self,
+        request: RtcProviderQueryRequest,
+        context: Option<&RtcParticipantCredentialContext>,
+    ) -> Result<RtcProviderQueryResult, RtcContractError> {
+        let config = self.effective_config(context);
+        query::query_provider_state(&config, self.open_api_executor.as_deref(), request)
+    }
+
     fn export_recording_artifact(
         &self,
         tenant_id: &str,
@@ -220,8 +236,10 @@ impl RtcProviderPort for AgoraRtcProvider {
         );
         details.insert(
             "activeQueryMode".into(),
-            if self.open_api_executor.is_some() {
-                "open-api-executor"
+            if self.open_api_executor.is_some()
+                && Self::query_signing_configured(&self.config)
+            {
+                "signed-open-api"
             } else {
                 "unconfigured"
             }
@@ -239,6 +257,7 @@ impl RtcProviderPort for AgoraRtcProvider {
         ProviderHealthSnapshot {
             plugin_id: AGORA_RTC_PLUGIN_ID.into(),
             status: if Self::signing_configured(&self.config)
+                && Self::query_signing_configured(&self.config)
                 && self.open_api_executor.is_some()
                 && self.recording_importer.is_some()
             {

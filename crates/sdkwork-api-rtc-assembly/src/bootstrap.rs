@@ -11,7 +11,9 @@ use axum::Router;
 use sdkwork_communication_rtc_repository_sqlx::{
     connect_rtc_persistence_bootstrap_from_env, persistence_from_database_pool,
 };
-use sdkwork_communication_rtc_service::rtc_persistence_required;
+use sdkwork_communication_rtc_service::{
+    rtc_persistence_required, validate_production_runtime_profile,
+};
 use sdkwork_database_sqlx::DatabasePool;
 use sdkwork_routes_rtc_backend_api::service::RtcProviderDefaultsCommand;
 use sdkwork_rtc_plugin_bootstrap::build_builtin_provider_registry;
@@ -25,6 +27,7 @@ use sdkwork_web_core::HttpRouteManifest;
 pub type ApiAssembly = ApiAssemblyContribution;
 
 async fn connect_service_from_env() -> anyhow::Result<(RtcProductService, Option<DatabasePool>)> {
+    validate_production_runtime_profile().map_err(anyhow::Error::msg)?;
     let registry = build_builtin_provider_registry()?;
     let mut service = RtcProductService::new(registry);
     let mut database_pool = None;
@@ -123,6 +126,7 @@ async fn ensure_provider_defaults_on_boot(
 async fn bootstrap_service_with_pool(
     pool: &DatabasePool,
 ) -> Result<Arc<RtcProductService>, String> {
+    validate_production_runtime_profile()?;
     let registry = build_builtin_provider_registry().map_err(|error| format!("{error}"))?;
     let mut service = RtcProductService::new(registry);
     let persistence = persistence_from_database_pool(pool.clone())

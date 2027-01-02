@@ -1,8 +1,9 @@
 use std::sync::{Arc, Mutex};
 
 use sdkwork_communication_rtc_service::{
-    RtcContractError, RtcCreateMediaSessionRequest, RtcMediaSessionMode, RtcProviderEventKind,
-    RtcProviderPluginFactory, RtcProviderPort, RtcProviderQueryKind, RtcProviderQueryRequest,
+    RtcContractError, RtcCreateMediaSessionRequest, RtcMediaSessionMode,
+    RtcParticipantCredentialContext, RtcProviderEventKind, RtcProviderPluginFactory,
+    RtcProviderPort, RtcProviderQueryKind, RtcProviderQueryRequest,
     RtcProviderWebhookParseRequest, RtcProviderWebhookVerifyRequest, RtcRecordingArtifact,
     RtcRecordingArtifactImportPort, RtcRecordingArtifactImportRequest,
     sign_hmac_sha256_payload_hex,
@@ -130,6 +131,8 @@ fn test_agora_rtc_provider_issues_signed_token_when_credentials_configured() {
         region: "global".into(),
         app_id: Some("agora-app-id".into()),
         app_certificate: Some("agora-app-cert".into()),
+        customer_id: None,
+        customer_secret: None,
         credential_ttl_seconds: 3_600,
     });
 
@@ -295,6 +298,9 @@ fn test_agora_rtc_provider_implements_webhook_and_active_query_surface() {
     let provider = AgoraRtcProvider::new(AgoraRtcProviderConfig {
         access_endpoint: "wss://rtc.agora.local/session".into(),
         region: "global".into(),
+        api_endpoint: "https://rtc.agora.local/openapi".into(),
+        customer_id: Some("agora-customer-id".into()),
+        customer_secret: Some("agora-customer-secret".into()),
         ..Default::default()
     })
     .with_open_api_executor(executor.clone());
@@ -341,7 +347,13 @@ fn test_agora_active_query_parses_success_cursor_and_fails_closed_on_errors() {
             .into(),
         },
     ));
-    let provider = AgoraRtcProvider::new(AgoraRtcProviderConfig::default())
+    let query_config = AgoraRtcProviderConfig {
+        api_endpoint: "https://rtc.agora.local/openapi".into(),
+        customer_id: Some("agora-customer-id".into()),
+        customer_secret: Some("agora-customer-secret".into()),
+        ..Default::default()
+    };
+    let provider = AgoraRtcProvider::new(query_config.clone())
         .with_open_api_executor(executor.clone());
     let query = provider
         .query_provider_state(RtcProviderQueryRequest {
@@ -366,13 +378,12 @@ fn test_agora_active_query_parses_success_cursor_and_fails_closed_on_errors() {
     assert_eq!(requests.len(), 1);
     assert_eq!(requests[0].endpoint, "https://rtc.agora.local/openapi");
 
-    let failing =
-        AgoraRtcProvider::new(AgoraRtcProviderConfig::default()).with_open_api_executor(Arc::new(
-            FakeAgoraOpenApiExecutor::with_response(AgoraRtcOpenApiResponse {
-                status_code: 503,
-                body: r#"{"requestId":"agora-request-500"}"#.into(),
-            }),
-        ));
+    let failing = AgoraRtcProvider::new(query_config.clone()).with_open_api_executor(Arc::new(
+        FakeAgoraOpenApiExecutor::with_response(AgoraRtcOpenApiResponse {
+            status_code: 503,
+            body: r#"{"requestId":"agora-request-500"}"#.into(),
+        }),
+    ));
     let error = failing
         .query_provider_state(provider_query(RtcProviderQueryKind::RoomState))
         .expect_err("agora non-2xx query must fail closed");
@@ -384,13 +395,12 @@ fn test_agora_active_query_parses_success_cursor_and_fails_closed_on_errors() {
         other => panic!("expected unavailable provider error, got {other:?}"),
     }
 
-    let error_body = AgoraRtcProvider::new(AgoraRtcProviderConfig::default())
-        .with_open_api_executor(Arc::new(FakeAgoraOpenApiExecutor::with_response(
-            AgoraRtcOpenApiResponse {
-                status_code: 200,
-                body: r#"{"success":false,"code":"401","message":"bad token"}"#.into(),
-            },
-        )));
+    let error_body = AgoraRtcProvider::new(query_config).with_open_api_executor(Arc::new(
+        FakeAgoraOpenApiExecutor::with_response(AgoraRtcOpenApiResponse {
+            status_code: 200,
+            body: r#"{"success":false,"code":"401","message":"bad token"}"#.into(),
+        }),
+    ));
     let error = error_body
         .query_provider_state(provider_query(RtcProviderQueryKind::RoomState))
         .expect_err("agora error payload must fail closed");
@@ -401,6 +411,43 @@ fn test_agora_active_query_parses_success_cursor_and_fails_closed_on_errors() {
         }
         other => panic!("expected unavailable provider error, got {other:?}"),
     }
+}
+
+#[test]
+fn test_agora_active_query_uses_profile_credential_context() {
+    let executor = Arc::new(FakeAgoraOpenApiExecutor::default());
+    let provider = AgoraRtcProvider::new(AgoraRtcProviderConfig {
+        api_endpoint: "https://rtc.agora.local/openapi".into(),
+        ..Default::default()
+    })
+    .with_open_api_executor(executor.clone());
+    let context = RtcParticipantCredentialContext {
+        provider_app_id: Some("agora-profile-app".into()),
+        signing_secret: None,
+        credential_ttl_seconds: None,
+        api_credential_id: Some("agora-profile-customer".into()),
+        api_credential_secret: Some("agora-profile-secret".into()),
+    };
+    provider
+        .query_provider_state_with_context(
+            provider_query(RtcProviderQueryKind::RoomState),
+            Some(&context),
+        )
+        .expect("profile credential context should sign the agora active query");
+    let sent = executor.last_request().expect("captured provider request");
+    assert_eq!(
+        sent.query
+            .iter()
+            .find(|(key, _)| key == "appId")
+            .map(|(_, value)| value.as_str()),
+        Some("agora-profile-app")
+    );
+    assert!(
+        sent.headers
+            .iter()
+            .any(|(key, value)| key == "Authorization" && value.starts_with("Basic ")),
+        "profile customer credentials must authenticate the agora active query"
+    );
 }
 
 fn provider_query(query_kind: RtcProviderQueryKind) -> RtcProviderQueryRequest {
@@ -434,6 +481,10 @@ impl FakeAgoraOpenApiExecutor {
             .lock()
             .expect("fake agora executor request lock")
             .clone()
+    }
+
+    fn last_request(&self) -> Option<AgoraRtcOpenApiRequest> {
+        self.requests().last().cloned()
     }
 }
 

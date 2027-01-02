@@ -16,7 +16,8 @@ use sdkwork_communication_rtc_service::{
     RtcListWindowError, RtcListWindowParams, RtcMediaArtifact, RtcMediaArtifactListPage,
     RtcMediaSession, RtcMediaSessionEndSource, RtcMediaSessionIdempotencyClaim,
     RtcMediaSessionIdempotencyRecord, RtcMediaSessionListPage, RtcMediaSessionMode,
-    RtcMediaSessionStatus, RtcParticipantCredential, RtcPersistenceChangeSet, RtcPersistenceFuture,
+    RtcMediaSessionStatus, RtcParticipantCredential, RtcParticipantCredentialContext,
+    RtcPersistenceChangeSet, RtcPersistenceFuture,
     RtcPersistencePort, RtcProviderAccountCommand, RtcProviderAccountDisableRequest,
     RtcProviderAccountListPage, RtcProviderApplication, RtcProviderApplicationCommand,
     RtcProviderApplicationDisableRequest, RtcProviderApplicationListPage, RtcProviderCredential,
@@ -2653,6 +2654,211 @@ async fn product_service_records_completion_from_provider_room_ended_webhook() {
 }
 
 #[tokio::test]
+async fn product_service_builds_provider_query_credential_context_for_agora() {
+    let query_context = Arc::new(Mutex::new(None));
+    let provider = ContextRecordingProvider::new("agora", Arc::new(Mutex::new(None)))
+        .with_query_context_capture(query_context.clone());
+    let registry = RtcProviderPluginRegistry::new()
+        .with_provider(Arc::new(provider))
+        .expect("agora provider should register");
+    let resolver = MapRtcSecretResolver::test_defaults()
+        .with_secret("secret://rtc/agora/customer-id", "agora-customer-id")
+        .with_secret(
+            "secret://rtc/agora/customer-secret",
+            "agora-customer-secret",
+        );
+    let service = RtcProductService::new(registry)
+        .with_secret_resolver(Arc::new(resolver))
+        .seed_default_room("940", "941", "942");
+
+    let account = service
+        .create_provider_account(
+            "940".into(),
+            Some("941".into()),
+            "942".into(),
+            provider_account_command("agora"),
+        )
+        .await
+        .expect("agora account should create");
+    let application = service
+        .create_provider_application(
+            "940".into(),
+            Some("941".into()),
+            "942".into(),
+            account.id,
+            provider_application_command("agora", "app_id"),
+        )
+        .await
+        .expect("agora application should create");
+
+    let mut token_credential =
+        provider_credential_command(RtcProviderCredentialRole::RtcTokenSigning, "token");
+    token_credential.credential_ref = "secret://rtc/agora/credential".into();
+    token_credential.credential_fingerprint = None;
+    service
+        .create_provider_credential(
+            "940".into(),
+            Some("941".into()),
+            "942".into(),
+            application.id.clone(),
+            token_credential,
+        )
+        .await
+        .expect("agora token signing credential should create");
+
+    let mut cloud_credential =
+        provider_credential_command(RtcProviderCredentialRole::CloudApiSigning, "cloud-api");
+    cloud_credential.credential_ref = "secret://rtc/agora/customer-id".into();
+    cloud_credential.credential_fingerprint =
+        Some("secret://rtc/agora/customer-secret".into());
+    service
+        .create_provider_credential(
+            "940".into(),
+            Some("941".into()),
+            "942".into(),
+            application.id.clone(),
+            cloud_credential,
+        )
+        .await
+        .expect("agora cloud API credential should create");
+
+    let mut profile_command = provider_profile_command("agora", "default", true, 0);
+    profile_command.provider_application_id = Some(application.id);
+    profile_command.provider_app_id = Some("agora-profile-app".into());
+    profile_command.credential_ref = Some("secret://rtc/agora/credential".into());
+    let profile = service
+        .create_provider_profile(
+            "940".into(),
+            Some("941".into()),
+            "942".into(),
+            profile_command,
+        )
+        .await
+        .expect("agora profile should create");
+
+    let job = service
+        .create_provider_query_job(
+            "940".into(),
+            Some("941".into()),
+            "942".into(),
+            RtcProviderQueryJobCreateRequest {
+                provider: "agora".into(),
+                provider_profile_id: Some(profile.id),
+                query_kind: RtcProviderQueryKind::RoomState,
+                room_id: Some("room-default".into()),
+                media_session_id: None,
+                provider_session_id: None,
+                cursor: None,
+            },
+        )
+        .await
+        .expect("agora active query should run with resolved profile credentials");
+    assert_eq!(job.provider, "agora");
+
+    let captured = query_context
+        .lock()
+        .expect("query context capture lock")
+        .clone()
+        .expect("provider query context should be captured");
+    assert_eq!(captured.provider_app_id.as_deref(), Some("agora-profile-app"));
+    assert_eq!(
+        captured.api_credential_id.as_deref(),
+        Some("agora-customer-id")
+    );
+    assert_eq!(
+        captured.api_credential_secret.as_deref(),
+        Some("agora-customer-secret")
+    );
+    assert_eq!(
+        captured.signing_secret.as_deref(),
+        Some("agora-credential-test-secret")
+    );
+}
+
+#[tokio::test]
+async fn product_service_handles_duplicate_provider_webhooks_idempotently() {
+    let registry = RtcProviderPluginRegistry::new()
+        .with_provider(Arc::new(FakeProvider::new("acme", true)))
+        .expect("acme provider should register");
+    let service = test_rtc_service(registry).seed_default_room("730", "731", "732");
+
+    let session = service
+        .create_media_session(
+            "730".into(),
+            Some("731".into()),
+            "732".into(),
+            RtcCreateAppMediaSessionRequest {
+                room_id: "room-default".into(),
+                media_mode: RtcMediaSessionMode::Video,
+                provider_profile_id: None,
+                provider: None,
+                region: Some("cn-test".into()),
+                recording_requested: true,
+                metadata: serde_json::json!({ "purpose": "webhook-idempotency" }),
+                idempotency_key: None,
+            },
+        )
+        .await
+        .expect("media session should be created through default provider");
+
+    let ingress = RtcProviderWebhookIngress::from_wrapped_test_request(
+        RtcProviderWebhookReceiveRequest {
+            provider_profile_id: Some("profile-730-731-acme-default".into()),
+            external_event_id: None,
+            event_type: None,
+            received_at: Some("2026-06-10T00:03:30.000Z".into()),
+            headers: serde_json::json!({ "X-Acme-Signature": "sig-webhook-duplicate" }),
+            payload: serde_json::json!({
+                "eventType": "room_ended",
+                "eventId": "evt-webhook-duplicate",
+                "roomId": "room-default",
+                "sessionId": session.id,
+                "recordingId": "recording-webhook-duplicate"
+            }),
+        },
+    );
+    let first = service
+        .receive_provider_webhook_event("acme".into(), ingress.clone())
+        .await
+        .expect("first webhook delivery should process");
+    let second = service
+        .receive_provider_webhook_event("acme".into(), ingress)
+        .await
+        .expect("duplicate webhook delivery must be idempotent instead of failing provider retries");
+    assert_eq!(second.id, first.id);
+    assert_eq!(second.status, "processed");
+
+    let events = RtcBackendApiService::list_provider_webhook_events(
+        &service,
+        RtcBackendListRequest {
+            tenant_id: "730".into(),
+            organization_id: Some("731".into()),
+            provider: None,
+            status: None,
+            environment: None,
+            owner_user_id: None,
+            created_after: None,
+            page: None,
+            page_size: None,
+            cursor: None,
+            q: None,
+            sort: None,
+        },
+    )
+    .await
+    .expect("webhook events should list");
+    assert_eq!(
+        events
+            .items
+            .iter()
+            .filter(|event| event.id == first.id)
+            .count(),
+        1,
+        "duplicate delivery must not insert a second in-memory or persisted event"
+    );
+}
+
+#[tokio::test]
 async fn product_service_persists_completion_change_set_after_manual_close() {
     let registry = RtcProviderPluginRegistry::new()
         .with_provider(Arc::new(FakeProvider::new("acme", true)))
@@ -3611,6 +3817,7 @@ struct FakeProvider {
 struct ContextRecordingProvider {
     inner: FakeProvider,
     export_request: Arc<Mutex<Option<RtcRecordingArtifactExportRequest>>>,
+    query_context: Arc<Mutex<Option<RtcParticipantCredentialContext>>>,
 }
 
 struct FakeProviderFactory {
@@ -4058,7 +4265,16 @@ impl ContextRecordingProvider {
         Self {
             inner: FakeProvider::new(provider, true),
             export_request,
+            query_context: Arc::new(Mutex::new(None)),
         }
+    }
+
+    fn with_query_context_capture(
+        mut self,
+        query_context: Arc<Mutex<Option<RtcParticipantCredentialContext>>>,
+    ) -> Self {
+        self.query_context = query_context;
+        self
     }
 }
 
@@ -4126,6 +4342,18 @@ impl RtcProviderPort for ContextRecordingProvider {
         &self,
         request: RtcProviderQueryRequest,
     ) -> Result<RtcProviderQueryResult, RtcContractError> {
+        self.inner.query_provider_state(request)
+    }
+
+    fn query_provider_state_with_context(
+        &self,
+        request: RtcProviderQueryRequest,
+        context: Option<&RtcParticipantCredentialContext>,
+    ) -> Result<RtcProviderQueryResult, RtcContractError> {
+        self.query_context
+            .lock()
+            .expect("query context capture lock")
+            .replace(context.cloned().unwrap_or_default());
         self.inner.query_provider_state(request)
     }
 

@@ -77,5 +77,15 @@ VALUES
      'seed-rtc-account-livekit', 'seed-rtc-app-livekit', 'livekit', 5,
      'secret_text', 'Webhook Secret', 'secret://rtc/livekit/webhook', NULL,
      'placeholder', 2, CURRENT_TIMESTAMP, 0, 0, CURRENT_TIMESTAMP,
-     CURRENT_TIMESTAMP, 0)
+     CURRENT_TIMESTAMP, 0),
+    (9613, 'seed-rtc-cred-agora-cloud-api', 100001, 0,
+     'seed-rtc-account-agora', 'seed-rtc-app-agora', 'agora', 4,
+     'access_key_pair', 'Customer ID', 'secret://rtc/agora/customer-id',
+     'secret://rtc/agora/customer-secret', 'placeholder', 2, CURRENT_TIMESTAMP,
+     0, 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 0),
+    (9614, 'seed-rtc-cred-aliyun-cloud-api', 100001, 0,
+     'seed-rtc-account-aliyun', 'seed-rtc-app-aliyun', 'aliyun', 4,
+     'access_key_pair', 'AccessKey ID', 'secret://rtc/aliyun/access-key-id',
+     'secret://rtc/aliyun/access-key-secret', 'placeholder', 2, CURRENT_TIMESTAMP,
+     0, 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 0)
 ON CONFLICT DO NOTHING;

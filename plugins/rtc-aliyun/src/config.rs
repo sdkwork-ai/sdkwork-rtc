@@ -5,6 +5,8 @@ pub struct AliyunRtcProviderConfig {
     pub region: String,
     pub app_id: Option<String>,
     pub app_key: Option<String>,
+    pub access_key_id: Option<String>,
+    pub access_key_secret: Option<String>,
     pub credential_ttl_seconds: u32,
 }
 
@@ -29,6 +31,8 @@ impl Default for AliyunRtcProviderConfig {
                 .unwrap_or_else(|| DEFAULT_REGION.into()),
             app_id: non_empty_env("SDKWORK_RTC_ALIYUN_APP_ID"),
             app_key: non_empty_env("SDKWORK_RTC_ALIYUN_APP_KEY"),
+            access_key_id: non_empty_env("SDKWORK_RTC_ALIYUN_ACCESS_KEY_ID"),
+            access_key_secret: non_empty_env("SDKWORK_RTC_ALIYUN_ACCESS_KEY_SECRET"),
             credential_ttl_seconds: std::env::var("SDKWORK_RTC_ALIYUN_CREDENTIAL_TTL_SECONDS")
                 .ok()
                 .and_then(|value| value.parse::<u32>().ok())

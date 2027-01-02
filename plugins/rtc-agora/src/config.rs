@@ -5,6 +5,8 @@ pub struct AgoraRtcProviderConfig {
     pub region: String,
     pub app_id: Option<String>,
     pub app_certificate: Option<String>,
+    pub customer_id: Option<String>,
+    pub customer_secret: Option<String>,
     pub credential_ttl_seconds: u32,
 }
 
@@ -29,6 +31,8 @@ impl Default for AgoraRtcProviderConfig {
                 .unwrap_or_else(|| DEFAULT_REGION.into()),
             app_id: non_empty_env("SDKWORK_RTC_AGORA_APP_ID"),
             app_certificate: non_empty_env("SDKWORK_RTC_AGORA_APP_CERTIFICATE"),
+            customer_id: non_empty_env("SDKWORK_RTC_AGORA_CUSTOMER_ID"),
+            customer_secret: non_empty_env("SDKWORK_RTC_AGORA_CUSTOMER_SECRET"),
             credential_ttl_seconds: std::env::var("SDKWORK_RTC_AGORA_CREDENTIAL_TTL_SECONDS")
                 .ok()
                 .and_then(|value| value.parse::<u32>().ok())

@@ -193,6 +193,14 @@ mod tests {
             }
             Self { key, previous }
         }
+
+        fn unset(key: &'static str) -> Self {
+            let previous = std::env::var(key).ok();
+            unsafe {
+                std::env::remove_var(key);
+            }
+            Self { key, previous }
+        }
     }
 
     impl Drop for EnvVarGuard {
@@ -236,5 +244,38 @@ mod tests {
         let _env = EnvVarGuard::set("SDKWORK_RTC_ENVIRONMENT", "development");
         let _profile = EnvVarGuard::set("SDKWORK_RTC_DEPLOYMENT_PROFILE", "production");
         assert!(validate_production_runtime_profile().is_err());
+    }
+
+    #[test]
+    fn validate_production_runtime_profile_requires_signature_flags_and_secret() {
+        let _lock = env_lock().lock().expect("env lock");
+        let _env = EnvVarGuard::set("SDKWORK_RTC_ENVIRONMENT", "production");
+        let _profile = EnvVarGuard::unset("SDKWORK_RTC_DEPLOYMENT_PROFILE");
+        let _require = EnvVarGuard::unset("SDKWORK_RTC_APP_CONTEXT_REQUIRE_SIGNATURE");
+        let _secret = EnvVarGuard::unset("SDKWORK_RTC_APP_CONTEXT_SIGNATURE_SECRET");
+        assert!(
+            validate_production_runtime_profile().is_err(),
+            "production environment without signature enforcement must fail closed"
+        );
+
+        let _require = EnvVarGuard::set("SDKWORK_RTC_APP_CONTEXT_REQUIRE_SIGNATURE", "true");
+        assert!(
+            validate_production_runtime_profile().is_err(),
+            "signature enforcement without a secret must fail closed"
+        );
+
+        let _secret = EnvVarGuard::set("SDKWORK_RTC_APP_CONTEXT_SIGNATURE_SECRET", "secret-value");
+        validate_production_runtime_profile().expect("production profile with configured secret");
+    }
+
+    #[test]
+    fn validate_production_runtime_profile_allows_development_defaults() {
+        let _lock = env_lock().lock().expect("env lock");
+        let _env = EnvVarGuard::unset("SDKWORK_RTC_ENVIRONMENT");
+        let _profile = EnvVarGuard::unset("SDKWORK_RTC_DEPLOYMENT_PROFILE");
+        let _fallback = EnvVarGuard::unset("SDKWORK_ENVIRONMENT");
+        let _require = EnvVarGuard::unset("SDKWORK_RTC_APP_CONTEXT_REQUIRE_SIGNATURE");
+        let _secret = EnvVarGuard::unset("SDKWORK_RTC_APP_CONTEXT_SIGNATURE_SECRET");
+        validate_production_runtime_profile().expect("development defaults must be allowed");
     }
 }

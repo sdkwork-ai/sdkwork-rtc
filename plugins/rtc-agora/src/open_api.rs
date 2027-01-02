@@ -3,6 +3,9 @@ use serde_json::{Map, Value as JsonValue, json};
 
 use sdkwork_open_agora::rtc_open_api as open_api;
 pub use sdkwork_open_agora::rtc_open_api::AgoraRtcOpenApiRequest;
+use sdkwork_open_agora::rtc_open_api::{
+    AgoraRtcQuery, AgoraRtcRequestConfig, build_signed_request,
+};
 
 use crate::config::AgoraRtcProviderConfig;
 
@@ -23,14 +26,28 @@ pub fn build_agora_request(
     config: &AgoraRtcProviderConfig,
     request: &RtcProviderQueryRequest,
     action: &str,
-) -> AgoraRtcOpenApiRequest {
-    open_api::build_request(
-        &config.api_endpoint,
-        action,
-        request.room_id.as_deref(),
-        request.provider_session_id.as_deref(),
-        request.cursor.as_deref(),
-    )
+) -> Result<AgoraRtcOpenApiRequest, RtcContractError> {
+    let customer_id = required_config(
+        config.customer_id.as_deref(),
+        "SDKWORK_RTC_AGORA_CUSTOMER_ID",
+    )?;
+    let customer_secret = required_config(
+        config.customer_secret.as_deref(),
+        "SDKWORK_RTC_AGORA_CUSTOMER_SECRET",
+    )?;
+    let request_config = AgoraRtcRequestConfig {
+        endpoint: config.api_endpoint.clone(),
+        app_id: config.app_id.clone(),
+        customer_id,
+        customer_secret,
+    };
+    let query = AgoraRtcQuery {
+        action: action.to_string(),
+        room_id: request.room_id.clone(),
+        provider_session_id: request.provider_session_id.clone(),
+        cursor: request.cursor.clone(),
+    };
+    build_signed_request(&request_config, &query).map_err(open_api_error)
 }
 
 pub fn request_snapshot(
@@ -61,4 +78,19 @@ pub fn request_snapshot(
         snapshot.insert("sdkworkNormalized".into(), normalized);
     }
     JsonValue::Object(snapshot).to_string()
+}
+
+fn required_config(value: Option<&str>, env_name: &str) -> Result<String, RtcContractError> {
+    value
+        .filter(|value| !sdkwork_utils_rust::is_blank(Some(value)))
+        .map(str::to_string)
+        .ok_or_else(|| {
+            RtcContractError::Unavailable(format!(
+                "agora active query requires {env_name} or provider profile credentials"
+            ))
+        })
+}
+
+fn open_api_error(error: impl std::fmt::Display) -> RtcContractError {
+    RtcContractError::Conflict(format!("agora rtc openapi request failed: {error}"))
 }

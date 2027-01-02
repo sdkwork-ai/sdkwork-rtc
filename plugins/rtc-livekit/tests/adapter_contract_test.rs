@@ -1,8 +1,9 @@
 use std::sync::{Arc, Mutex};
 
 use sdkwork_communication_rtc_service::{
-    RtcContractError, RtcCreateMediaSessionRequest, RtcMediaSessionMode, RtcProviderEventKind,
-    RtcProviderPluginFactory, RtcProviderPort, RtcProviderQueryKind, RtcProviderQueryRequest,
+    RtcContractError, RtcCreateMediaSessionRequest, RtcMediaSessionMode,
+    RtcParticipantCredentialContext, RtcProviderEventKind, RtcProviderPluginFactory,
+    RtcProviderPort, RtcProviderQueryKind, RtcProviderQueryRequest,
     RtcProviderWebhookParseRequest, RtcProviderWebhookVerifyRequest, RtcRecordingArtifact,
     RtcRecordingArtifactImportPort, RtcRecordingArtifactImportRequest,
     sign_hmac_sha256_payload_hex,
@@ -303,6 +304,9 @@ fn test_livekit_rtc_provider_implements_webhook_and_active_query_surface() {
     let provider = LivekitRtcProvider::new(LivekitRtcProviderConfig {
         access_endpoint: "wss://rtc.livekit.local/session".into(),
         region: "self-hosted".into(),
+        api_endpoint: "https://livekit.local".into(),
+        api_key: Some("livekit-api-key".into()),
+        api_secret: Some("livekit-api-secret".into()),
         ..Default::default()
     })
     .with_open_api_executor(executor.clone());
@@ -345,13 +349,16 @@ fn test_livekit_active_query_uses_api_endpoint_and_parses_errors_and_cursor() {
             .into(),
         },
     ));
-    let provider = LivekitRtcProvider::new(LivekitRtcProviderConfig {
+    let query_config = LivekitRtcProviderConfig {
         access_endpoint: "wss://rtc.livekit.local/session".into(),
         region: "self-hosted".into(),
         api_endpoint: "https://livekit.local".into(),
+        api_key: Some("livekit-api-key".into()),
+        api_secret: Some("livekit-api-secret".into()),
         ..Default::default()
-    })
-    .with_open_api_executor(executor.clone());
+    };
+    let provider = LivekitRtcProvider::new(query_config.clone())
+        .with_open_api_executor(executor.clone());
     let query = provider
         .query_provider_state(livekit_room_state_query())
         .expect("livekit query should parse successful payload");
@@ -362,18 +369,12 @@ fn test_livekit_active_query_uses_api_endpoint_and_parses_errors_and_cursor() {
     assert_eq!(requests.len(), 1);
     assert_eq!(requests[0].endpoint, "https://livekit.local");
 
-    let failing = LivekitRtcProvider::new(LivekitRtcProviderConfig {
-        access_endpoint: "wss://rtc.livekit.local/session".into(),
-        region: "self-hosted".into(),
-        api_endpoint: "https://livekit.local".into(),
-        ..Default::default()
-    })
-    .with_open_api_executor(Arc::new(FakeLivekitOpenApiExecutor::with_response(
-        LivekitRtcOpenApiResponse {
+    let failing = LivekitRtcProvider::new(query_config.clone()).with_open_api_executor(Arc::new(
+        FakeLivekitOpenApiExecutor::with_response(LivekitRtcOpenApiResponse {
             status_code: 500,
             body: r#"{"requestId":"livekit-request-500"}"#.into(),
-        },
-    )));
+        }),
+    ));
     let error = failing
         .query_provider_state(livekit_room_state_query())
         .expect_err("livekit non-2xx query must fail closed");
@@ -385,18 +386,12 @@ fn test_livekit_active_query_uses_api_endpoint_and_parses_errors_and_cursor() {
         other => panic!("expected unavailable provider error, got {other:?}"),
     }
 
-    let error_body = LivekitRtcProvider::new(LivekitRtcProviderConfig {
-        access_endpoint: "wss://rtc.livekit.local/session".into(),
-        region: "self-hosted".into(),
-        api_endpoint: "https://livekit.local".into(),
-        ..Default::default()
-    })
-    .with_open_api_executor(Arc::new(FakeLivekitOpenApiExecutor::with_response(
-        LivekitRtcOpenApiResponse {
+    let error_body = LivekitRtcProvider::new(query_config).with_open_api_executor(Arc::new(
+        FakeLivekitOpenApiExecutor::with_response(LivekitRtcOpenApiResponse {
             status_code: 200,
             body: r#"{"code":"unavailable","message":"node down"}"#.into(),
-        },
-    )));
+        }),
+    ));
     let error = error_body
         .query_provider_state(livekit_room_state_query())
         .expect_err("livekit error payload must fail closed");
@@ -407,6 +402,41 @@ fn test_livekit_active_query_uses_api_endpoint_and_parses_errors_and_cursor() {
         }
         other => panic!("expected unavailable provider error, got {other:?}"),
     }
+}
+
+#[test]
+fn test_livekit_active_query_uses_profile_credential_context() {
+    let executor = Arc::new(FakeLivekitOpenApiExecutor::default());
+    let provider = LivekitRtcProvider::new(LivekitRtcProviderConfig {
+        api_endpoint: "https://livekit.local".into(),
+        ..Default::default()
+    })
+    .with_open_api_executor(executor.clone());
+    let context = RtcParticipantCredentialContext {
+        provider_app_id: Some("LIVEKIT_PROFILE_KEY".into()),
+        signing_secret: Some("LIVEKIT_PROFILE_SECRET".into()),
+        credential_ttl_seconds: None,
+        api_credential_id: None,
+        api_credential_secret: None,
+    };
+    provider
+        .query_provider_state_with_context(
+            livekit_room_state_query(),
+            Some(&context),
+        )
+        .expect("profile credential context should sign the livekit active query");
+    let sent = executor.last_request().expect("captured provider request");
+    let authorization = sent
+        .headers
+        .iter()
+        .find(|(key, _)| key == "Authorization")
+        .map(|(_, value)| value.clone())
+        .unwrap_or_default();
+    let token = authorization
+        .strip_prefix("Bearer ")
+        .expect("livekit active query must use bearer admin JWT");
+    assert_eq!(token.split('.').count(), 3);
+    assert!(!authorization.contains("LIVEKIT_PROFILE_SECRET"));
 }
 
 #[test]
@@ -487,6 +517,10 @@ impl FakeLivekitOpenApiExecutor {
             .lock()
             .expect("fake livekit executor request lock")
             .clone()
+    }
+
+    fn last_request(&self) -> Option<LivekitRtcOpenApiRequest> {
+        self.requests().last().cloned()
     }
 }
 

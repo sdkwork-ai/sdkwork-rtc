@@ -3329,18 +3329,59 @@ impl RtcProductService {
                 webhook_secret,
             })
             .map_err(backend_error_from_contract)?;
-        let record = self.record_webhook_event(parsed)?;
-        let inserted = self
-            .persistence
-            .try_insert_webhook_event(&record)
-            .await
-            .map_err(RtcProductError::from)
-            .map_err(backend_error_from_product)?;
+        let record = self.build_webhook_event_record(parsed)?;
+        let dedupe_key = webhook_record_dedupe_key(&record);
+        if let Some(existing) = self.existing_webhook_event_by_dedupe_key(dedupe_key.as_str()) {
+            if existing.status == "processed" {
+                return Ok(existing);
+            }
+            if existing.status == "received" {
+                self.process_provider_webhook_record(&existing)
+                    .await
+                    .map_err(backend_error_from_product)?;
+                return Ok(self
+                    .stored_webhook_event_by_id(existing.id.as_str())
+                    .unwrap_or(existing));
+            }
+            return Err(RtcBackendApiError::Conflict(
+                "RTC provider webhook event is not retryable".to_string(),
+            ));
+        }
+        let reserved = {
+            let mut state = self.state.lock().expect("rtc product state lock");
+            state.webhook_dedupe_keys.insert(dedupe_key.clone())
+        };
+        if !reserved {
+            return Err(RtcBackendApiError::Conflict(
+                "RTC provider webhook event already received".to_string(),
+            ));
+        }
+        let inserted = match self.persistence.try_insert_webhook_event(&record).await {
+            Ok(inserted) => inserted,
+            Err(error) => {
+                self.state
+                    .lock()
+                    .expect("rtc product state lock")
+                    .webhook_dedupe_keys
+                    .remove(dedupe_key.as_str());
+                return Err(backend_error_from_product(RtcProductError::from(error)));
+            }
+        };
         if !inserted {
+            self.state
+                .lock()
+                .expect("rtc product state lock")
+                .webhook_dedupe_keys
+                .remove(dedupe_key.as_str());
             return Err(RtcBackendApiError::Conflict(
                 "RTC provider webhook event already processed".to_string(),
             ));
         }
+        self.state
+            .lock()
+            .expect("rtc product state lock")
+            .webhook_events
+            .insert(record.id.clone(), record.clone());
         self.process_provider_webhook_record(&record)
             .await
             .map_err(backend_error_from_product)?;
@@ -4761,7 +4802,7 @@ impl RtcProductService {
         validate_provider_query_result_binding(&state, tenant_id, organization_id, result)
     }
 
-    fn record_webhook_event(
+    fn build_webhook_event_record(
         &self,
         mut event: RtcProviderWebhookEvent,
     ) -> Result<RtcProviderWebhookEventRecord, RtcBackendApiError> {
@@ -4769,7 +4810,7 @@ impl RtcProductService {
             .map_err(|error| RtcBackendApiError::BadRequest(error.to_string()))?;
         let normalized_event = serde_json::from_str(event.normalized_event_json.as_str())
             .map_err(|error| RtcBackendApiError::BadRequest(error.to_string()))?;
-        let mut state = self.state.lock().expect("rtc product state lock");
+        let state = self.state.lock().expect("rtc product state lock");
         let media_session_id = resolve_webhook_media_session_id(&state, &event);
         let provider_profile_id =
             validate_provider_webhook_event_binding(&state, &event, media_session_id.as_deref())
@@ -4779,10 +4820,9 @@ impl RtcProductService {
         }
         let scope = resolve_webhook_event_scope(&state, &event, media_session_id.as_deref())
             .map_err(backend_error_from_product)?;
-        let _dedupe_key = webhook_event_dedupe_key(&scope, &event);
         let id = format!("webhook-event-{}", uuid::Uuid::new_v4());
-        let record = RtcProviderWebhookEventRecord {
-            id: id.clone(),
+        Ok(RtcProviderWebhookEventRecord {
+            id,
             tenant_id: scope.tenant_id,
             organization_id: scope.organization_id,
             provider: event.provider,
@@ -4801,9 +4841,28 @@ impl RtcProductService {
             received_at: event.received_at,
             processed_at: None,
             status: "received".to_string(),
-        };
-        state.webhook_events.insert(id, record.clone());
-        Ok(record)
+        })
+    }
+
+    fn existing_webhook_event_by_dedupe_key(
+        &self,
+        dedupe_key: &str,
+    ) -> Option<RtcProviderWebhookEventRecord> {
+        let state = self.state.lock().expect("rtc product state lock");
+        state
+            .webhook_events
+            .values()
+            .find(|record| webhook_record_dedupe_key(record) == dedupe_key)
+            .cloned()
+    }
+
+    fn stored_webhook_event_by_id(&self, event_id: &str) -> Option<RtcProviderWebhookEventRecord> {
+        self.state
+            .lock()
+            .expect("rtc product state lock")
+            .webhook_events
+            .get(event_id)
+            .cloned()
     }
 
     async fn process_provider_webhook_record(
@@ -7566,6 +7625,8 @@ fn validate_provider_application_id_kind(
     let required_kind = match provider {
         "volcengine" => Some("volcengine_app_id"),
         "tencent" => Some("tencent_sdk_app_id"),
+        "agora" | "aliyun" => Some("app_id"),
+        "livekit" => Some("api_key"),
         _ => None,
     };
     if let Some(required_kind) = required_kind
@@ -7588,6 +7649,11 @@ fn required_credential_roles(provider: &str) -> &'static [RtcProviderCredentialR
             RtcProviderCredentialRole::UserSigSigning,
             RtcProviderCredentialRole::CloudApiSigning,
         ],
+        "agora" | "aliyun" => &[
+            RtcProviderCredentialRole::RtcTokenSigning,
+            RtcProviderCredentialRole::CloudApiSigning,
+        ],
+        "livekit" => &[RtcProviderCredentialRole::RtcTokenSigning],
         _ => &[],
     }
 }
@@ -8764,7 +8830,8 @@ fn build_participant_credential_context(
 /// Loads the runtime credential context for an active provider query: the
 /// profile-bound participant token credentials plus the cloud OpenAPI
 /// credential role (`open_api_signing` for Volcengine, `cloud_api_signing` for
-/// Tencent). Both secret fields of the role are resolved from the runtime scope.
+/// Tencent, Agora, and Aliyun). Both secret fields of the role are resolved
+/// from the runtime scope.
 fn build_provider_query_credential_context(
     state: &RtcProductState,
     tenant_id: &str,
@@ -8809,7 +8876,7 @@ fn build_provider_query_credential_context(
 
     let api_role = match profile.provider.as_str() {
         "volcengine" => Some(RtcProviderCredentialRole::OpenApiSigning),
-        "tencent" => Some(RtcProviderCredentialRole::CloudApiSigning),
+        "tencent" | "agora" | "aliyun" => Some(RtcProviderCredentialRole::CloudApiSigning),
         _ => None,
     };
     if let (Some(api_role), Some(application_id)) =
@@ -8992,33 +9059,20 @@ fn json_u32_field(payload: &serde_json::Value, names: &[&str]) -> Option<u32> {
     json_string_field(payload, names).and_then(|value| value.parse::<u32>().ok())
 }
 
-fn webhook_event_dedupe_key(
-    scope: &RtcWebhookEventScope,
-    event: &RtcProviderWebhookEvent,
-) -> String {
-    format!(
-        "{}:{}:{}:{}:{}",
-        scope.tenant_id,
-        scope.organization_id,
-        event.provider,
-        event
-            .external_event_id
-            .as_deref()
-            .unwrap_or("__missing_external_event_id__"),
-        event.payload_hash
-    )
-}
-
 fn webhook_record_dedupe_key(record: &RtcProviderWebhookEventRecord) -> String {
     format!(
-        "{}:{}:{}:{}:{}",
+        "{}:{}:{}:{}:{}:{}",
         record.tenant_id,
         record.organization_id,
         record.provider,
         record
+            .provider_profile_id
+            .as_deref()
+            .unwrap_or("__default_provider_profile__"),
+        record
             .external_event_id
             .as_deref()
-            .unwrap_or("__missing_external_event_id__"),
+            .unwrap_or(record.payload_hash.as_str()),
         record.payload_hash
     )
 }

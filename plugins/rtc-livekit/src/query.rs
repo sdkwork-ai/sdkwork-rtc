@@ -29,7 +29,7 @@ pub(crate) fn query_provider_state(
             "livekit active query requires a configured OpenAPI executor".to_string(),
         )
     })?;
-    let provider_request = build_livekit_request(config, &request, action);
+    let provider_request = build_livekit_request(config, &request, action)?;
     let provider_response = executor.execute(&provider_request)?;
     let provider_body = parse_provider_query_response(
         "livekit",

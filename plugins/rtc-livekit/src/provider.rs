@@ -182,6 +182,15 @@ impl RtcProviderPort for LivekitRtcProvider {
         query::query_provider_state(&self.config, self.open_api_executor.as_deref(), request)
     }
 
+    fn query_provider_state_with_context(
+        &self,
+        request: RtcProviderQueryRequest,
+        context: Option<&RtcParticipantCredentialContext>,
+    ) -> Result<RtcProviderQueryResult, RtcContractError> {
+        let config = self.effective_config(context);
+        query::query_provider_state(&config, self.open_api_executor.as_deref(), request)
+    }
+
     fn export_recording_artifact(
         &self,
         tenant_id: &str,
@@ -225,8 +234,8 @@ impl RtcProviderPort for LivekitRtcProvider {
         );
         details.insert(
             "activeQueryMode".into(),
-            if self.open_api_executor.is_some() {
-                "open-api-executor"
+            if self.open_api_executor.is_some() && Self::signing_configured(&self.config) {
+                "signed-open-api"
             } else {
                 "unconfigured"
             }

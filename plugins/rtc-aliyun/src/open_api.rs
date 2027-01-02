@@ -3,8 +3,13 @@ use serde_json::{Map, Value as JsonValue, json};
 
 use sdkwork_open_aliyun::rtc_open_api as open_api;
 pub use sdkwork_open_aliyun::rtc_open_api::AliyunRtcOpenApiRequest;
+use sdkwork_open_aliyun::rtc_open_api::{
+    AliyunRtcQuery, AliyunRtcRequestConfig, build_signed_request,
+};
 
 use crate::config::AliyunRtcProviderConfig;
+
+const ALIYUN_RTC_API_VERSION: &str = "2018-05-01";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AliyunRtcOpenApiResponse {
@@ -23,15 +28,32 @@ pub fn build_aliyun_request(
     config: &AliyunRtcProviderConfig,
     request: &RtcProviderQueryRequest,
     action: &str,
-) -> AliyunRtcOpenApiRequest {
-    open_api::build_request(
-        &config.api_endpoint,
-        action,
-        &config.region,
-        request.room_id.as_deref(),
-        request.provider_session_id.as_deref(),
-        request.cursor.as_deref(),
-    )
+    timestamp: &str,
+    nonce: &str,
+) -> Result<AliyunRtcOpenApiRequest, RtcContractError> {
+    let access_key_id = required_config(
+        config.access_key_id.as_deref(),
+        "SDKWORK_RTC_ALIYUN_ACCESS_KEY_ID",
+    )?;
+    let access_key_secret = required_config(
+        config.access_key_secret.as_deref(),
+        "SDKWORK_RTC_ALIYUN_ACCESS_KEY_SECRET",
+    )?;
+    let request_config = AliyunRtcRequestConfig {
+        endpoint: config.api_endpoint.clone(),
+        version: ALIYUN_RTC_API_VERSION.to_string(),
+        region: config.region.clone(),
+        access_key_id,
+        access_key_secret,
+    };
+    let query = AliyunRtcQuery {
+        action: action.to_string(),
+        app_id: config.app_id.clone(),
+        room_id: request.room_id.clone(),
+        provider_session_id: request.provider_session_id.clone(),
+        cursor: request.cursor.clone(),
+    };
+    build_signed_request(&request_config, &query, timestamp, nonce).map_err(open_api_error)
 }
 
 pub fn request_snapshot(
@@ -62,4 +84,19 @@ pub fn request_snapshot(
         snapshot.insert("sdkworkNormalized".into(), normalized);
     }
     JsonValue::Object(snapshot).to_string()
+}
+
+fn required_config(value: Option<&str>, env_name: &str) -> Result<String, RtcContractError> {
+    value
+        .filter(|value| !sdkwork_utils_rust::is_blank(Some(value)))
+        .map(str::to_string)
+        .ok_or_else(|| {
+            RtcContractError::Unavailable(format!(
+                "aliyun active query requires {env_name} or provider profile credentials"
+            ))
+        })
+}
+
+fn open_api_error(error: impl std::fmt::Display) -> RtcContractError {
+    RtcContractError::Conflict(format!("aliyun rtc openapi request failed: {error}"))
 }

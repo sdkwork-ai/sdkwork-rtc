@@ -1,8 +1,9 @@
 use std::sync::{Arc, Mutex};
 
 use sdkwork_communication_rtc_service::{
-    RtcContractError, RtcCreateMediaSessionRequest, RtcMediaSessionMode, RtcProviderEventKind,
-    RtcProviderPluginFactory, RtcProviderPort, RtcProviderQueryKind, RtcProviderQueryRequest,
+    RtcContractError, RtcCreateMediaSessionRequest, RtcMediaSessionMode,
+    RtcParticipantCredentialContext, RtcProviderEventKind, RtcProviderPluginFactory,
+    RtcProviderPort, RtcProviderQueryKind, RtcProviderQueryRequest,
     RtcProviderWebhookParseRequest, RtcProviderWebhookVerifyRequest, RtcRecordingArtifact,
     RtcRecordingArtifactImportPort, RtcRecordingArtifactImportRequest,
     sign_hmac_sha256_payload_hex,
@@ -128,6 +129,8 @@ fn test_aliyun_rtc_provider_issues_signed_token_when_credentials_configured() {
         region: "cn-shanghai".into(),
         app_id: Some("aliyun-app-id".into()),
         app_key: Some("aliyun-app-key".into()),
+        access_key_id: None,
+        access_key_secret: None,
         credential_ttl_seconds: 3_600,
     });
 
@@ -292,6 +295,9 @@ fn test_aliyun_rtc_provider_implements_webhook_and_active_query_surface() {
     let provider = AliyunRtcProvider::new(AliyunRtcProviderConfig {
         access_endpoint: "wss://rtc.aliyun.local/session".into(),
         region: "cn-shanghai".into(),
+        api_endpoint: "https://rtc.aliyun.local/openapi".into(),
+        access_key_id: Some("AKID_QUERY".into()),
+        access_key_secret: Some("SECRET_QUERY".into()),
         ..Default::default()
     })
     .with_open_api_executor(executor.clone());
@@ -337,13 +343,16 @@ fn test_aliyun_active_query_parses_success_cursor_and_fails_closed_on_errors() {
             .into(),
         },
     ));
-    let provider = AliyunRtcProvider::new(AliyunRtcProviderConfig {
+    let query_config = AliyunRtcProviderConfig {
         access_endpoint: "wss://rtc.aliyun.local/session".into(),
         api_endpoint: "https://rtc.aliyun.local/openapi".into(),
         region: "cn-shanghai".into(),
+        access_key_id: Some("AKID_QUERY".into()),
+        access_key_secret: Some("SECRET_QUERY".into()),
         ..Default::default()
-    })
-    .with_open_api_executor(executor.clone());
+    };
+    let provider = AliyunRtcProvider::new(query_config.clone())
+        .with_open_api_executor(executor.clone());
     let query = provider
         .query_provider_state(RtcProviderQueryRequest {
             provider: "aliyun".into(),
@@ -362,18 +371,12 @@ fn test_aliyun_active_query_parses_success_cursor_and_fails_closed_on_errors() {
     assert_eq!(requests.len(), 1);
     assert_eq!(requests[0].endpoint, "https://rtc.aliyun.local/openapi");
 
-    let failing = AliyunRtcProvider::new(AliyunRtcProviderConfig {
-        access_endpoint: "wss://rtc.aliyun.local/session".into(),
-        api_endpoint: "https://rtc.aliyun.local/openapi".into(),
-        region: "cn-shanghai".into(),
-        ..Default::default()
-    })
-    .with_open_api_executor(Arc::new(FakeAliyunOpenApiExecutor::with_response(
-        AliyunRtcOpenApiResponse {
+    let failing = AliyunRtcProvider::new(query_config.clone()).with_open_api_executor(Arc::new(
+        FakeAliyunOpenApiExecutor::with_response(AliyunRtcOpenApiResponse {
             status_code: 502,
             body: r#"{"RequestId":"aliyun-request-502"}"#.into(),
-        },
-    )));
+        }),
+    ));
     let error = failing
         .query_provider_state(aliyun_room_state_query())
         .expect_err("aliyun non-2xx query must fail closed");
@@ -385,18 +388,12 @@ fn test_aliyun_active_query_parses_success_cursor_and_fails_closed_on_errors() {
         other => panic!("expected unavailable provider error, got {other:?}"),
     }
 
-    let error_body = AliyunRtcProvider::new(AliyunRtcProviderConfig {
-        access_endpoint: "wss://rtc.aliyun.local/session".into(),
-        api_endpoint: "https://rtc.aliyun.local/openapi".into(),
-        region: "cn-shanghai".into(),
-        ..Default::default()
-    })
-    .with_open_api_executor(Arc::new(FakeAliyunOpenApiExecutor::with_response(
-        AliyunRtcOpenApiResponse {
+    let error_body = AliyunRtcProvider::new(query_config).with_open_api_executor(Arc::new(
+        FakeAliyunOpenApiExecutor::with_response(AliyunRtcOpenApiResponse {
             status_code: 200,
             body: r#"{"Code":"Forbidden","Message":"channel not accessible","RequestId":"aliyun-request-403"}"#.into(),
-        },
-    )));
+        }),
+    ));
     let error = error_body
         .query_provider_state(aliyun_room_state_query())
         .expect_err("aliyun error payload must fail closed");
@@ -407,6 +404,56 @@ fn test_aliyun_active_query_parses_success_cursor_and_fails_closed_on_errors() {
         }
         other => panic!("expected unavailable provider error, got {other:?}"),
     }
+}
+
+#[test]
+fn test_aliyun_active_query_uses_profile_credential_context() {
+    let executor = Arc::new(FakeAliyunOpenApiExecutor::default());
+    let provider = AliyunRtcProvider::new(AliyunRtcProviderConfig {
+        api_endpoint: "https://rtc.aliyun.local/openapi".into(),
+        region: "cn-shanghai".into(),
+        ..Default::default()
+    })
+    .with_open_api_executor(executor.clone());
+    let context = RtcParticipantCredentialContext {
+        provider_app_id: Some("aliyun-profile-app".into()),
+        signing_secret: None,
+        credential_ttl_seconds: None,
+        api_credential_id: Some("AKID_PROFILE".into()),
+        api_credential_secret: Some("SECRET_PROFILE".into()),
+    };
+    provider
+        .query_provider_state_with_context(
+            aliyun_room_state_query(),
+            Some(&context),
+        )
+        .expect("profile credential context should sign the aliyun active query");
+    let sent = executor.last_request().expect("captured provider request");
+    assert!(
+        sent.query
+            .iter()
+            .any(|(key, value)| key == "AppId" && value == "aliyun-profile-app"),
+        "active query must use the profile AppId: {:?}",
+        sent.query
+    );
+    assert!(
+        sent.query
+            .iter()
+            .any(|(key, value)| key == "AccessKeyId" && value == "AKID_PROFILE"),
+        "active query must sign with the profile AccessKeyId: {:?}",
+        sent.query
+    );
+    assert!(
+        sent.query.iter().any(|(key, _)| key == "Signature"),
+        "active query must carry the RPC signature"
+    );
+    assert!(
+        !sent
+            .query
+            .iter()
+            .any(|(_, value)| value.contains("SECRET_PROFILE")),
+        "active query must not leak the AccessKey secret"
+    );
 }
 
 fn aliyun_room_state_query() -> RtcProviderQueryRequest {
@@ -440,6 +487,10 @@ impl FakeAliyunOpenApiExecutor {
             .lock()
             .expect("fake aliyun executor request lock")
             .clone()
+    }
+
+    fn last_request(&self) -> Option<AliyunRtcOpenApiRequest> {
+        self.requests().last().cloned()
     }
 }
 

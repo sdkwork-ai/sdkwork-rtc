@@ -31,7 +31,13 @@ pub(crate) fn query_provider_state(
             "aliyun active query requires a configured OpenAPI executor".to_string(),
         )
     })?;
-    let provider_request = build_aliyun_request(config, &request, action);
+    let provider_request = build_aliyun_request(
+        config,
+        &request,
+        action,
+        aliyun_rpc_timestamp(queried_at.as_str()).as_str(),
+        aliyun_rpc_nonce().as_str(),
+    )?;
     let provider_response = executor.execute(&provider_request)?;
     let provider_body = parse_provider_query_response(
         "aliyun",
@@ -61,6 +67,19 @@ pub(crate) fn query_provider_state(
         next_cursor,
         queried_at,
     })
+}
+
+fn aliyun_rpc_timestamp(queried_at: &str) -> String {
+    let seconds = queried_at.get(..19).unwrap_or(queried_at);
+    format!("{seconds}Z")
+}
+
+fn aliyun_rpc_nonce() -> String {
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|duration| duration.as_nanos())
+        .unwrap_or(0);
+    format!("sdkwork-{nanos}")
 }
 
 fn aliyun_query_action(request: &RtcProviderQueryRequest) -> &'static str {
