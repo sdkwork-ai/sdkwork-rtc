@@ -2705,6 +2705,113 @@ async fn product_service_configures_provider_capabilities_with_backend_keys() {
 }
 
 #[tokio::test]
+async fn product_service_hydrates_scope_catalog_before_admin_mutations() {
+    let persistence = Arc::new(RecordingPersistence::default());
+    let registry = || {
+        RtcProviderPluginRegistry::new()
+            .with_provider(Arc::new(FakeProvider::new("agora", true)))
+            .expect("agora provider should register")
+    };
+    let writer = test_rtc_service(registry()).with_persistence(persistence.clone());
+    let account = writer
+        .create_provider_account(
+            "960".into(),
+            Some("961".into()),
+            "962".into(),
+            provider_account_command("agora"),
+        )
+        .await
+        .expect("provider account should create");
+    let application = writer
+        .create_provider_application(
+            "960".into(),
+            Some("961".into()),
+            "962".into(),
+            account.id.clone(),
+            provider_application_command("agora", "app_id"),
+        )
+        .await
+        .expect("provider application should create");
+    writer
+        .create_provider_credential(
+            "960".into(),
+            Some("961".into()),
+            "962".into(),
+            application.id.clone(),
+            provider_credential_command(RtcProviderCredentialRole::RtcTokenSigning, "token"),
+        )
+        .await
+        .expect("token credential should create");
+    writer
+        .create_provider_credential(
+            "960".into(),
+            Some("961".into()),
+            "962".into(),
+            application.id.clone(),
+            provider_credential_command(RtcProviderCredentialRole::CloudApiSigning, "cloud"),
+        )
+        .await
+        .expect("cloud credential should create");
+
+    let batches = persistence.batches();
+    persistence
+        .runtime_snapshots
+        .lock()
+        .expect("recording persistence lock")
+        .insert(
+            ("960".into(), "961".into()),
+            RtcPersistenceChangeSet {
+                provider_accounts: batches
+                    .iter()
+                    .flat_map(|batch| batch.provider_accounts.clone())
+                    .collect(),
+                provider_applications: batches
+                    .iter()
+                    .flat_map(|batch| batch.provider_applications.clone())
+                    .collect(),
+                provider_credentials: batches
+                    .iter()
+                    .flat_map(|batch| batch.provider_credentials.clone())
+                    .collect(),
+                ..RtcPersistenceChangeSet::default()
+            },
+        );
+
+    let reader = test_rtc_service(registry()).with_persistence(persistence.clone());
+    let mut update_account = provider_account_command("agora");
+    update_account.name = "Renamed Agora Account".into();
+    let updated_account = reader
+        .update_provider_account(
+            "960".into(),
+            Some("961".into()),
+            "962".into(),
+            account.id.clone(),
+            update_account,
+        )
+        .await
+        .expect("scope catalog must hydrate before provider account update");
+    assert_eq!(updated_account.name, "Renamed Agora Account");
+    assert_eq!(
+        updated_account.created_by.as_deref(),
+        account.created_by.as_deref()
+    );
+
+    let reactivated = reader
+        .activate_provider_application(
+            "960".into(),
+            Some("961".into()),
+            "962".into(),
+            application.id.clone(),
+        )
+        .await
+        .expect("provider application should reactivate");
+    assert!(
+        reactivated.last_verification_error.is_none(),
+        "application credential health must consider hydrated active credentials"
+    );
+}
+
+#[tokio::test]
 async fn product_service_rejects_provider_profile_identity_changes() {
     let registry = RtcProviderPluginRegistry::new()
         .with_provider(Arc::new(FakeProvider::new("acme", true)))

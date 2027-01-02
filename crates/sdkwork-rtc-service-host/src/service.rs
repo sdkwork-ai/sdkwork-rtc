@@ -1580,6 +1580,9 @@ impl RtcProductService {
         let environment =
             normalized_environment("provider account environment", request.environment.as_str())?;
         let organization_id = organization_id.unwrap_or_else(|| "0".to_string());
+        self.ensure_scope_hydrated(&tenant_id, &organization_id)
+            .await
+            .map_err(backend_error_from_product)?;
         let now = utc_now_rfc3339_millis();
         let is_update = provider_account_id.is_some();
         let id = provider_account_id.unwrap_or_else(|| {
@@ -1705,6 +1708,9 @@ impl RtcProductService {
                 .unwrap_or_else(|_| "production".to_string()),
         };
         let organization_id = organization_id.unwrap_or_else(|| "0".to_string());
+        self.ensure_scope_hydrated(&tenant_id, &organization_id)
+            .await
+            .map_err(backend_error_from_product)?;
         let implemented_providers =
             sdkwork_communication_rtc_service::platform_default_implemented_provider_kinds();
         let default_provider_kind = self.registry.default_provider_key().map(str::to_owned);
@@ -2091,6 +2097,10 @@ impl RtcProductService {
         provider_account_id: String,
         request: RtcProviderAccountDisableRequest,
     ) -> Result<RtcProviderAccount, RtcBackendApiError> {
+        let scope_organization_id = organization_id.clone().unwrap_or_else(|| "0".to_string());
+        self.ensure_scope_hydrated(&tenant_id, &scope_organization_id)
+            .await
+            .map_err(backend_error_from_product)?;
         let now = utc_now_rfc3339_millis();
         let mut account = self
             .retrieve_provider_account_impl(tenant_id, organization_id, provider_account_id.clone())
@@ -2120,6 +2130,10 @@ impl RtcProductService {
         actor_id: String,
         provider_account_id: String,
     ) -> Result<RtcProviderAccount, RtcBackendApiError> {
+        let scope_organization_id = organization_id.clone().unwrap_or_else(|| "0".to_string());
+        self.ensure_scope_hydrated(&tenant_id, &scope_organization_id)
+            .await
+            .map_err(backend_error_from_product)?;
         let now = utc_now_rfc3339_millis();
         let mut account = self
             .retrieve_provider_account_impl(tenant_id, organization_id, provider_account_id.clone())
@@ -2233,6 +2247,10 @@ impl RtcProductService {
             "provider application id kind",
             request.provider_application_id_kind.as_str(),
         )?;
+        let scope_organization_id = organization_id.clone().unwrap_or_else(|| "0".to_string());
+        self.ensure_scope_hydrated(&tenant_id, &scope_organization_id)
+            .await
+            .map_err(backend_error_from_product)?;
         let now = utc_now_rfc3339_millis();
         let (application, account, linked_profiles) = {
             let mut state = self.state.lock().expect("rtc product state lock");
@@ -2407,6 +2425,10 @@ impl RtcProductService {
         actor_id: String,
         provider_application_id: String,
     ) -> Result<RtcProviderApplication, RtcBackendApiError> {
+        let scope_organization_id = organization_id.clone().unwrap_or_else(|| "0".to_string());
+        self.ensure_scope_hydrated(&tenant_id, &scope_organization_id)
+            .await
+            .map_err(backend_error_from_product)?;
         let now = utc_now_rfc3339_millis();
         let mut application = self
             .retrieve_provider_application_impl(
@@ -2461,6 +2483,10 @@ impl RtcProductService {
         provider_application_id: String,
         request: RtcProviderApplicationDisableRequest,
     ) -> Result<RtcProviderApplication, RtcBackendApiError> {
+        let scope_organization_id = organization_id.clone().unwrap_or_else(|| "0".to_string());
+        self.ensure_scope_hydrated(&tenant_id, &scope_organization_id)
+            .await
+            .map_err(backend_error_from_product)?;
         let now = utc_now_rfc3339_millis();
         let mut application = self
             .retrieve_provider_application_impl(
@@ -2592,6 +2618,10 @@ impl RtcProductService {
                     .to_string(),
             ));
         }
+        let scope_organization_id = organization_id.clone().unwrap_or_else(|| "0".to_string());
+        self.ensure_scope_hydrated(&tenant_id, &scope_organization_id)
+            .await
+            .map_err(backend_error_from_product)?;
         let now = utc_now_rfc3339_millis();
         let (credential, application, secret_fields) = {
             let mut state = self.state.lock().expect("rtc product state lock");
@@ -2867,6 +2897,10 @@ impl RtcProductService {
         provider_credential_id: String,
         _request: RtcProviderCredentialRevokeRequest,
     ) -> Result<RtcProviderCredential, RtcBackendApiError> {
+        let scope_organization_id = organization_id.clone().unwrap_or_else(|| "0".to_string());
+        self.ensure_scope_hydrated(&tenant_id, &scope_organization_id)
+            .await
+            .map_err(backend_error_from_product)?;
         let now = utc_now_rfc3339_millis();
         let (credential, application) = {
             let mut state = self.state.lock().expect("rtc product state lock");
@@ -3001,6 +3035,9 @@ impl RtcProductService {
             normalized_optional_string(request.provider_application_id.as_deref());
         let now = utc_now_rfc3339_millis();
         let organization_id = organization_id.unwrap_or_else(|| "0".to_string());
+        self.ensure_scope_hydrated(&tenant_id, &organization_id)
+            .await
+            .map_err(backend_error_from_product)?;
         let is_update = provider_profile_id.is_some();
         let id = provider_profile_id.unwrap_or_else(|| {
             profile_id(
@@ -3175,6 +3212,10 @@ impl RtcProductService {
         actor_id: String,
         provider_profile_id: String,
     ) -> Result<RtcProviderProfile, RtcBackendApiError> {
+        let scope_organization_id = organization_id.clone().unwrap_or_else(|| "0".to_string());
+        self.ensure_scope_hydrated(&tenant_id, &scope_organization_id)
+            .await
+            .map_err(backend_error_from_product)?;
         let now = utc_now_rfc3339_millis();
         let mut profile = self
             .retrieve_provider_profile_impl(tenant_id, organization_id, provider_profile_id.clone())
@@ -3219,6 +3260,10 @@ impl RtcProductService {
         provider_profile_id: String,
         request: RtcProviderProfileDisableRequest,
     ) -> Result<RtcProviderProfile, RtcBackendApiError> {
+        let scope_organization_id = organization_id.clone().unwrap_or_else(|| "0".to_string());
+        self.ensure_scope_hydrated(&tenant_id, &scope_organization_id)
+            .await
+            .map_err(backend_error_from_product)?;
         let now = utc_now_rfc3339_millis();
         let mut profile = self
             .retrieve_provider_profile_impl(tenant_id, organization_id, provider_profile_id.clone())
@@ -5917,6 +5962,10 @@ impl RtcProductService {
         provider_route_id: String,
         request: RtcProviderRouteCommand,
     ) -> Result<RtcProviderRoute, RtcBackendApiError> {
+        let scope_organization_id = organization_id.clone().unwrap_or_else(|| "0".to_string());
+        self.ensure_scope_hydrated(&tenant_id, &scope_organization_id)
+            .await
+            .map_err(backend_error_from_product)?;
         let route = {
             let mut state = self.state.lock().expect("rtc product state lock");
             let organization_id = organization_id.unwrap_or_else(|| "0".to_string());
@@ -6740,6 +6789,11 @@ impl RtcBackendApiService for RtcProductService {
     ) -> RtcBackendApiFuture<RtcProviderRoute> {
         let service = self.clone();
         Box::pin(async move {
+            let scope_organization_id = organization_id.clone().unwrap_or_else(|| "0".to_string());
+            service
+                .ensure_scope_hydrated(&tenant_id, &scope_organization_id)
+                .await
+                .map_err(backend_error_from_product)?;
             let (route_type, region, status) = RtcProductService::validated_provider_route_command(
                 &request,
                 RtcProviderRouteStatus::Active,
