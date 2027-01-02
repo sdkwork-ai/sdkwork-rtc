@@ -1,6 +1,6 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
-import { initRtcAdminI18n } from "@sdkwork/rtc-pc-admin-core";
+import { initRtcAdminI18n } from "@sdkwork/rtc-pc-admin-core/i18n";
 import App from "./App";
 import "./index.css";
 
