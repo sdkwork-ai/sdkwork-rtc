@@ -13,5 +13,3 @@ sdkwork-open-agora.workspace = true
 sdkwork-communication-rtc-service.workspace = true
 sdkwork-utils-rust.workspace = true
 serde_json.workspace = true
-hmac = "0.12.1"
-sha2 = "0.10"
