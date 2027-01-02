@@ -7337,6 +7337,10 @@ impl RtcBackendApiService for RtcProductService {
         let service = self.clone();
         Box::pin(async move {
             let organization_id = organization_id.unwrap_or_else(|| "0".to_string());
+            service
+                .ensure_scope_hydrated(&tenant_id, &organization_id)
+                .await
+                .map_err(backend_error_from_product)?;
             let now = utc_now_rfc3339_millis();
 
             // Validate capabilities against provider plugin before locking state
@@ -7352,20 +7356,68 @@ impl RtcBackendApiService for RtcProductService {
                 profile.provider.clone()
             };
 
+            let mut enabled_capabilities = Vec::new();
+            let mut disabled_capabilities = Vec::new();
             if let Some(descriptor) = service.registry.descriptor(provider_kind.as_str()) {
-                let all_supported: std::collections::HashSet<&str> = descriptor
+                let mut supported = std::collections::HashSet::new();
+                let mut required = std::collections::HashSet::new();
+                for capability in descriptor
                     .required_capabilities
                     .iter()
                     .chain(descriptor.optional_capabilities.iter())
-                    .map(|s| s.as_str())
-                    .collect();
-                for cap in &request.enabled_capabilities {
-                    if !all_supported.contains(cap.as_str()) {
+                {
+                    let Some(key) = normalize_provider_capability_key(capability) else {
+                        continue;
+                    };
+                    if matches!(key, "live.broadcast" | "live.audience") {
+                        supported.insert("live");
+                    }
+                    supported.insert(key);
+                }
+                for capability in &descriptor.required_capabilities {
+                    let Some(key) = normalize_provider_capability_key(capability) else {
+                        continue;
+                    };
+                    if matches!(key, "live.broadcast" | "live.audience") {
+                        required.insert("live");
+                    }
+                    required.insert(key);
+                }
+                for capability in &request.enabled_capabilities {
+                    let key = normalize_provider_capability_key(capability).ok_or_else(|| {
+                        RtcBackendApiError::BadRequest(format!(
+                            "Capability '{}' is not configurable for RTC provider profiles",
+                            capability.trim()
+                        ))
+                    })?;
+                    if !supported.contains(key) {
                         return Err(RtcBackendApiError::BadRequest(format!(
                             "Capability '{}' is not supported by provider '{}'",
-                            cap, provider_kind
+                            key, provider_kind
                         )));
                     }
+                    enabled_capabilities.push(key);
+                }
+                for capability in &request.disabled_capabilities {
+                    let key = normalize_provider_capability_key(capability).ok_or_else(|| {
+                        RtcBackendApiError::BadRequest(format!(
+                            "Capability '{}' is not configurable for RTC provider profiles",
+                            capability.trim()
+                        ))
+                    })?;
+                    if !supported.contains(key) {
+                        return Err(RtcBackendApiError::BadRequest(format!(
+                            "Capability '{}' is not supported by provider '{}'",
+                            key, provider_kind
+                        )));
+                    }
+                    if required.contains(key) {
+                        return Err(RtcBackendApiError::BadRequest(format!(
+                            "Capability '{}' is required by provider '{}' and cannot be disabled",
+                            key, provider_kind
+                        )));
+                    }
+                    disabled_capabilities.push(key);
                 }
             }
 
@@ -7381,8 +7433,8 @@ impl RtcBackendApiService for RtcProductService {
                         ))
                     })?;
 
-                for cap in &request.enabled_capabilities {
-                    match cap.as_str() {
+                for cap in &enabled_capabilities {
+                    match *cap {
                         "audio" => profile.capabilities.audio = true,
                         "video" => profile.capabilities.video = true,
                         "live" => {
@@ -7408,8 +7460,8 @@ impl RtcBackendApiService for RtcProductService {
                         _ => {}
                     }
                 }
-                for cap in &request.disabled_capabilities {
-                    match cap.as_str() {
+                for cap in &disabled_capabilities {
+                    match *cap {
                         "audio" => profile.capabilities.audio = false,
                         "video" => profile.capabilities.video = false,
                         "live" => {
@@ -7908,6 +7960,22 @@ fn provider_account_status_key(status: &RtcProviderAccountStatus) -> &'static st
         RtcProviderAccountStatus::Active => "active",
         RtcProviderAccountStatus::Disabled => "disabled",
         RtcProviderAccountStatus::Archived => "archived",
+    }
+}
+
+fn normalize_provider_capability_key(capability: &str) -> Option<&'static str> {
+    match capability.trim() {
+        "audio" | "media.audio" => Some("audio"),
+        "video" | "media.video" => Some("video"),
+        "live" => Some("live"),
+        "live.broadcast" => Some("live.broadcast"),
+        "live.audience" => Some("live.audience"),
+        "cdn-relay" => Some("cdn-relay"),
+        "screen-share" => Some("screen-share"),
+        "recording" => Some("recording"),
+        "webhook" | "provider.webhook" => Some("webhook"),
+        "active-query" | "provider.active-query" => Some("active-query"),
+        _ => None,
     }
 }
 

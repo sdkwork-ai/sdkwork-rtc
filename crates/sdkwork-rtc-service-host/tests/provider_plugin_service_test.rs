@@ -2593,6 +2593,105 @@ async fn product_service_active_profile_list_hides_inactive_application_and_acco
 }
 
 #[tokio::test]
+async fn product_service_configures_provider_capabilities_with_backend_keys() {
+    let registry = RtcProviderPluginRegistry::new()
+        .with_provider(Arc::new(FakeProvider::new("acme", true)))
+        .expect("acme provider should register");
+    let service = test_rtc_service(registry);
+    let profile = service
+        .create_provider_profile(
+            "956".into(),
+            Some("957".into()),
+            "958".into(),
+            provider_profile_command("acme", "default", true, 10),
+        )
+        .await
+        .expect("provider profile should create");
+
+    let configured = service
+        .configure_provider_capabilities(
+            "956".into(),
+            Some("957".into()),
+            "958".into(),
+            profile.id.clone(),
+            sdkwork_routes_rtc_backend_api::service::RtcProviderCapabilityConfig {
+                enabled_capabilities: vec![
+                    "audio".into(),
+                    "video".into(),
+                    "live".into(),
+                    "webhook".into(),
+                    "recording".into(),
+                    "active-query".into(),
+                ],
+                disabled_capabilities: vec![],
+            },
+        )
+        .await
+        .expect("frontend capability keys should be accepted");
+    assert!(configured.capabilities.audio);
+    assert!(configured.capabilities.video);
+    assert!(configured.capabilities.live);
+    assert!(configured.capabilities.live_broadcast);
+    assert!(configured.capabilities.live_audience);
+    assert!(configured.capabilities.webhook);
+    assert!(configured.capabilities.recording);
+    assert!(configured.capabilities.active_query);
+
+    let configured = service
+        .configure_provider_capabilities(
+            "956".into(),
+            Some("957".into()),
+            "958".into(),
+            profile.id.clone(),
+            sdkwork_routes_rtc_backend_api::service::RtcProviderCapabilityConfig {
+                enabled_capabilities: vec!["provider.active-query".into()],
+                disabled_capabilities: vec!["recording".into(), "active-query".into()],
+            },
+        )
+        .await
+        .expect("plugin capability aliases should be accepted");
+    assert!(!configured.capabilities.recording);
+    assert!(
+        configured.capabilities.active_query,
+        "enabled capabilities are applied after disabled capabilities"
+    );
+
+    let rejected = service
+        .configure_provider_capabilities(
+            "956".into(),
+            Some("957".into()),
+            "958".into(),
+            profile.id.clone(),
+            sdkwork_routes_rtc_backend_api::service::RtcProviderCapabilityConfig {
+                enabled_capabilities: vec![],
+                disabled_capabilities: vec!["webhook".into()],
+            },
+        )
+        .await;
+    assert!(
+        matches!(rejected, Err(RtcBackendApiError::BadRequest(message)) if message.contains("required")),
+        "required provider capabilities must not be disabled"
+    );
+
+    let rejected = service
+        .configure_provider_capabilities(
+            "956".into(),
+            Some("957".into()),
+            "958".into(),
+            profile.id.clone(),
+            sdkwork_routes_rtc_backend_api::service::RtcProviderCapabilityConfig {
+                enabled_capabilities: vec!["screen-share".into()],
+                disabled_capabilities: vec![],
+            },
+        )
+        .await;
+    assert!(
+        matches!(rejected, Err(RtcBackendApiError::BadRequest(message)) if message.contains("not supported")),
+        "capabilities unsupported by the provider plugin must be rejected"
+    );
+}
+
+#[tokio::test]
 async fn product_service_rejects_provider_profile_identity_changes() {
     let registry = RtcProviderPluginRegistry::new()
         .with_provider(Arc::new(FakeProvider::new("acme", true)))
