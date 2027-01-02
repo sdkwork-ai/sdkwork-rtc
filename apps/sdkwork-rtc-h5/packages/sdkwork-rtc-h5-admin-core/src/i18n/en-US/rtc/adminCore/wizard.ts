@@ -77,4 +77,5 @@ export const adminRtcWizardEn = {
   "admin.rtc.wizard.reviewAutoTitle": "Ready after saving",
   "admin.rtc.wizard.finish": "Finish setup",
   "admin.rtc.wizard.optionalSelected": "{{count}} selected",
+  "admin.rtc.wizard.credentialSecretRequired": "Enter {{field}} for {{role}}.",
 } as const;

@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1.7
 #
 # Build from the SDKWork workspace root (parent of sdkwork-rtc):
-#   docker build -f sdkwork-rtc/deployments/docker/Dockerfile -t ghcr.io/sdkwork/rtc-standalone-gateway:latest .
+#   docker build -f sdkwork-rtc/deployments/docker/Dockerfile -t ghcr.io/sdkwork/rtc-standalone-gateway:<version> .
 
 FROM rust:1-bookworm AS builder
 WORKDIR /src/sdkwork-rtc

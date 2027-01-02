@@ -61,15 +61,16 @@ export function rtcProviderMonogram(providerKind: string): string {
     .split(/[^a-z0-9]+/i)
     .map((segment) => segment.trim())
     .filter(Boolean);
-  if (segments.length === 0) {
+  const first = segments[0];
+  if (!first) {
     return '?';
   }
   if (segments.length === 1) {
-    return segments[0].slice(0, 2).toUpperCase();
+    return first.slice(0, 2).toUpperCase();
   }
   return segments
     .slice(0, 2)
-    .map((segment) => segment[0])
+    .map((segment) => segment.slice(0, 1))
     .join('')
     .toUpperCase();
 }

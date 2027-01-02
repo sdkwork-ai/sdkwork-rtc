@@ -77,4 +77,5 @@ export const adminRtcWizardZh = {
   "admin.rtc.wizard.reviewAutoTitle": "保存后立即就绪",
   "admin.rtc.wizard.finish": "完成接入",
   "admin.rtc.wizard.optionalSelected": "已选 {{count}} 项",
+  "admin.rtc.wizard.credentialSecretRequired": "请填写 {{role}} 的 {{field}}。",
 } as const;

@@ -12,7 +12,7 @@
 Run from the SDKWork workspace root (sibling repositories must be present):
 
 ```powershell
-docker build -f sdkwork-rtc/deployments/docker/Dockerfile -t ghcr.io/sdkwork/rtc-standalone-gateway:latest .
+docker build -f sdkwork-rtc/deployments/docker/Dockerfile -t ghcr.io/sdkwork/rtc-standalone-gateway:0.1.0 .
 ```
 
 Required sibling repositories:

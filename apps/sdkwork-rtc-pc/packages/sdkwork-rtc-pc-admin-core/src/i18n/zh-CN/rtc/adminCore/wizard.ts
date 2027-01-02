@@ -39,7 +39,7 @@ export const adminRtcWizardZh = {
   "admin.rtc.wizard.complete": "完成设置",
   "admin.rtc.wizard.stepsLabel": "配置步骤",
   "admin.rtc.wizard.credentialsRequired": "请至少选择一个需要配置的凭据角色。",
-  "admin.rtc.wizard.credentialSecretRequired": "请填写 {{role}} 的密钥。",
+  "admin.rtc.wizard.credentialSecretRequired": "请填写 {{role}} 的 {{field}}。",
   "admin.rtc.wizard.step.basic": "接入信息",
   "admin.rtc.wizard.step.basicHint": "App ID 与密钥",
   "admin.rtc.wizard.step.advanced": "高级设置",

@@ -48,4 +48,6 @@ export const adminRtcProviderCatalogZh = {
   "admin.rtc.providerCatalog.optionalSecretsHint":
     "仅监控、录制和 Webhook 需要；不填写也可以完成视频通话。",
   "admin.rtc.providerCatalog.providerSecret": "供应商密钥",
+  "admin.rtc.providerCatalog.primarySecretRequired": "请填写 {{role}} 的 {{field}}。",
+  "admin.rtc.providerCatalog.secondarySecretRequired": "请填写 {{role}} 的 {{field}}。",
 };

@@ -20,7 +20,7 @@ spec:
     spec:
       containers:
         - name: rtc-standalone-gateway
-          image: ghcr.io/sdkwork/rtc-standalone-gateway:latest
+          image: ghcr.io/sdkwork/rtc-standalone-gateway:0.1.0
           imagePullPolicy: IfNotPresent
           command:
             - /opt/sdkwork/rtc/bin/sdkwork-api-rtc-standalone-gateway

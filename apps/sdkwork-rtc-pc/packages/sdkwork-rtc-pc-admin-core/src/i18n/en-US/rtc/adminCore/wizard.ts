@@ -39,7 +39,7 @@ export const adminRtcWizardEn = {
   "admin.rtc.wizard.complete": "Complete Setup",
   "admin.rtc.wizard.stepsLabel": "Setup steps",
   "admin.rtc.wizard.credentialsRequired": "Select at least one credential role to configure.",
-  "admin.rtc.wizard.credentialSecretRequired": "Enter the secret for {{role}}.",
+  "admin.rtc.wizard.credentialSecretRequired": "Enter {{field}} for {{role}}.",
   "admin.rtc.wizard.step.basic": "Connection",
   "admin.rtc.wizard.step.basicHint": "App ID and secret",
   "admin.rtc.wizard.step.advanced": "Advanced",

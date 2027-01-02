@@ -8,9 +8,9 @@ on:
   workflow_dispatch:
     inputs:
       image_tag:
-        description: Image tag (defaults to git ref).
+        description: Image tag (defaults to release tag or commit sha).
         required: false
-        default: latest
+        default: ""
       push_image:
         description: Push image to ghcr.io after build.
         required: true
@@ -112,6 +112,5 @@ jobs:
           push: ${{ github.event_name == 'push' || github.event.inputs.push_image == 'true' }}
           tags: |
             ${{ env.IMAGE_NAME }}:${{ steps.meta.outputs.tag }}
-            ${{ env.IMAGE_NAME }}:latest
           cache-from: type=gha
           cache-to: type=gha,mode=max
