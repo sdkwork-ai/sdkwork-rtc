@@ -94,13 +94,13 @@ pub fn execute_rtc_open_api_http_request(
     if let Some(path) = request.path.filter(|path| !path.is_empty()) {
         url.set_path(path);
     }
+    if !request.query.is_empty() {
+        url.query_pairs_mut().extend_pairs(request.query);
+    }
     let client = shared_http_client()?;
     let mut builder = client.request(method, url);
     for (name, value) in request.headers {
         builder = builder.header(name.as_str(), value.as_str());
-    }
-    if !request.query.is_empty() {
-        builder = builder.query(request.query);
     }
     if !request.body.is_empty() {
         builder = builder.body(request.body.to_string());
