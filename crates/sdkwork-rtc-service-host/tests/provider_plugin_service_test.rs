@@ -3107,6 +3107,75 @@ async fn product_service_verifies_livekit_webhooks_with_profile_api_secret_fallb
 }
 
 #[tokio::test]
+async fn product_service_preserves_provider_payload_envelope_for_webhook_parsing() {
+    let registry = RtcProviderPluginRegistry::new()
+        .with_provider(Arc::new(FakeProvider::new("agora", true)))
+        .expect("agora provider should register");
+    let service = test_rtc_service(registry).seed_default_room("977", "978", "979");
+    let profile = service
+        .create_provider_profile(
+            "977".into(),
+            Some("978".into()),
+            "979".into(),
+            provider_profile_command("agora", "default", true, 0),
+        )
+        .await
+        .expect("agora profile should create");
+    let session = service
+        .create_media_session(
+            "977".into(),
+            Some("978".into()),
+            "979".into(),
+            RtcCreateAppMediaSessionRequest {
+                room_id: "room-default".into(),
+                media_mode: RtcMediaSessionMode::Video,
+                provider_profile_id: Some(profile.id.clone()),
+                provider: Some("agora".into()),
+                region: None,
+                recording_requested: false,
+                metadata: serde_json::json!({}),
+                idempotency_key: None,
+            },
+        )
+        .await
+        .expect("agora session should create");
+    let raw_body = serde_json::json!({
+        "eventType": "room_ended",
+        "eventId": "agora-nested-envelope",
+        "roomId": "room-default",
+        "sessionId": session.id,
+        "recordingId": "recording-agora-envelope",
+        "payload": {
+            "channelName": "room-default",
+            "uid": "participant-nested"
+        }
+    })
+    .to_string();
+    let record = service
+        .receive_provider_webhook_event(
+            "agora".into(),
+            RtcProviderWebhookIngress {
+                provider_profile_id: Some(profile.id.clone()),
+                external_event_id: None,
+                event_type: None,
+                received_at: Some("2026-06-10T00:00:00.000Z".into()),
+                http_headers: vec![("X-Acme-Signature".into(), "sig-nested".into())],
+                raw_body,
+            },
+        )
+        .await
+        .expect("provider webhook with a nested payload object should keep its top-level envelope");
+    assert_eq!(
+        record.external_event_id.as_deref(),
+        Some("agora-nested-envelope")
+    );
+    assert_eq!(
+        record.media_session_id.as_deref(),
+        Some(session.id.as_str())
+    );
+}
+
+#[tokio::test]
 async fn product_service_rejects_provider_profile_identity_changes() {
     let registry = RtcProviderPluginRegistry::new()
         .with_provider(Arc::new(FakeProvider::new("acme", true)))

@@ -195,8 +195,21 @@ impl RtcProviderWebhookIngress {
     }
 
     pub fn provider_parse_payload(&self) -> String {
-        if let Ok(json) = serde_json::from_str::<serde_json::Value>(&self.raw_body) {
-            if let Some(payload) = json.get("payload") {
+        if let Ok(json) = serde_json::from_str::<serde_json::Value>(&self.raw_body)
+            && let Some(object) = json.as_object()
+        {
+            let has_relay_metadata = [
+                "providerProfileId",
+                "provider_profile_id",
+                "externalEventId",
+                "external_event_id",
+                "receivedAt",
+                "received_at",
+                "headers",
+            ]
+            .iter()
+            .any(|key| object.contains_key(*key));
+            if has_relay_metadata && let Some(payload) = object.get("payload") {
                 if payload.is_object() || payload.is_array() {
                     return serde_json::to_string(payload)
                         .unwrap_or_else(|_| self.raw_body.clone());
