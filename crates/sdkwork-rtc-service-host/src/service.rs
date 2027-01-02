@@ -5343,6 +5343,26 @@ impl RtcProductService {
             }
         }
 
+        if let Some(profile_id) = provider_profile_id.as_deref() {
+            let profile = scoped_provider_profile(&state, tenant_id, organization_id, profile_id)
+                .map_err(backend_error_from_product)?;
+            let recording_query = matches!(
+                &request.query_kind,
+                RtcProviderQueryKind::RecordingArtifacts
+            );
+            let (enabled, capability) = if recording_query {
+                (profile.capabilities.recording, "recording")
+            } else {
+                (profile.capabilities.active_query, "active provider query")
+            };
+            if !enabled {
+                return Err(RtcBackendApiError::Unavailable(format!(
+                    "RTC provider profile {} has {capability} capability disabled",
+                    profile.id
+                )));
+            }
+        }
+
         Ok(RtcProviderQueryRequest {
             provider: request.provider,
             provider_profile_id,

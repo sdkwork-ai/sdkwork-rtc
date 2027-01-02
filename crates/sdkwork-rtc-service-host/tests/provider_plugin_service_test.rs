@@ -7494,3 +7494,91 @@ async fn product_service_scopes_participants_by_session_and_returns_live_partici
         "renaming a participant in one session must not affect another session"
     );
 }
+
+#[tokio::test]
+async fn product_service_rejects_provider_query_when_profile_capability_is_disabled() {
+    let registry = RtcProviderPluginRegistry::new()
+        .with_provider(Arc::new(FakeProvider::new("acme", true)))
+        .expect("acme provider should register");
+    let service = test_rtc_service(registry).seed_default_room("933", "934", "935");
+    let profile = service
+        .create_provider_profile(
+            "933".into(),
+            Some("934".into()),
+            "935".into(),
+            provider_profile_command("acme", "query-disabled", true, 10),
+        )
+        .await
+        .expect("provider profile should create");
+    service
+        .configure_provider_capabilities(
+            "933".into(),
+            Some("934".into()),
+            "935".into(),
+            profile.id.clone(),
+            sdkwork_routes_rtc_backend_api::service::RtcProviderCapabilityConfig {
+                enabled_capabilities: vec![],
+                disabled_capabilities: vec!["active-query".into(), "recording".into()],
+            },
+        )
+        .await
+        .expect("provider capabilities should configure");
+    let rejected = service
+        .create_provider_query_job(
+            "933".into(),
+            Some("934".into()),
+            "935".into(),
+            RtcProviderQueryJobCreateRequest {
+                provider: "acme".into(),
+                provider_profile_id: Some(profile.id.clone()),
+                query_kind: RtcProviderQueryKind::RoomState,
+                room_id: Some("room-default".into()),
+                media_session_id: None,
+                provider_session_id: None,
+                cursor: None,
+            },
+        )
+        .await;
+    assert!(
+        matches!(rejected, Err(RtcBackendApiError::Unavailable(ref message)) if message.contains("active provider query capability disabled")),
+        "disabled active-query capability must reject provider queries, got {rejected:?}"
+    );
+    let session = service
+        .create_media_session(
+            "933".into(),
+            Some("934".into()),
+            "935".into(),
+            RtcCreateAppMediaSessionRequest {
+                room_id: "room-default".into(),
+                media_mode: RtcMediaSessionMode::Video,
+                provider_profile_id: Some(profile.id.clone()),
+                provider: Some("acme".into()),
+                region: None,
+                recording_requested: false,
+                metadata: serde_json::json!({}),
+                idempotency_key: None,
+            },
+        )
+        .await
+        .expect("media session should create");
+    let rejected_recording = service
+        .create_provider_query_job(
+            "933".into(),
+            Some("934".into()),
+            "935".into(),
+            RtcProviderQueryJobCreateRequest {
+                provider: "acme".into(),
+                provider_profile_id: Some(profile.id),
+                query_kind: RtcProviderQueryKind::RecordingArtifacts,
+                room_id: Some("room-default".into()),
+                media_session_id: Some(session.id),
+                provider_session_id: None,
+                cursor: None,
+            },
+        )
+        .await;
+    assert!(
+        matches!(rejected_recording, Err(RtcBackendApiError::Unavailable(ref message)) if message.contains("recording capability disabled")),
+        "disabled recording capability must reject recording artifact queries, got {rejected_recording:?}"
+    );
+}
