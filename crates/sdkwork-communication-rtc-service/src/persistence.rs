@@ -300,6 +300,26 @@ pub trait RtcPersistencePort: Send + Sync {
         provider_profile_id: &'a str,
     ) -> RtcPersistenceFuture<'a, Option<RtcProviderProfile>>;
 
+    /// Resolves a provider profile by id across tenant scopes for
+    /// externally-delivered provider webhook ingress, which carries no
+    /// trusted tenant header. Callers must validate the profile against the
+    /// parsed event binding after hydrating its scope.
+    fn find_provider_profile_by_id<'a>(
+        &'a self,
+        _provider_profile_id: &'a str,
+    ) -> RtcPersistenceFuture<'a, Option<RtcProviderProfile>> {
+        Box::pin(async { Ok(None) })
+    }
+
+    /// Resolves the owning tenant scope of a media session by id so webhook
+    /// ingress can hydrate the persisted scope after a process restart.
+    fn find_media_session_scope_by_id<'a>(
+        &'a self,
+        _media_session_id: &'a str,
+    ) -> RtcPersistenceFuture<'a, Option<RtcTenantOrganizationScope>> {
+        Box::pin(async { Ok(None) })
+    }
+
     fn get_provider_route<'a>(
         &'a self,
         tenant_id: &'a str,

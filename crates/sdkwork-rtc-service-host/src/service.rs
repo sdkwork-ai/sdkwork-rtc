@@ -281,6 +281,75 @@ impl RtcProductService {
         Ok(())
     }
 
+    async fn ensure_webhook_scope_hydrated(
+        &self,
+        event: &RtcProviderWebhookEvent,
+    ) -> Result<(), RtcBackendApiError> {
+        if !self.persistence_enabled {
+            return Ok(());
+        }
+        let profile_id = event
+            .provider_profile_id
+            .as_deref()
+            .map(str::trim)
+            .filter(|value| !value.is_empty());
+        let session_id = event
+            .rtc_session_id
+            .clone()
+            .or_else(|| {
+                event.provider_session_id.as_deref().and_then(|value| {
+                    value
+                        .split_once(':')
+                        .and_then(|(provider, rtc_session_id)| {
+                            (provider == event.provider && !rtc_session_id.is_empty())
+                                .then(|| rtc_session_id.to_string())
+                        })
+                })
+            })
+            .filter(|value| !value.is_empty());
+        let (profile_missing, session_missing) = {
+            let state = self.state.lock().expect("rtc product state lock");
+            (
+                profile_id.is_some_and(|id| !state.provider_profiles.contains_key(id)),
+                session_id
+                    .as_deref()
+                    .is_some_and(|id| !state.sessions.contains_key(id)),
+            )
+        };
+        let mut scopes = Vec::new();
+        if profile_missing
+            && let Some(profile_id) = profile_id
+            && let Some(profile) = self
+                .persistence
+                .find_provider_profile_by_id(profile_id)
+                .await
+                .map_err(RtcProductError::from)
+                .map_err(backend_error_from_product)?
+        {
+            scopes.push(RtcTenantOrganizationScope {
+                tenant_id: profile.tenant_id,
+                organization_id: profile.organization_id,
+            });
+        }
+        if session_missing
+            && let Some(session_id) = session_id.as_deref()
+            && let Some(scope) = self
+                .persistence
+                .find_media_session_scope_by_id(session_id)
+                .await
+                .map_err(RtcProductError::from)
+                .map_err(backend_error_from_product)?
+        {
+            scopes.push(scope);
+        }
+        for scope in scopes {
+            self.ensure_scope_hydrated(scope.tenant_id.as_str(), scope.organization_id.as_str())
+                .await
+                .map_err(backend_error_from_product)?;
+        }
+        Ok(())
+    }
+
     pub async fn list_reconcile_scopes(
         &self,
     ) -> Result<Vec<RtcTenantOrganizationScope>, RtcPersistenceError> {
@@ -3504,6 +3573,7 @@ impl RtcProductService {
                 "RTC provider webhook provider mismatch".to_string(),
             ));
         }
+        self.ensure_webhook_scope_hydrated(&parsed).await?;
         let (
             webhook_secret_ref,
             fallback_webhook_secret_ref,

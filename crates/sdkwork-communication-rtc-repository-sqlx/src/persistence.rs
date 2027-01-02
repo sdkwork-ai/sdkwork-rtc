@@ -21,7 +21,7 @@ use sdkwork_communication_rtc_service::{
     rtc_hydration_max_rooms, rtc_hydration_max_session_token_grants,
     rtc_hydration_max_webhook_events, utc_now_rfc3339_millis,
 };
-use sqlx::{Executor, PgPool, Postgres};
+use sqlx::{Executor, PgPool, Postgres, Row};
 
 use crate::{
     RtcPostgresCompletionRecordRepository, RtcPostgresMediaSessionIdempotencyRepository,
@@ -790,6 +790,51 @@ impl RtcPersistencePort for RtcPostgresPersistencePort {
                 .await
                 .map_err(storage_to_persistence_error)?;
             Ok(scoped_provider_profile(profile, tenant_id, organization_id))
+        })
+    }
+
+    fn find_provider_profile_by_id<'a>(
+        &'a self,
+        provider_profile_id: &'a str,
+    ) -> RtcPersistenceFuture<'a, Option<RtcProviderProfile>> {
+        Box::pin(async move {
+            self.provider_profiles
+                .get_provider_profile_by_id(provider_profile_id)
+                .await
+                .map_err(storage_to_persistence_error)
+        })
+    }
+
+    fn find_media_session_scope_by_id<'a>(
+        &'a self,
+        media_session_id: &'a str,
+    ) -> RtcPersistenceFuture<'a, Option<RtcTenantOrganizationScope>> {
+        Box::pin(async move {
+            const SQL: &str = r#"
+                SELECT tenant_id, organization_id
+                FROM rtc_media_session
+                WHERE uuid = $1
+                  AND deleted_at IS NULL
+                LIMIT 1
+            "#;
+            let row = sqlx::query(SQL)
+                .bind(media_session_id)
+                .fetch_optional(&self.pool)
+                .await
+                .map_err(|error| RtcPersistenceError::Unavailable(error.to_string()))?;
+            let Some(row) = row else {
+                return Ok(None);
+            };
+            let tenant_id: i64 = row
+                .try_get("tenant_id")
+                .map_err(|error| RtcPersistenceError::Unavailable(error.to_string()))?;
+            let organization_id: i64 = row
+                .try_get("organization_id")
+                .map_err(|error| RtcPersistenceError::Unavailable(error.to_string()))?;
+            Ok(Some(RtcTenantOrganizationScope {
+                tenant_id: tenant_id.to_string(),
+                organization_id: organization_id.to_string(),
+            }))
         })
     }
 

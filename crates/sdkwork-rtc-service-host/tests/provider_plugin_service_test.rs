@@ -2766,6 +2766,134 @@ async fn product_service_configures_provider_capabilities_with_backend_keys() {
 }
 
 #[tokio::test]
+async fn product_service_hydrates_non_default_scope_for_provider_webhook_after_restart() {
+    let _env_lock = reconcile_env_lock();
+    let secret_env = "SDKWORK_RTC_SECRET_RTC_ACME_WEBHOOK";
+    let previous_secret = std::env::var(secret_env).ok();
+    unsafe {
+        std::env::set_var(secret_env, "acme-non-default-webhook-secret");
+    }
+
+    let result = async {
+        let persistence = Arc::new(RecordingPersistence::default());
+        let registry = || {
+            RtcProviderPluginRegistry::new()
+                .with_provider(Arc::new(FakeProvider::new("acme", true)))
+                .expect("acme provider should register")
+        };
+        let writer = test_rtc_service(registry()).with_persistence(persistence.clone());
+        let account = writer
+            .create_provider_account(
+                "965".into(),
+                Some("966".into()),
+                "967".into(),
+                provider_account_command("acme"),
+            )
+            .await
+            .expect("provider account should create");
+        let application = writer
+            .create_provider_application(
+                "965".into(),
+                Some("966".into()),
+                "967".into(),
+                account.id.clone(),
+                provider_application_command("acme", "app_id"),
+            )
+            .await
+            .expect("provider application should create");
+        writer
+            .create_provider_credential(
+                "965".into(),
+                Some("966".into()),
+                "967".into(),
+                application.id.clone(),
+                provider_credential_command(
+                    RtcProviderCredentialRole::RtcTokenSigning,
+                    "acme-webhook",
+                ),
+            )
+            .await
+            .expect("provider credential should create");
+        let mut profile_command = provider_profile_command("acme", "default", true, 0);
+        profile_command.provider_application_id = Some(application.id.clone());
+        profile_command.credential_ref = Some("secret://rtc/acme/credential".into());
+        profile_command.webhook_secret_ref = Some("secret://rtc/acme/webhook".into());
+        let profile = writer
+            .create_provider_profile(
+                "965".into(),
+                Some("966".into()),
+                "967".into(),
+                profile_command,
+            )
+            .await
+            .expect("provider profile should create");
+        let batches = persistence.batches();
+        persistence
+            .runtime_snapshots
+            .lock()
+            .expect("recording persistence lock")
+            .insert(
+                ("965".into(), "966".into()),
+                RtcPersistenceChangeSet {
+                    provider_accounts: batches
+                        .iter()
+                        .flat_map(|batch| batch.provider_accounts.clone())
+                        .collect(),
+                    provider_applications: batches
+                        .iter()
+                        .flat_map(|batch| batch.provider_applications.clone())
+                        .collect(),
+                    provider_credentials: batches
+                        .iter()
+                        .flat_map(|batch| batch.provider_credentials.clone())
+                        .collect(),
+                    provider_profiles: batches
+                        .iter()
+                        .flat_map(|batch| batch.provider_profiles.clone())
+                        .collect(),
+                    ..RtcPersistenceChangeSet::default()
+                },
+            );
+
+        let reader = test_rtc_service(registry()).with_persistence(persistence.clone());
+        let record = reader
+            .receive_provider_webhook_event(
+                "acme".into(),
+                RtcProviderWebhookIngress::from_wrapped_test_request(
+                    RtcProviderWebhookReceiveRequest {
+                        provider_profile_id: Some(profile.id.clone()),
+                        external_event_id: Some("evt-restart-1".into()),
+                        event_type: Some("room_ended".into()),
+                        received_at: Some("2026-06-10T00:00:00.000Z".into()),
+                        headers: serde_json::json!({ "X-Acme-Signature": "sig-1" }),
+                        payload: serde_json::json!({
+                            "eventType": "room_ended",
+                            "eventId": "evt-restart-1",
+                            "roomId": "room-965",
+                            "recordingId": "recording-965"
+                        }),
+                    },
+                ),
+            )
+            .await
+            .expect("webhook must hydrate the persisted non-default scope after restart");
+        assert_eq!(record.tenant_id, "965");
+        assert_eq!(record.organization_id, "966");
+        assert_eq!(
+            record.provider_profile_id.as_deref(),
+            Some(profile.id.as_str())
+        );
+    }
+    .await;
+
+    match previous_secret {
+        Some(value) => unsafe { std::env::set_var(secret_env, value) },
+        None => unsafe { std::env::remove_var(secret_env) },
+    }
+    result
+}
+
+#[tokio::test]
 async fn product_service_hydrates_scope_catalog_before_admin_mutations() {
     let persistence = Arc::new(RecordingPersistence::default());
     let registry = || {
@@ -5528,6 +5656,38 @@ impl RtcPersistencePort for RecordingPersistence {
                     Ok(RtcMediaSessionIdempotencyClaim::Claimed)
                 }
             }
+        })
+    }
+
+    fn find_provider_profile_by_id<'a>(
+        &'a self,
+        provider_profile_id: &'a str,
+    ) -> RtcPersistenceFuture<'a, Option<RtcProviderProfile>> {
+        Box::pin(async move {
+            Ok(self
+                .batches()
+                .into_iter()
+                .flat_map(|batch| batch.provider_profiles)
+                .filter(|profile| profile.id == provider_profile_id)
+                .last())
+        })
+    }
+
+    fn find_media_session_scope_by_id<'a>(
+        &'a self,
+        media_session_id: &'a str,
+    ) -> RtcPersistenceFuture<'a, Option<RtcTenantOrganizationScope>> {
+        Box::pin(async move {
+            Ok(self
+                .batches()
+                .into_iter()
+                .flat_map(|batch| batch.media_sessions)
+                .filter(|session| session.id == media_session_id)
+                .last()
+                .map(|session| RtcTenantOrganizationScope {
+                    tenant_id: session.tenant_id,
+                    organization_id: session.organization_id,
+                }))
         })
     }
 
