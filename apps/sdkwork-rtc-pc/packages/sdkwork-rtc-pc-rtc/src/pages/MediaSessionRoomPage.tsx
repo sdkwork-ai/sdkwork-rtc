@@ -27,19 +27,20 @@ export function MediaSessionRoomPage({
   const [runtimeMessage, setRuntimeMessage] = useState<string | undefined>();
   const [loading, setLoading] = useState(true);
   const [joining, setJoining] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   const runtimeFactory = useMemo(() => createRtcMediaRuntime, []);
 
   const loadSession = useCallback(async () => {
     setLoading(true);
-    setError(null);
+    setLoadError(null);
+    setActionError(null);
     try {
       const [loadedSession, profiles] = await Promise.all([
         services.mediaSessions.get(sessionId),
         services.providerProfiles.listActive(),
       ]);
-      setSession(loadedSession);
       const profile = services.providerProfiles.resolveProfileForSession(
         profiles,
         loadedSession.providerProfileId,
@@ -49,14 +50,17 @@ export function MediaSessionRoomPage({
           "The media session's provider profile is not active or has no provider app ID.",
         );
       }
+      const mediaRuntime = await runtimeFactory();
+      setSession(loadedSession);
       setProviderAppId(profile.providerAppId);
       setProviderKey(profile.provider);
-      const mediaRuntime = await runtimeFactory();
       setRuntime(mediaRuntime);
       setRuntimeMessage(mediaRuntime.getStatus().message);
     } catch (caught) {
+      setSession(null);
+      setRuntime(null);
       const message = caught instanceof Error ? caught.message : "Failed to load media session";
-      setError(message);
+      setLoadError(message);
     } finally {
       setLoading(false);
     }
@@ -71,7 +75,7 @@ export function MediaSessionRoomPage({
       return;
     }
     setJoining(true);
-    setError(null);
+    setActionError(null);
     try {
       const token = await services.participantCredentials.issue(
         session.id,
@@ -93,11 +97,11 @@ export function MediaSessionRoomPage({
       });
       setRuntimeMessage(status.message);
       if (!status.connected) {
-        setError(status.message ?? "Failed to join media session");
+        setActionError(status.message ?? "Failed to join media session");
       }
     } catch (caught) {
       const message = caught instanceof Error ? caught.message : "Failed to join media session";
-      setError(message);
+      setActionError(message);
     } finally {
       setJoining(false);
     }
@@ -107,18 +111,27 @@ export function MediaSessionRoomPage({
     if (!runtime) {
       return;
     }
-    await runtime.leave();
-    setRuntimeMessage(runtime.getStatus().message);
+    setActionError(null);
+    try {
+      await runtime.leave();
+      setRuntimeMessage(runtime.getStatus().message);
+    } catch (caught) {
+      const message = caught instanceof Error ? caught.message : "Failed to leave media session";
+      setActionError(message);
+    }
   };
 
   if (loading) {
     return <p>Loading media session...</p>;
   }
 
-  if (error) {
+  if (loadError) {
     return (
       <div className="rtc-error" role="alert">
-        {error}
+        <p>{loadError}</p>
+        <button type="button" onClick={() => void loadSession()}>
+          Retry
+        </button>
       </div>
     );
   }
@@ -129,6 +142,11 @@ export function MediaSessionRoomPage({
 
   return (
     <div className="rtc-page">
+      {actionError && (
+        <div className="rtc-error" role="alert">
+          {actionError}
+        </div>
+      )}
       <MediaSessionJoinPanel
         session={session}
         participantId={participantId}

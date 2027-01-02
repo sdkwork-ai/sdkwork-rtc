@@ -20,10 +20,14 @@ const runtimeMocks = vi.hoisted(() => {
 });
 
 vi.mock("@sdkwork/rtc-sdk", () => ({
-  getRtcProviderPackageByProviderKey: vi.fn((providerKey: string) => ({
-    providerKey,
-    runtimeBridgeStatus: providerKey === "agora" ? "reserved" : "reference-baseline",
-  })),
+  getRtcProviderPackageByProviderKey: vi.fn((providerKey: string) =>
+    providerKey === "unknown"
+      ? undefined
+      : {
+          providerKey,
+          runtimeBridgeStatus: providerKey === "agora" ? "reserved" : "reference-baseline",
+        },
+  ),
   installRtcProviderPackage: vi.fn(async () => ({})),
   createRtcProviderPackageLoader: vi.fn(() => () => undefined),
   RtcDriverManager: class {},
@@ -109,6 +113,15 @@ describe("rtcMediaRuntime", () => {
 
     expect(status.connected).toBe(false);
     expect(status.message).toContain("does not have a bundled Web media runtime");
+    expect(runtimeMocks.client.join).not.toHaveBeenCalled();
+  });
+
+  it("fails closed with a clear error for an unknown provider package", async () => {
+    const runtime = await createRtcMediaRuntime();
+    const status = await runtime.join({ ...buildJoinInput(), providerKey: "unknown" });
+
+    expect(status.connected).toBe(false);
+    expect(status.message).toContain("Unknown RTC provider package");
     expect(runtimeMocks.client.join).not.toHaveBeenCalled();
   });
 });
