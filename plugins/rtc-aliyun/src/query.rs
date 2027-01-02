@@ -1,23 +1,17 @@
 use sdkwork_communication_rtc_service::{
     RtcContractError, RtcProviderQueryKind, RtcProviderQueryRequest, RtcProviderQueryResult,
-    first_array_len_from_paths, first_bool_from_paths, first_string_from_paths,
-    first_u64_from_paths, insert_optional_bool, insert_optional_string, insert_optional_u64,
-    json_scalar_string, parse_provider_query_response, provider_query_base_snapshot,
-    string_array_from_paths, utc_now_rfc3339_millis,
+    insert_optional_bool, insert_optional_string, insert_optional_u64,
+    parse_provider_query_response, provider_query_base_snapshot, utc_now_rfc3339_millis,
+};
+use sdkwork_open_aliyun::rtc_open_api::{
+    ALIYUN_RTC_REQUEST_ID_PATHS, parse_rtc_error, rtc_media_session_status, rtc_next_cursor,
+    rtc_quality_sample_count, rtc_recording_artifact_count, rtc_recording_id, rtc_recording_status,
+    rtc_room_exists, rtc_room_online_user_count, rtc_room_online_user_ids, rtc_room_status,
 };
 use serde_json::{Value as JsonValue, json};
 
 use crate::config::AliyunRtcProviderConfig;
 use crate::open_api::{AliyunRtcOpenApiExecutor, build_aliyun_request, request_snapshot};
-
-const REQUEST_ID_PATHS: &[&[&str]] = &[
-    &["RequestId"],
-    &["requestId"],
-    &["RequestID"],
-    &["TraceId"],
-    &["traceId"],
-    &["Data", "RequestId"],
-];
 
 pub(crate) fn query_provider_state(
     config: &AliyunRtcProviderConfig,
@@ -43,10 +37,10 @@ pub(crate) fn query_provider_state(
         "aliyun",
         provider_response.status_code,
         provider_response.body.as_str(),
-        REQUEST_ID_PATHS,
+        ALIYUN_RTC_REQUEST_ID_PATHS,
         aliyun_provider_error,
     )?;
-    let next_cursor = extract_next_cursor(&provider_body);
+    let next_cursor = rtc_next_cursor(&provider_body);
     let normalized = normalized_snapshot(&request, action, &provider_body, next_cursor.as_deref());
     let result_snapshot_json = request_snapshot(
         &provider_request,
@@ -94,52 +88,7 @@ fn aliyun_query_action(request: &RtcProviderQueryRequest) -> &'static str {
 }
 
 fn aliyun_provider_error(body: &JsonValue) -> Option<(Option<String>, Option<String>)> {
-    if let Some(error) = body.get("Error").or_else(|| body.get("error")) {
-        if error.is_object() {
-            return Some((
-                first_string_from_paths(
-                    error,
-                    &[&["Code"], &["code"], &["errorCode"], &["errCode"]],
-                ),
-                first_string_from_paths(
-                    error,
-                    &[&["Message"], &["message"], &["msg"], &["reason"]],
-                ),
-            ));
-        }
-        if let Some(message) = json_scalar_string(error) {
-            return Some((None, Some(message)));
-        }
-    }
-    let code = first_string_from_paths(
-        body,
-        &[
-            &["Code"],
-            &["code"],
-            &["errorCode"],
-            &["errCode"],
-            &["Data", "Code"],
-        ],
-    );
-    let message = first_string_from_paths(
-        body,
-        &[
-            &["Message"],
-            &["message"],
-            &["msg"],
-            &["reason"],
-            &["detail"],
-        ],
-    );
-    let success_false =
-        first_bool_from_paths(body, &[&["Success"], &["success"], &["ok"]]) == Some(false);
-    let code_is_error = code.as_deref().is_some_and(|code| {
-        !matches!(
-            code.trim().to_ascii_lowercase().as_str(),
-            "0" | "200" | "ok" | "success"
-        )
-    });
-    (success_false || code_is_error).then_some((code, message))
+    parse_rtc_error(body).map(|error| (error.code, error.message))
 }
 
 fn normalized_snapshot(
@@ -154,168 +103,51 @@ fn normalized_snapshot(
         request,
         body,
         next_cursor,
-        REQUEST_ID_PATHS,
+        ALIYUN_RTC_REQUEST_ID_PATHS,
     );
-    let result = body
-        .get("Data")
-        .or_else(|| body.get("data"))
-        .or_else(|| body.get("Result"))
-        .or_else(|| body.get("result"))
-        .unwrap_or(body);
     match request.query_kind {
         RtcProviderQueryKind::RoomOnlineUsers => {
-            let participant_ids = string_array_from_paths(
-                result,
-                &[
-                    &["OnlineUsers"][..],
-                    &["onlineUsers"][..],
-                    &["UserList"][..],
-                    &["userList"][..],
-                    &["Users"][..],
-                    &["users"][..],
-                    &["Participants"][..],
-                ],
-            );
+            let participant_ids = rtc_room_online_user_ids(body);
             if !participant_ids.is_empty() {
                 normalized.insert("participantIds".into(), json!(participant_ids));
             }
-            let participant_count = first_u64_from_paths(
-                result,
-                &[
-                    &["TotalUser"][..],
-                    &["TotalUsers"][..],
-                    &["TotalCount"][..],
-                    &["count"][..],
-                    &["OnlineUserCount"][..],
-                ],
-            )
-            .or_else(|| {
-                normalized
-                    .get("participantIds")
-                    .and_then(JsonValue::as_array)
-                    .map(|items| items.len() as u64)
-            });
-            insert_optional_u64(&mut normalized, "participantCount", participant_count);
+            insert_optional_u64(
+                &mut normalized,
+                "participantCount",
+                rtc_room_online_user_count(body),
+            );
         }
         RtcProviderQueryKind::RoomState => {
-            insert_optional_bool(
-                &mut normalized,
-                "roomExists",
-                first_bool_from_paths(
-                    result,
-                    &[
-                        &["Exists"][..],
-                        &["exists"][..],
-                        &["RoomExists"][..],
-                        &["Channel", "Exists"][..],
-                    ],
-                ),
-            );
-            insert_optional_string(
-                &mut normalized,
-                "providerRoomStatus",
-                first_string_from_paths(
-                    result,
-                    &[
-                        &["Status"][..],
-                        &["status"][..],
-                        &["State"][..],
-                        &["Channel", "Status"][..],
-                    ],
-                ),
-            );
+            insert_optional_bool(&mut normalized, "roomExists", rtc_room_exists(body));
+            insert_optional_string(&mut normalized, "providerRoomStatus", rtc_room_status(body));
         }
         RtcProviderQueryKind::MediaSessionState => {
             insert_optional_string(
                 &mut normalized,
                 "providerSessionStatus",
-                first_string_from_paths(
-                    result,
-                    &[
-                        &["Status"][..],
-                        &["status"][..],
-                        &["SessionStatus"][..],
-                        &["ChannelStatus"][..],
-                    ],
-                ),
+                rtc_media_session_status(body),
             );
         }
         RtcProviderQueryKind::RecordingArtifacts => {
-            insert_optional_string(
-                &mut normalized,
-                "recordingId",
-                first_string_from_paths(
-                    result,
-                    &[
-                        &["TaskId"][..],
-                        &["taskId"][..],
-                        &["JobId"][..],
-                        &["jobId"][..],
-                        &["RecordId"][..],
-                        &["recordingId"][..],
-                    ],
-                ),
-            );
+            insert_optional_string(&mut normalized, "recordingId", rtc_recording_id(body));
             insert_optional_string(
                 &mut normalized,
                 "recordingStatus",
-                first_string_from_paths(
-                    result,
-                    &[
-                        &["Status"][..],
-                        &["status"][..],
-                        &["TaskStatus"][..],
-                        &["RecordingStatus"][..],
-                    ],
-                ),
+                rtc_recording_status(body),
             );
             insert_optional_u64(
                 &mut normalized,
                 "artifactCount",
-                first_array_len_from_paths(
-                    result,
-                    &[
-                        &["RecordFiles"][..],
-                        &["StorageFileList"][..],
-                        &["Files"][..],
-                        &["Artifacts"][..],
-                        &["artifacts"][..],
-                    ],
-                ),
+                rtc_recording_artifact_count(body),
             );
         }
         RtcProviderQueryKind::QualitySamples => {
             insert_optional_u64(
                 &mut normalized,
                 "sampleCount",
-                first_array_len_from_paths(
-                    result,
-                    &[
-                        &["Data"][..],
-                        &["Samples"][..],
-                        &["samples"][..],
-                        &["Metrics"][..],
-                        &["QualityData"][..],
-                    ],
-                ),
+                rtc_quality_sample_count(body),
             );
         }
     }
     JsonValue::Object(normalized)
-}
-
-fn extract_next_cursor(body: &JsonValue) -> Option<String> {
-    first_string_from_paths(
-        body,
-        &[
-            &["NextToken"],
-            &["nextToken"],
-            &["NextPageToken"],
-            &["NextCursor"],
-            &["nextCursor"],
-            &["Data", "NextToken"],
-            &["data", "nextToken"],
-            &["data", "nextCursor"],
-        ],
-    )
 }
