@@ -410,7 +410,7 @@ function buildOperation(source, route) {
     operation.parameters.push(idempotencyParam());
   }
 
-  if (usesJsonBody(method)) {
+  if (requestSchemaName && usesJsonBody(method)) {
     operation.requestBody = {
       required: method !== "patch",
       content: {
