@@ -73,8 +73,7 @@ impl AliyunRtcProvider {
             app_id: context.merge_app_id(&self.config.app_id),
             app_key: context.merge_signing_secret(&self.config.app_key),
             access_key_id: context.merge_api_credential_id(&self.config.access_key_id),
-            access_key_secret: context
-                .merge_api_credential_secret(&self.config.access_key_secret),
+            access_key_secret: context.merge_api_credential_secret(&self.config.access_key_secret),
             credential_ttl_seconds: context.merge_ttl(self.config.credential_ttl_seconds),
             ..self.config.clone()
         }
@@ -236,9 +235,7 @@ impl RtcProviderPort for AliyunRtcProvider {
         );
         details.insert(
             "activeQueryMode".into(),
-            if self.open_api_executor.is_some()
-                && Self::query_signing_configured(&self.config)
-            {
+            if self.open_api_executor.is_some() && Self::query_signing_configured(&self.config) {
                 "signed-open-api"
             } else {
                 "unconfigured"

@@ -3,10 +3,9 @@ use std::sync::{Arc, Mutex};
 use sdkwork_communication_rtc_service::{
     RtcContractError, RtcCreateMediaSessionRequest, RtcMediaSessionMode,
     RtcParticipantCredentialContext, RtcProviderEventKind, RtcProviderPluginFactory,
-    RtcProviderPort, RtcProviderQueryKind, RtcProviderQueryRequest,
-    RtcProviderWebhookParseRequest, RtcProviderWebhookVerifyRequest, RtcRecordingArtifact,
-    RtcRecordingArtifactImportPort, RtcRecordingArtifactImportRequest,
-    sign_hmac_sha256_payload_hex,
+    RtcProviderPort, RtcProviderQueryKind, RtcProviderQueryRequest, RtcProviderWebhookParseRequest,
+    RtcProviderWebhookVerifyRequest, RtcRecordingArtifact, RtcRecordingArtifactImportPort,
+    RtcRecordingArtifactImportRequest, sign_hmac_sha256_payload_hex,
 };
 use sdkwork_rtc_adapter_livekit::{
     LIVEKIT_RTC_PLUGIN_ID, LivekitRtcOpenApiExecutor, LivekitRtcOpenApiRequest,
@@ -357,8 +356,8 @@ fn test_livekit_active_query_uses_api_endpoint_and_parses_errors_and_cursor() {
         api_secret: Some("livekit-api-secret".into()),
         ..Default::default()
     };
-    let provider = LivekitRtcProvider::new(query_config.clone())
-        .with_open_api_executor(executor.clone());
+    let provider =
+        LivekitRtcProvider::new(query_config.clone()).with_open_api_executor(executor.clone());
     let query = provider
         .query_provider_state(livekit_room_state_query())
         .expect("livekit query should parse successful payload");
@@ -420,10 +419,7 @@ fn test_livekit_active_query_uses_profile_credential_context() {
         api_credential_secret: None,
     };
     provider
-        .query_provider_state_with_context(
-            livekit_room_state_query(),
-            Some(&context),
-        )
+        .query_provider_state_with_context(livekit_room_state_query(), Some(&context))
         .expect("profile credential context should sign the livekit active query");
     let sent = executor.last_request().expect("captured provider request");
     let authorization = sent

@@ -3,10 +3,9 @@ use std::sync::{Arc, Mutex};
 use sdkwork_communication_rtc_service::{
     RtcContractError, RtcCreateMediaSessionRequest, RtcMediaSessionMode,
     RtcParticipantCredentialContext, RtcProviderEventKind, RtcProviderPluginFactory,
-    RtcProviderPort, RtcProviderQueryKind, RtcProviderQueryRequest,
-    RtcProviderWebhookParseRequest, RtcProviderWebhookVerifyRequest, RtcRecordingArtifact,
-    RtcRecordingArtifactImportPort, RtcRecordingArtifactImportRequest,
-    sign_hmac_sha256_payload_hex,
+    RtcProviderPort, RtcProviderQueryKind, RtcProviderQueryRequest, RtcProviderWebhookParseRequest,
+    RtcProviderWebhookVerifyRequest, RtcRecordingArtifact, RtcRecordingArtifactImportPort,
+    RtcRecordingArtifactImportRequest, sign_hmac_sha256_payload_hex,
 };
 use sdkwork_rtc_adapter_aliyun::{
     ALIYUN_RTC_PLUGIN_ID, AliyunRtcOpenApiExecutor, AliyunRtcOpenApiRequest,
@@ -351,8 +350,8 @@ fn test_aliyun_active_query_parses_success_cursor_and_fails_closed_on_errors() {
         access_key_secret: Some("SECRET_QUERY".into()),
         ..Default::default()
     };
-    let provider = AliyunRtcProvider::new(query_config.clone())
-        .with_open_api_executor(executor.clone());
+    let provider =
+        AliyunRtcProvider::new(query_config.clone()).with_open_api_executor(executor.clone());
     let query = provider
         .query_provider_state(RtcProviderQueryRequest {
             provider: "aliyun".into(),
@@ -423,10 +422,7 @@ fn test_aliyun_active_query_uses_profile_credential_context() {
         api_credential_secret: Some("SECRET_PROFILE".into()),
     };
     provider
-        .query_provider_state_with_context(
-            aliyun_room_state_query(),
-            Some(&context),
-        )
+        .query_provider_state_with_context(aliyun_room_state_query(), Some(&context))
         .expect("profile credential context should sign the aliyun active query");
     let sent = executor.last_request().expect("captured provider request");
     assert!(

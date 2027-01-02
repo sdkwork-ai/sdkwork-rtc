@@ -997,11 +997,7 @@ impl RtcProductService {
         let service = self.clone();
         async move {
             service
-                .get_or_load_session(
-                    &tenant_id,
-                    organization_id.as_deref(),
-                    &media_session_id,
-                )
+                .get_or_load_session(&tenant_id, organization_id.as_deref(), &media_session_id)
                 .await
                 .map_err(app_error_from_product)
         }
@@ -1012,9 +1008,8 @@ impl RtcProductService {
         tenant_id: String,
         organization_id: Option<String>,
         media_session_id: String,
-    ) -> impl std::future::Future<
-        Output = Result<RtcMediaSessionCompletionRecord, RtcAppApiError>,
-    > + Send {
+    ) -> impl std::future::Future<Output = Result<RtcMediaSessionCompletionRecord, RtcAppApiError>> + Send
+    {
         let service = self.clone();
         async move {
             let cached = {
@@ -4719,11 +4714,7 @@ impl RtcProductService {
         }
         if let Some(media_session_id) = request.media_session_id.as_deref() {
             let session = self
-                .get_or_load_session(
-                    tenant_id,
-                    Some(organization_id),
-                    media_session_id,
-                )
+                .get_or_load_session(tenant_id, Some(organization_id), media_session_id)
                 .await
                 .map_err(backend_error_from_product)?;
             if let Some(profile_id) = session.provider_profile_id.as_deref() {
@@ -4732,13 +4723,9 @@ impl RtcProductService {
                     state.provider_profiles.contains_key(profile_id)
                 };
                 if !loaded {
-                    self.get_or_load_provider_profile(
-                        tenant_id,
-                        Some(organization_id),
-                        profile_id,
-                    )
-                    .await
-                    .map_err(backend_error_from_product)?;
+                    self.get_or_load_provider_profile(tenant_id, Some(organization_id), profile_id)
+                        .await
+                        .map_err(backend_error_from_product)?;
                 }
             }
         }

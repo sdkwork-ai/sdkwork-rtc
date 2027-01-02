@@ -15,10 +15,9 @@ use sdkwork_communication_rtc_service::{
     RtcActiveProviderProfileListPage, RtcContractError, RtcCreateMediaSessionRequest, RtcListPage,
     RtcListWindowError, RtcListWindowParams, RtcMediaArtifact, RtcMediaArtifactListPage,
     RtcMediaSession, RtcMediaSessionCompletionRecord, RtcMediaSessionEndSource,
-    RtcMediaSessionIdempotencyClaim,
-    RtcMediaSessionIdempotencyRecord, RtcMediaSessionListPage, RtcMediaSessionMode,
-    RtcMediaSessionStatus, RtcParticipantCredential, RtcParticipantCredentialContext,
-    RtcPersistenceChangeSet, RtcPersistenceFuture,
+    RtcMediaSessionIdempotencyClaim, RtcMediaSessionIdempotencyRecord, RtcMediaSessionListPage,
+    RtcMediaSessionMode, RtcMediaSessionStatus, RtcParticipantCredential,
+    RtcParticipantCredentialContext, RtcPersistenceChangeSet, RtcPersistenceFuture,
     RtcPersistencePort, RtcProviderAccountCommand, RtcProviderAccountDisableRequest,
     RtcProviderAccountListPage, RtcProviderApplication, RtcProviderApplicationCommand,
     RtcProviderApplicationDisableRequest, RtcProviderApplicationListPage, RtcProviderCredential,
@@ -2655,8 +2654,7 @@ async fn product_service_records_completion_from_provider_room_ended_webhook() {
 }
 
 #[tokio::test]
-async fn product_service_retrieves_persisted_session_completion_artifact_and_query_after_restart()
-{
+async fn product_service_retrieves_persisted_session_completion_artifact_and_query_after_restart() {
     let persistence = Arc::new(RecordingPersistence::default());
     let registry = || {
         RtcProviderPluginRegistry::new()
@@ -2776,7 +2774,10 @@ async fn product_service_retrieves_persisted_session_completion_artifact_and_que
         )
         .await
         .expect("provider query should load the persisted session and profile");
-    assert_eq!(reloaded_query.media_session_id.as_deref(), Some(session.id.as_str()));
+    assert_eq!(
+        reloaded_query.media_session_id.as_deref(),
+        Some(session.id.as_str())
+    );
 }
 
 #[tokio::test]
@@ -2835,8 +2836,7 @@ async fn product_service_builds_provider_query_credential_context_for_agora() {
     let mut cloud_credential =
         provider_credential_command(RtcProviderCredentialRole::CloudApiSigning, "cloud-api");
     cloud_credential.credential_ref = "secret://rtc/agora/customer-id".into();
-    cloud_credential.credential_fingerprint =
-        Some("secret://rtc/agora/customer-secret".into());
+    cloud_credential.credential_fingerprint = Some("secret://rtc/agora/customer-secret".into());
     service
         .create_provider_credential(
             "940".into(),
@@ -2886,7 +2886,10 @@ async fn product_service_builds_provider_query_credential_context_for_agora() {
         .expect("query context capture lock")
         .clone()
         .expect("provider query context should be captured");
-    assert_eq!(captured.provider_app_id.as_deref(), Some("agora-profile-app"));
+    assert_eq!(
+        captured.provider_app_id.as_deref(),
+        Some("agora-profile-app")
+    );
     assert_eq!(
         captured.api_credential_id.as_deref(),
         Some("agora-customer-id")
@@ -2927,8 +2930,8 @@ async fn product_service_handles_duplicate_provider_webhooks_idempotently() {
         .await
         .expect("media session should be created through default provider");
 
-    let ingress = RtcProviderWebhookIngress::from_wrapped_test_request(
-        RtcProviderWebhookReceiveRequest {
+    let ingress =
+        RtcProviderWebhookIngress::from_wrapped_test_request(RtcProviderWebhookReceiveRequest {
             provider_profile_id: Some("profile-730-731-acme-default".into()),
             external_event_id: None,
             event_type: None,
@@ -2941,8 +2944,7 @@ async fn product_service_handles_duplicate_provider_webhooks_idempotently() {
                 "sessionId": session.id,
                 "recordingId": "recording-webhook-duplicate"
             }),
-        },
-    );
+        });
     let first = service
         .receive_provider_webhook_event("acme".into(), ingress.clone())
         .await
@@ -2950,7 +2952,9 @@ async fn product_service_handles_duplicate_provider_webhooks_idempotently() {
     let second = service
         .receive_provider_webhook_event("acme".into(), ingress)
         .await
-        .expect("duplicate webhook delivery must be idempotent instead of failing provider retries");
+        .expect(
+            "duplicate webhook delivery must be idempotent instead of failing provider retries",
+        );
     assert_eq!(second.id, first.id);
     assert_eq!(second.status, "processed");
 
@@ -4133,8 +4137,7 @@ impl RtcPersistencePort for RecordingPersistence {
                 .iter()
                 .flat_map(|batch| batch.media_artifacts.iter().cloned())
                 .filter(|artifact| {
-                    artifact.rtc_session_id == media_session_id
-                        && artifact.tenant_id == tenant_id
+                    artifact.rtc_session_id == media_session_id && artifact.tenant_id == tenant_id
                 })
                 .collect();
             let quality_samples = batches

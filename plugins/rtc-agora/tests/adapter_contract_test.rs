@@ -3,10 +3,9 @@ use std::sync::{Arc, Mutex};
 use sdkwork_communication_rtc_service::{
     RtcContractError, RtcCreateMediaSessionRequest, RtcMediaSessionMode,
     RtcParticipantCredentialContext, RtcProviderEventKind, RtcProviderPluginFactory,
-    RtcProviderPort, RtcProviderQueryKind, RtcProviderQueryRequest,
-    RtcProviderWebhookParseRequest, RtcProviderWebhookVerifyRequest, RtcRecordingArtifact,
-    RtcRecordingArtifactImportPort, RtcRecordingArtifactImportRequest,
-    sign_hmac_sha256_payload_hex,
+    RtcProviderPort, RtcProviderQueryKind, RtcProviderQueryRequest, RtcProviderWebhookParseRequest,
+    RtcProviderWebhookVerifyRequest, RtcRecordingArtifact, RtcRecordingArtifactImportPort,
+    RtcRecordingArtifactImportRequest, sign_hmac_sha256_payload_hex,
 };
 use sdkwork_rtc_adapter_agora::{
     AGORA_RTC_PLUGIN_ID, AgoraRtcOpenApiExecutor, AgoraRtcOpenApiRequest, AgoraRtcOpenApiResponse,
@@ -353,8 +352,8 @@ fn test_agora_active_query_parses_success_cursor_and_fails_closed_on_errors() {
         customer_secret: Some("agora-customer-secret".into()),
         ..Default::default()
     };
-    let provider = AgoraRtcProvider::new(query_config.clone())
-        .with_open_api_executor(executor.clone());
+    let provider =
+        AgoraRtcProvider::new(query_config.clone()).with_open_api_executor(executor.clone());
     let query = provider
         .query_provider_state(RtcProviderQueryRequest {
             provider: "agora".into(),

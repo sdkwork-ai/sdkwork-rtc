@@ -73,8 +73,7 @@ impl AgoraRtcProvider {
             app_id: context.merge_app_id(&self.config.app_id),
             app_certificate: context.merge_signing_secret(&self.config.app_certificate),
             customer_id: context.merge_api_credential_id(&self.config.customer_id),
-            customer_secret: context
-                .merge_api_credential_secret(&self.config.customer_secret),
+            customer_secret: context.merge_api_credential_secret(&self.config.customer_secret),
             credential_ttl_seconds: context.merge_ttl(self.config.credential_ttl_seconds),
             ..self.config.clone()
         }
@@ -236,9 +235,7 @@ impl RtcProviderPort for AgoraRtcProvider {
         );
         details.insert(
             "activeQueryMode".into(),
-            if self.open_api_executor.is_some()
-                && Self::query_signing_configured(&self.config)
-            {
+            if self.open_api_executor.is_some() && Self::query_signing_configured(&self.config) {
                 "signed-open-api"
             } else {
                 "unconfigured"
