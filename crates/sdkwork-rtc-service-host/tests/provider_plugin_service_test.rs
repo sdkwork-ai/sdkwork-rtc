@@ -2989,6 +2989,217 @@ async fn product_service_handles_duplicate_provider_webhooks_idempotently() {
 }
 
 #[tokio::test]
+async fn product_service_marks_room_ended_webhook_processed_when_session_already_ended() {
+    let registry = RtcProviderPluginRegistry::new()
+        .with_provider(Arc::new(FakeProvider::new("acme", true)))
+        .expect("acme provider should register");
+    let service = test_rtc_service(registry).seed_default_room("735", "736", "737");
+    let session = service
+        .create_media_session(
+            "735".into(),
+            Some("736".into()),
+            "737".into(),
+            RtcCreateAppMediaSessionRequest {
+                room_id: "room-default".into(),
+                media_mode: RtcMediaSessionMode::Video,
+                provider_profile_id: None,
+                provider: None,
+                region: Some("cn-test".into()),
+                recording_requested: true,
+                metadata: serde_json::json!({ "purpose": "already-ended-webhook" }),
+                idempotency_key: None,
+            },
+        )
+        .await
+        .expect("media session should be created");
+    service
+        .close_media_session(
+            "735".into(),
+            Some("736".into()),
+            "737".into(),
+            session.id.clone(),
+            sdkwork_routes_rtc_backend_api::service::RtcCloseMediaSessionRequest {
+                reason: Some("manual_close".into()),
+            },
+        )
+        .await
+        .expect("session should close manually");
+
+    let ingress =
+        RtcProviderWebhookIngress::from_wrapped_test_request(RtcProviderWebhookReceiveRequest {
+            provider_profile_id: Some("profile-735-736-acme-default".into()),
+            external_event_id: None,
+            event_type: None,
+            received_at: Some("2026-06-10T00:03:45.000Z".into()),
+            headers: serde_json::json!({ "X-Acme-Signature": "sig-webhook-already-ended" }),
+            payload: serde_json::json!({
+                "eventType": "room_ended",
+                "eventId": "evt-webhook-already-ended",
+                "roomId": "room-default",
+                "sessionId": session.id,
+                "recordingId": "recording-webhook-already-ended"
+            }),
+        });
+    let record = service
+        .receive_provider_webhook_event("acme".into(), ingress.clone())
+        .await
+        .expect("already-ended session webhook should be accepted");
+    let events = RtcBackendApiService::list_provider_webhook_events(
+        &service,
+        RtcBackendListRequest {
+            tenant_id: "735".into(),
+            organization_id: Some("736".into()),
+            provider: None,
+            status: None,
+            environment: None,
+            owner_user_id: None,
+            created_after: None,
+            page: None,
+            page_size: None,
+            cursor: None,
+            q: None,
+            sort: None,
+        },
+    )
+    .await
+    .expect("webhook events should list");
+    let stored = events
+        .items
+        .iter()
+        .find(|event| event.id == record.id)
+        .expect("webhook event should be stored");
+    assert_eq!(
+        stored.status, "processed",
+        "webhook for an already-ended session must still be marked processed"
+    );
+    let duplicate = service
+        .receive_provider_webhook_event("acme".into(), ingress)
+        .await
+        .expect("processed already-ended webhook replay should be idempotent");
+    assert_eq!(duplicate.id, record.id);
+    assert_eq!(duplicate.status, "processed");
+}
+
+#[tokio::test]
+async fn product_service_retries_room_ended_webhook_after_artifact_export_failure() {
+    let registry = RtcProviderPluginRegistry::new()
+        .with_provider(Arc::new(
+            FakeProvider::new("acme", true).with_recording_export_failures(1),
+        ))
+        .expect("acme provider should register");
+    let service = test_rtc_service(registry).seed_default_room("740", "741", "742");
+    let session = service
+        .create_media_session(
+            "740".into(),
+            Some("741".into()),
+            "742".into(),
+            RtcCreateAppMediaSessionRequest {
+                room_id: "room-default".into(),
+                media_mode: RtcMediaSessionMode::Video,
+                provider_profile_id: None,
+                provider: None,
+                region: Some("cn-test".into()),
+                recording_requested: true,
+                metadata: serde_json::json!({ "purpose": "webhook-export-retry" }),
+                idempotency_key: None,
+            },
+        )
+        .await
+        .expect("media session should be created");
+    let ingress =
+        RtcProviderWebhookIngress::from_wrapped_test_request(RtcProviderWebhookReceiveRequest {
+            provider_profile_id: Some("profile-740-741-acme-default".into()),
+            external_event_id: None,
+            event_type: None,
+            received_at: Some("2026-06-10T00:04:15.000Z".into()),
+            headers: serde_json::json!({ "X-Acme-Signature": "sig-webhook-export-retry" }),
+            payload: serde_json::json!({
+                "eventType": "room_ended",
+                "eventId": "evt-webhook-export-retry",
+                "roomId": "room-default",
+                "sessionId": session.id,
+                "recordingId": "recording-webhook-export-retry"
+            }),
+        });
+    let first = service
+        .receive_provider_webhook_event("acme".into(), ingress.clone())
+        .await;
+    assert!(
+        first.is_err(),
+        "artifact export failure should be surfaced for retry"
+    );
+    let still_active = RtcAppApiService::retrieve_media_session(
+        &service,
+        "740".into(),
+        Some("741".into()),
+        session.id.clone(),
+    )
+    .await
+    .expect("session should still load after failed webhook processing");
+    assert_eq!(
+        still_active.status,
+        RtcMediaSessionStatus::Active,
+        "failed room-ended processing must not leave the session ended in memory"
+    );
+    assert_eq!(still_active.completion_recorded_at, None);
+    assert!(matches!(
+        RtcAppApiService::retrieve_media_session_completion_record(
+            &service,
+            "740".into(),
+            Some("741".into()),
+            session.id.clone(),
+        )
+        .await,
+        Err(RtcAppApiError::NotFound(_))
+    ));
+
+    let retried = service
+        .receive_provider_webhook_event("acme".into(), ingress)
+        .await
+        .expect("webhook retry should complete after the transient export failure");
+    let ended = RtcAppApiService::retrieve_media_session(
+        &service,
+        "740".into(),
+        Some("741".into()),
+        session.id.clone(),
+    )
+    .await
+    .expect("session should load after successful retry");
+    assert_eq!(ended.status, RtcMediaSessionStatus::Ended);
+    let completion = RtcAppApiService::retrieve_media_session_completion_record(
+        &service,
+        "740".into(),
+        Some("741".into()),
+        session.id.clone(),
+    )
+    .await
+    .expect("completion record should exist after successful retry");
+    assert_eq!(completion.artifacts.len(), 1);
+    let events = RtcBackendApiService::list_provider_webhook_events(
+        &service,
+        RtcBackendListRequest {
+            tenant_id: "740".into(),
+            organization_id: Some("741".into()),
+            provider: None,
+            status: None,
+            environment: None,
+            owner_user_id: None,
+            created_after: None,
+            page: None,
+            page_size: None,
+            cursor: None,
+            q: None,
+            sort: None,
+        },
+    )
+    .await
+    .expect("webhook events should list");
+    assert_eq!(events.items.len(), 1);
+    assert_eq!(events.items[0].id, retried.id);
+    assert_eq!(events.items[0].status, "processed");
+}
+
+#[tokio::test]
 async fn product_service_persists_completion_change_set_after_manual_close() {
     let registry = RtcProviderPluginRegistry::new()
         .with_provider(Arc::new(FakeProvider::new("acme", true)))
@@ -3942,6 +4153,7 @@ struct FakeProvider {
     health_status: String,
     health_delay_ms: u64,
     provider_reports_ended: bool,
+    recording_export_failures_remaining: Arc<std::sync::atomic::AtomicUsize>,
 }
 
 struct ContextRecordingProvider {
@@ -4506,7 +4718,14 @@ impl FakeProvider {
             health_status: "healthy".into(),
             health_delay_ms: 0,
             provider_reports_ended: false,
+            recording_export_failures_remaining: Arc::new(std::sync::atomic::AtomicUsize::new(0)),
         }
+    }
+
+    fn with_recording_export_failures(self, failures: usize) -> Self {
+        self.recording_export_failures_remaining
+            .store(failures, std::sync::atomic::Ordering::SeqCst);
+        self
     }
 
     fn with_provider_reports_ended(mut self) -> Self {
@@ -4845,6 +5064,19 @@ impl RtcProviderPort for FakeProvider {
         tenant_id: &str,
         rtc_session_id: &str,
     ) -> Result<Option<RtcRecordingArtifact>, RtcContractError> {
+        let failed = self
+            .recording_export_failures_remaining
+            .fetch_update(
+                std::sync::atomic::Ordering::SeqCst,
+                std::sync::atomic::Ordering::SeqCst,
+                |remaining| remaining.checked_sub(1),
+            )
+            .is_ok();
+        if failed {
+            return Err(RtcContractError::Unavailable(
+                "simulated recording export failure".to_string(),
+            ));
+        }
         Ok(Some(RtcRecordingArtifact::drive_backed_recording(
             tenant_id,
             rtc_session_id,

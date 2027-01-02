@@ -5029,9 +5029,9 @@ impl RtcProductService {
             media_session_id,
         )
         .await?;
-        let (owner_user_id, room_id, provider_session_id, already_ended) = {
-            let mut state = self.state.lock().expect("rtc product state lock");
-            let session = state.sessions.get_mut(media_session_id).ok_or_else(|| {
+        let (owner_user_id, room_id, provider_session_id, already_ended, needs_completion) = {
+            let state = self.state.lock().expect("rtc product state lock");
+            let session = state.sessions.get(media_session_id).ok_or_else(|| {
                 RtcProductError::NotFound(format!(
                     "RTC media session not found: {media_session_id}"
                 ))
@@ -5045,31 +5045,45 @@ impl RtcProductService {
             }
 
             let already_ended = session.status == RtcMediaSessionStatus::Ended;
-            if !already_ended {
-                session.status = RtcMediaSessionStatus::Ended;
-                session.ended_at = Some(record.received_at.clone());
-                session.completion_recorded_at = Some(record.received_at.clone());
-                session.end_source = Some(RtcMediaSessionEndSource::ProviderWebhook);
-                if session.end_reason.is_none() {
-                    session.end_reason = Some(record.event_type.clone());
-                }
-            }
-            session.last_provider_webhook_event_id = Some(record.id.clone());
-
+            let needs_completion =
+                already_ended && !state.completion_records.contains_key(media_session_id);
             (
                 session.owner_user_id.clone(),
                 session.room_id.clone(),
                 session.provider_session_id.clone(),
                 already_ended,
+                needs_completion,
             )
         };
 
         if already_ended {
-            self.persist_changes(RtcPersistenceChangeSet {
-                webhook_events: vec![record.clone()],
-                ..RtcPersistenceChangeSet::default()
-            })
-            .await?;
+            let processed_record = self.mark_webhook_record_processed(record)?;
+            if needs_completion {
+                let completion =
+                    self.build_completion_record(media_session_id, record.received_at.clone())?;
+                let stored_session = {
+                    let mut state = self.state.lock().expect("rtc product state lock");
+                    state
+                        .completion_records
+                        .insert(media_session_id.to_string(), completion.clone());
+                    state.sessions.get(media_session_id).cloned()
+                };
+                self.persist_changes(RtcPersistenceChangeSet {
+                    media_sessions: stored_session.into_iter().collect(),
+                    completion_records: vec![completion],
+                    webhook_events: vec![processed_record],
+                    ..RtcPersistenceChangeSet::default()
+                })
+                .await?;
+            } else {
+                self.persist_changes(RtcPersistenceChangeSet {
+                    webhook_events: vec![processed_record],
+                    ..RtcPersistenceChangeSet::default()
+                })
+                .await?;
+            }
+            self.active_session_tracker
+                .close(record.tenant_id.as_str(), media_session_id);
             return Ok(());
         }
 
@@ -5099,21 +5113,38 @@ impl RtcProductService {
         )
         .await?;
 
+        {
+            let mut state = self.state.lock().expect("rtc product state lock");
+            let session = state.sessions.get_mut(media_session_id).ok_or_else(|| {
+                RtcProductError::NotFound(format!(
+                    "RTC media session not found: {media_session_id}"
+                ))
+            })?;
+            if session.tenant_id != record.tenant_id
+                || session.organization_id != record.organization_id
+            {
+                return Err(RtcProductError::Forbidden(
+                    "RTC room ended webhook scope does not match media session".to_string(),
+                ));
+            }
+            session.status = RtcMediaSessionStatus::Ended;
+            session.ended_at = Some(record.received_at.clone());
+            session.completion_recorded_at = Some(record.received_at.clone());
+            session.end_source = Some(RtcMediaSessionEndSource::ProviderWebhook);
+            if session.end_reason.is_none() {
+                session.end_reason = Some(record.event_type.clone());
+            }
+            session.last_provider_webhook_event_id = Some(record.id.clone());
+        }
+
         let completion =
             self.build_completion_record(media_session_id, record.received_at.clone())?;
+        let processed_record = self.mark_webhook_record_processed(record)?;
         let changes = {
             let mut state = self.state.lock().expect("rtc product state lock");
             state
                 .completion_records
                 .insert(media_session_id.to_string(), completion.clone());
-            let processed_record =
-                if let Some(stored_record) = state.webhook_events.get_mut(record.id.as_str()) {
-                    stored_record.status = "processed".to_string();
-                    stored_record.processed_at = Some(record.received_at.clone());
-                    stored_record.clone()
-                } else {
-                    record.clone()
-                };
             let stored_session = state.sessions.get(media_session_id).cloned();
             RtcPersistenceChangeSet {
                 media_sessions: stored_session.into_iter().collect(),
@@ -5413,14 +5444,10 @@ impl RtcProductService {
                     ));
                 }
             }
-            let sample_to_persist = if state.quality_samples.contains_key(sample.id.as_str()) {
-                None
-            } else {
-                state
-                    .quality_samples
-                    .insert(sample.id.clone(), sample.clone());
-                Some(sample.clone())
-            };
+            state
+                .quality_samples
+                .insert(sample.id.clone(), sample.clone());
+            let sample_to_persist = Some(sample.clone());
             let session_snapshot = if let Some(session) = state.sessions.get_mut(media_session_id) {
                 session.last_provider_webhook_event_id = Some(record.id.clone());
                 session.clone()
