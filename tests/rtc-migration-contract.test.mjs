@@ -3287,6 +3287,7 @@ test("sdkwork-rtc builtin Rust provider adapters expose component-level plugin c
       factoryFunction: "create_agora_rtc_provider_plugin_factory",
       configKeys: [
         "SDKWORK_RTC_AGORA_ACCESS_ENDPOINT",
+        "SDKWORK_RTC_AGORA_API_ENDPOINT",
         "SDKWORK_RTC_AGORA_REGION",
         "SDKWORK_RTC_AGORA_APP_ID",
         "SDKWORK_RTC_AGORA_APP_CERTIFICATE",
@@ -3310,6 +3311,7 @@ test("sdkwork-rtc builtin Rust provider adapters expose component-level plugin c
       factoryFunction: "create_aliyun_rtc_provider_plugin_factory",
       configKeys: [
         "SDKWORK_RTC_ALIYUN_ACCESS_ENDPOINT",
+        "SDKWORK_RTC_ALIYUN_API_ENDPOINT",
         "SDKWORK_RTC_ALIYUN_REGION",
         "SDKWORK_RTC_ALIYUN_APP_ID",
         "SDKWORK_RTC_ALIYUN_APP_KEY",
